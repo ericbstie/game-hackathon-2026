@@ -12,13 +12,14 @@ anything a player will see or do.
 - [Mechanics](references/mechanics.md): loops, decisions, progression, economy, levels, teaching.
 - [Game feel](references/feel.md): controls, camera, feedback, animation, sound.
 - [Visuals](references/visuals.md): readability, colour, composition, style, UI.
+- [Breakdowns](references/breakdowns.md): what real games did and why. Read the closest ones before designing something new.
 - [Practice](references/practice.md): the designer's skills (framing, prototyping, playtesting, tuning, cutting).
-- [Glossary](references/glossary.md): what the terms mean.
+- [Glossary](references/glossary.md): what the terms mean, and the sources.
 
 ## Every time
 1. **Name the feeling** the player should have, in one sentence. Every choice serves it.
 2. **Name the loop** the player repeats: act, get feedback, learn, act again. Make that fun before adding anything around it.
-3. **Pick a few techniques** that serve the feeling. More is not better.
+3. **Pick a few techniques** that serve the feeling, and cut what does not serve it.
 4. **Play it** and watch what happens. What a player does beats what the design says they will do.
 
 ## Judge the result

@@ -2,6 +2,11 @@
 
 Numbers are starting values to tune by playing, not laws.
 
+## Test room first
+Build a plain space where moving and acting is pleasant with no goal, and tune there. Spacing sets
+feel: crowded is clumsy, sparse is trivial. Check: predictable result, instant feedback, easy to
+start and long to master, weight on impact, and fun to watch even when failing.
+
 ## Controls
 - Respond on the next frame. Animation never holds input back.
 - **Ease in and out** of speed; stop faster than you start.
@@ -13,7 +18,9 @@ Numbers are starting values to tune by playing, not laws.
 
 ## Camera
 - Smooth following (lerp) and look ahead toward where the player is going.
-- **Screen shake by trauma:** events add to a value from 0 to 1 that decays; shake by its square, driven by smooth noise.
+- **Screen shake by trauma:** events add 0.2 to 0.5 to a value capped at 1 that falls steadily; shake by its square or cube, driven by smooth noise. In 3D shake by rotation only.
+- **Easy smoothing:** each frame `x += (target − x) × 0.1` (0.01 slow, 0.5 near instant). Scale by frame time.
+- **Framing:** the player never leaves view, the target stays in if possible, points of interest only nudge.
 - **FOV** widens with speed and kicks on impact.
 - In first person keep bob and shake small, and offer to turn them off: they cause motion sickness.
 - The held tool sways, lags, recoils and dips as the player moves and acts.

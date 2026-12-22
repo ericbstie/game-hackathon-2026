@@ -7,6 +7,19 @@
 - **Rest areas:** calm surfaces make detail count.
 - **A visual language:** one colour or shape means one thing everywhere (buildable, dangerous, usable).
 
+## Painted, readable 3D (Team Fortress 2)
+- Shadows turn cool, never black; saturate and slightly redden the line where light meets shadow.
+- Rim light to lift silhouettes, rather than dark outlines.
+- Wrap light round the form (half Lambert: `N·L × 0.5 + 0.5`), then map it through a painted colour ramp.
+- Leave out fine detail. Loose visible brush strokes hold up better than photo texture.
+- On characters: darker feet, lighter chest, strongest contrast where the held tool is; inner folds echo the outline.
+- Give each faction or area its own shapes, materials and hues.
+
+## Painted worlds (Arcane-style and landscape breakdowns)
+Hand-painted colour maps, detail softening away from the focus, distorted forms so nothing repeats
+exactly, foliage as big brush strokes, sky and clouds painted, one main light with fog, bloom and
+grading. Give windows and lamps their own hues.
+
 ## Colour
 - Limit the palette. Roughly 60% main, 30% second, 10% accent; keep the accent for what matters.
 - Give each place its own palette so the player knows where they are.

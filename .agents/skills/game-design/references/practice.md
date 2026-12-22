@@ -11,11 +11,19 @@ feature must serve; cut what serves none.
 - Try variants side by side; keep the one people return to.
 - Be willing to throw it away.
 
+## Feeling first
+An early prototype can test only the mood (a campfire, a distant sun exploding) with no systems.
+Fix a few things you will not move, and iterate loosely around them.
+
 ## Playtest
-- Watch, do not explain. Note where they stop, look around, repeat or smile.
+- Start within days, with ugly art, and test often.
+- Watch, do not explain. Note where they stop, look around, repeat or smile; body language beats the debrief.
+- The one who built the thing watches the test.
 - Ask them to think aloud.
 - Afterwards ask: what were you trying to do? What was confusing? What would you do next?
-- Take problems seriously and suggested fixes lightly.
+- Take problems seriously and suggested fixes lightly: players are good at finding them, bad at solving them.
+- If a message does not land, be blunter: an arrow, a sound, a line of text. Animated demonstration beats a paragraph.
+- Data is evidence, not a verdict. Do not sand off everything someone loves to please everyone.
 - Test with someone new each time you can: nobody is a first-time player twice.
 
 ## Tune
@@ -27,6 +35,7 @@ feature must serve; cut what serves none.
 - Make a thin whole slice (start, loop, end) before widening.
 - One polished mechanic beats five rough ones.
 - Order: fun, readable, feel, content, extras.
+- Cut what you cannot explain. Clarity beats a clever idea.
 - Leave time for sound, the first minute and the ending: they are what a judge remembers.
 
 ## Critique

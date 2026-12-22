@@ -18,6 +18,31 @@ expression, pastime. Pick one or two.
 - **Different in kind.** Give each tool or building its own job, not a bigger number.
 - **Few verbs, many situations.** Depth comes from rules that combine, not from more buttons.
 
+## What makes a decision interesting
+It trades something off, depends on the situation, lets players show their style, lasts a while, and
+is made with enough information. The game then visibly answers it. If players always take the first
+option, or pick at random, it is not one. Vary quick and long-range decisions.
+
+## Keep a skill alive (skill atoms)
+Each skill is a small loop: action, the game changes, feedback, the player updates their idea of how
+it works. Chain them so a learned skill feeds the next. A skill with no interesting later use gets
+dropped (burnout), so give early verbs new uses, and log which ones players stop using.
+
+A system worth mastering has: several ways to prepare, places that change the tactics, challenges
+needing different tactics, outcomes that vary with skill, and a failure that costs a retry.
+
+## Players as they are
+- Do not fight habits. If players keep trying something, make it work.
+- **Piggyback** on what they already know: a thing that looks like a horse, a spring or a drill should behave like one.
+- Interesting is not the same as fun.
+- The fun way to play should be the winning way.
+- Let players make it theirs: ownership, expression, things to discover unprompted.
+- Restrictions breed ideas; ask how little needs adding.
+
+## Curiosity as the reward
+A hint, a sight or a half-explained thing can pull a player further than points. Let what the player
+learns open the next place. Show it in how the world behaves before explaining it in text.
+
 ## Challenge and pacing
 - **Flow:** raise difficulty with skill, between boredom and anxiety.
 - **Sawtooth:** tension, release, a slightly higher tension.
@@ -27,7 +52,9 @@ expression, pastime. Pick one or two.
 ## Progression and economy
 - **Sources, sinks, converters, traders.** Draw where every resource comes from and goes.
 - **Positive feedback** (winning makes winning easier) speeds up and can run away. **Negative feedback** (catch-up, rising costs) steadies and can stall. Use each on purpose.
-- **Scaling:** costs usually grow by a ratio and income by steps, so each tier feels fast, then slow, then fast again after the next unlock.
+- **Scaling:** cost = base × rate^owned, with production growing roughly in a straight line (AdVenture Capitalist's first building uses rate 1.07). Costs overtake income, so multipliers or a reset must break through.
+- **Shift the best buy:** give generators multipliers at different counts so the strongest one keeps changing.
+- **Prestige:** reset for a lasting bonus, usually a root of earnings, so each run climbs further. Model it in a spreadsheet, then trust play over the model.
 - **Change the problem, not only the numbers.** A new tier should ask for a new plan.
 - **Tease:** show the locked thing before the key to it.
 

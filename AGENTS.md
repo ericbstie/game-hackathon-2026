@@ -6,3 +6,4 @@
 - Tell Eric every time a rule is added or removed.
 - Push back when a new rule conflicts with an existing one or shouldn't be permanent.
 - Tested work goes straight to main, and branches are only for parallel work.
+- Before making a prototype, look up online how other games do it and draw inspiration from them.

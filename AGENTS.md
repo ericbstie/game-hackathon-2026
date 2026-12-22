@@ -1,0 +1,7 @@
+# Rules
+
+- If the code already makes something obvious, don't write it down anywhere.
+- Decisions go in this repository. Project memory only holds small preferences, reminders and things to look at later.
+- Only saved rules count. A standing rule Eric mentions in chat is not followed until it is saved; requests for work are still done as asked.
+- Tell Eric every time a rule is added or removed.
+- Push back when a new rule conflicts with an existing one or shouldn't be permanent.

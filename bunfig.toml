@@ -1,0 +1,3 @@
+[fmt]
+# Skills and rules are prompts, so their wording and layout stay as written.
+ignorePatterns = ["*.md"]

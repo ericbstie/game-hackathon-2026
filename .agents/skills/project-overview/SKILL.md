@@ -1,10 +1,10 @@
 ---
-name: overview
+name: project-overview
 description: Show the state of the project and every open thread, sorted so they can be closed quickly.
 user-invocable: true
 disable-model-invocation: true
 ---
-# Overview
+# Project overview
 
 An open thread is any question or piece of work that is not yet finished or decided. The goal is to
 close open threads quickly, without losing quality, so that only a few are open at once.

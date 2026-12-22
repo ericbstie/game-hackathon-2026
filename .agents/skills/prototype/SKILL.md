@@ -27,4 +27,6 @@ or plain 2D.
 Play each version from start to finish yourself before handing it over. Publish each as a private
 page, and keep it out of the repository.
 
-Ask the user which one they like best, and say what that would settle.
+The first message is a buffet: the links to the games, so the user can jump straight in and say what
+they like and don't like. Leave out how to play, what is being tested and any other explanation. Give
+those only afterwards, when the user wants them.

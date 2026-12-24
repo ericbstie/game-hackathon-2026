@@ -5,7 +5,7 @@ import { setLevel } from "../src/assets";
 import { STRUCTURES } from "../src/building/structures";
 import { inked, inkMaterial, loadModel, updateInk } from "../src/look/paint";
 import { vec, Y } from "../src/math";
-import { SUN } from "../src/world/light";
+import { SUN } from "../src/world/sun";
 import { World } from "../src/world/world";
 
 const WIDTH = 640;

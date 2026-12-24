@@ -21,7 +21,7 @@ export async function loadStructure({ id, moving, spouts, scale }: Structure): P
     part.model.userData.spin = moving.spin;
     model.add(part.model);
   }
-  if (id === "filter" || id === "station") calmStrokes(model);
+  if (id === "filter" || id === "station" || id === "solar") calmStrokes(model);
   for (const spout of spouts) {
     const { geometry, length } = spoutGeometry(spout);
     const mesh = stillMesh(geometry);

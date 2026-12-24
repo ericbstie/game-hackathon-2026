@@ -173,6 +173,11 @@ const SOUNDS = {
     hiss(0, 700, 150, 4.2, 0.6 * k, "lowpass", 0.7, 1.2);
     tone(0, 132, 58, 4.2, 0.22 * k, "triangle", 1);
   },
+  pane(k: number) {
+    const note = [523, 587, 659, 784, 880][Math.floor(Math.random() * 5)]! * 2;
+    tone(0, note, note, 0.5, 0.05 * k, "sine", 0.004);
+    tone(0, note * 2.76, note * 2.76, 0.18, 0.016 * k, "sine", 0.002);
+  },
   ignite() {
     hiss(0, 260, 1500, 0.5, 0.22, "bandpass", 0.8, 0.03);
     tone(0, 60, 120, 0.4, 0.22, "sine", 0.04);

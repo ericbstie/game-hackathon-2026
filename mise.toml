@@ -24,7 +24,7 @@ tools = { "pypi:uv" = "0.14.0" }
 run = "uv run -m models.pipe"
 
 [tasks.art-planet]
-description = "Paint the planet"
+description = "Paint a planet in art/planets, such as: mise run art-planet cinder"
 dir = "art"
 tools = { "pypi:uv" = "0.14.0" }
 run = "uv run planet.py"

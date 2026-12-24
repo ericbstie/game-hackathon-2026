@@ -35,7 +35,9 @@ def deck(p):
 
 def step(p):
     """Low enough to walk up onto the deck."""
-    return smooth_max(smooth_max(octagon(p, 0.10), -octagon(p, -0.10), 0.02), np.maximum(p[:, Y], -0.35 - p[:, Y]), 0.03)
+    return smooth_max(
+        smooth_max(octagon(p, 0.10), -octagon(p, -0.10), 0.02), np.maximum(p[:, Y], -0.35 - p[:, Y]), 0.03
+    )
 
 
 def tower(p):
@@ -120,7 +122,9 @@ def dish(p):
     return smooth_max(np.abs(q[:, Z] - out * out * 1.15) * 0.8 - 0.020, out - 0.30, 0.02)
 
 
-model.part("mast", tube([(AT_X - 0.14, PEAK - 0.06, AT_Z, 0.06), (*(DISH - SKY * 0.02), 0.045)], 1), "brass", 260, 0.009)
+model.part(
+    "mast", tube([(AT_X - 0.14, PEAK - 0.06, AT_Z, 0.06), (*(DISH - SKY * 0.02), 0.045)], 1), "brass", 260, 0.009
+)
 model.part("dish", wobble(dish, 0.005, 4, 6), "porcelain", 900, 0.008, calm=True)
 rim = ring(DISH + SKY * 0.30 * 0.30 * 1.15, 0.30, 0.026, Z, turn=TURN)
 model.part("rim", wobble(rim, 0.004, 5, 7), "brass", 800, 0.008)

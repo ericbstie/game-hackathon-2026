@@ -233,6 +233,7 @@ export class Player {
       if (down > 0) velocity.addScaledVector(up, down);
     }
     this.position.copy(at).add(planet.centre);
+    this.world.sun.repel(this.position, velocity, dt);
     this.high = at.length() - EYE - floor;
     this.feel(dt, strafe, thrust, fast);
   }

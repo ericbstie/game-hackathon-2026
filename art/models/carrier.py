@@ -71,7 +71,9 @@ model.part("helmet", cut(wobble(helmet, 0.010, 2.2, 3), hole, 0.02), "copper", 1
 model.part("neckline", ring((0, MIDDLE, 0.78), 0.725, 0.066, Z, 1.25), "iron", 1100, 0.011, along="around z")
 glass = overlap(ellipsoid(HEAD + AHEAD * 0.46, (0.44, 0.44, 0.27), facing(AHEAD)), lambda p: 0.46 - (p - HEAD) @ AHEAD)
 model.part("glass", glass, "bottle", 500, 0.010, sharp=1.3)
-model.part("eye", wobble(ring(EYE - AHEAD * 0.03, 0.40, 0.066, Z, turn=facing(AHEAD)), 0.006, 5, 5), "brass", 1300, 0.009)
+model.part(
+    "eye", wobble(ring(EYE - AHEAD * 0.03, 0.40, 0.066, Z, turn=facing(AHEAD)), 0.006, 5, 5), "brass", 1300, 0.009
+)
 studs = np.array(circle(10, 0.42, 0, 0.3)) @ np.array([[1, 0, 0], [0, 0, 1], [0, 1, 0]])
 model.part("studs", balls(EYE + (studs @ facing(AHEAD).T) + AHEAD * 0.032, 0.022), "iron", 500, 0.007)
 model.part("lamp", balls([(0, MIDDLE + 0.80, 1.02)], 0.10), "ember", 300, 0.009)
@@ -103,7 +105,11 @@ model.part("inside", sides(cylinder(ENGINE + vec(0, 0, 0.43), 0.19, 0.02, 0.005,
 model.part("nozzles", sides(nozzle), "iron", 900, 0.008, along="around z")
 model.part("fire", sides(cylinder(ENGINE + vec(0, 0, -0.58), 0.17, 0.02, 0.01, Z)), "ember", 200, 0.009)
 model.part(
-    "shoulders", sides(wobble(box(ENGINE - vec(0.16, 0.24, 0.02), (0.13, 0.16, 0.30), 0.05), 0.008, 4)), "ochre", 500, 0.010
+    "shoulders",
+    sides(wobble(box(ENGINE - vec(0.16, 0.24, 0.02), (0.13, 0.16, 0.30), 0.05), 0.008, 4)),
+    "ochre",
+    500,
+    0.010,
 )
 
 # four legs
@@ -129,7 +135,13 @@ def roof(p):
 
 
 model.part("roof", roof, "rust", 320, 0.009)
-model.part("roof posts", tubes([[(x, 2.2, z - 0.01, 0.012), (x, 2.36, z - 0.01, 0.012)] for x, z in ((0.06, 0), (-0.06, 0))], 1), "iron", 100, 0.007)
+model.part(
+    "roof posts",
+    tubes([[(x, 2.2, z - 0.01, 0.012), (x, 2.36, z - 0.01, 0.012)] for x, z in ((0.06, 0), (-0.06, 0))], 1),
+    "iron",
+    100,
+    0.007,
+)
 
 # a patch where something once went wrong
 PATCH, ALONG, UP = vec(0.60, MIDDLE + 0.44, 0.24), 0.19, 0.15
@@ -140,12 +152,22 @@ def patch(p):
     return np.where(p[:, X] > 0, np.maximum(np.abs(z + y * 0.15) - ALONG, np.abs(y - z * 0.15) - UP), 9.0)
 
 
-corners = [PATCH + vec(0, y * (UP - 0.035) + z * 0.024, z * (ALONG - 0.035) - y * 0.018) for y in (1, -1) for z in (1, -1)]
+corners = [
+    PATCH + vec(0, y * (UP - 0.035) + z * 0.024, z * (ALONG - 0.035) - y * 0.018) for y in (1, -1) for z in (1, -1)
+]
 corners = [(np.sqrt(RADIUS**2 - (y - MIDDLE) ** 2) + 0.002, y, z) for _, y, z in corners]
 model.part("rivets", balls(corners, 0.022), "brass", 240, 0.007)
 model.region("hold", lambda p, n: patch(p), "rust")
 
 # painted on
-model.region("hold", lambda p, n: np.where(np.minimum(window(p), port(p) - 0.2) < 0.0, 9.0, np.abs(p[:, Y] - MIDDLE + 0.44 - 0.008 * noise(p, 3, 4)) - 0.045), "cream")
+model.region(
+    "hold",
+    lambda p, n: np.where(
+        np.minimum(window(p), port(p) - 0.2) < 0.0,
+        9.0,
+        np.abs(p[:, Y] - MIDDLE + 0.44 - 0.008 * noise(p, 3, 4)) - 0.045,
+    ),
+    "cream",
+)
 model.region("hold", lambda p, n: window(p) - 0.006, "dark")
 model.region("hold", lambda p, n: port(p) - 0.20, "dark")

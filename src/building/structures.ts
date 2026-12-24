@@ -1,5 +1,6 @@
 // Everything that can be built.
 import { MIXER_INLETS } from "../machines/mixer";
+import { SOLAR_BODIES } from "../machines/solar";
 import { DECK, DOCK } from "../machines/station";
 import { TAU } from "../math";
 import type { Resource } from "../resources";
@@ -30,7 +31,7 @@ export interface Body {
   top: number;
 }
 export interface Structure {
-  id: "extractor" | "drill" | "turbine" | "filter" | "mixer" | "store" | "station";
+  id: "extractor" | "drill" | "turbine" | "filter" | "mixer" | "store" | "station" | "solar";
   name: string;
   /** the only kind of place it fits; `open` is any level ground */
   place: SpotKind | "open";
@@ -338,5 +339,19 @@ export const STRUCTURES = [
         ] as const
       ).map(([far, r]): Spout["path"][number] => [DOCK.x * 4 + out[0] * far, 1.2, DOCK.z * 4 + out[2] * far, r]),
     })),
+  }),
+  structure({
+    id: "solar",
+    name: "Solar station",
+    place: "crater",
+    where: "the crater on Flint, the rock beside the sun",
+    scale: 4,
+    front: 0,
+    fresh: 6,
+    girth: 1,
+    heights: [0.2, 0.8, 1.6, 2.4],
+    heave: 0,
+    moving: { model: "projector", at: [0, 1.15, 0], spin: 0 },
+    bodies: SOLAR_BODIES,
   }),
 ];

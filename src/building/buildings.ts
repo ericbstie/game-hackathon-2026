@@ -5,6 +5,7 @@ import type { Dust } from "../effects";
 import { Filter } from "../machines/filter";
 import type { Machine, Source } from "../machines/machine";
 import { Mixer } from "../machines/mixer";
+import { SolarStation } from "../machines/solar";
 import { Station } from "../machines/station";
 import { Store } from "../machines/store";
 import { vec } from "../math";
@@ -12,6 +13,7 @@ import { Pipes } from "../pipes/pipes";
 import { pure } from "../resources";
 import { playAt } from "../sound";
 import type { Place, Planet, Spot } from "../world/planet";
+import type { DysonSphere } from "../world/sphere";
 import type { Building } from "./building";
 import { BuildEffects } from "./effects";
 import type { StructureModel } from "./models";
@@ -41,6 +43,7 @@ export class Buildings {
     private readonly scene: THREE.Scene,
     private readonly dust: Dust,
     private readonly models: Map<Structure, StructureModel>,
+    private readonly sphere: DysonSphere,
   ) {
     this.effects = new BuildEffects(scene);
     this.pipes = new Pipes(
@@ -106,6 +109,8 @@ export class Buildings {
         return new Store(model);
       case "station":
         return new Station(model, this.dust, (bodies) => this.harden(building, bodies));
+      case "solar":
+        return new SolarStation(model, this.sphere);
     }
   }
 

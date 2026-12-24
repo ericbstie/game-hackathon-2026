@@ -9,7 +9,7 @@ import { Dust, Stardust } from "./effects";
 import { Hud } from "./hud";
 import { Inventory } from "./inventory";
 import { markForRemoval } from "./look/hologram";
-import { updateInk } from "./look/paint";
+import { lightFrom, updateInk } from "./look/paint";
 import { Filter } from "./machines/filter";
 import { Mixer } from "./machines/mixer";
 import { Station } from "./machines/station";
@@ -22,6 +22,7 @@ import { Player } from "./player";
 import { pure } from "./resources";
 import type { Screen } from "./screen";
 import { listenFrom, setAir } from "./sound";
+import { SUN_AT } from "./world/sun";
 import { World } from "./world/world";
 
 /** where you start, as a direction from the middle of the planet: a short walk from the volcano */
@@ -54,7 +55,7 @@ export class Game {
   ) {
     this.dust = new Dust(scene);
     this.stardust = new Stardust(scene);
-    this.buildings = new Buildings(scene, this.dust, models);
+    this.buildings = new Buildings(scene, this.dust, models, world.sphere);
     this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, models);
     this.player = new Player(world);
     this.player.onLand = (strength) => {
@@ -126,6 +127,7 @@ export class Game {
     player.aim(camera, isStill);
     listenFrom(camera.position);
     this.world.update(this.time, camera.position);
+    this.world.sphere.update(dt);
     const store = this.storeInReach();
     builder.key = store && !this.inventory.isOpen ? "<kbd>E</kbd> Open the tank" : "";
     builder.note = this.inventory.isOpen ? "" : this.describe(store);
@@ -153,7 +155,9 @@ export class Game {
   draw() {
     const { renderer } = this.screen;
     updateInk(this.time, this.camera, innerHeight);
+    lightFrom(SUN_AT, this.camera);
     renderer.render(this.scene, this.camera);
+    lightFrom(null, this.camera);
     this.hand.render(renderer);
   }
 
@@ -175,6 +179,7 @@ export class Game {
   private describe(store: Building | null) {
     if (store) return `<b>${store.structure.name}</b><kbd>E</kbd> Open, ${store.machine!.words!.toLowerCase()}`;
     if (this.builder.tool) return "";
+    if (this.world.sun.isTooHotAt(this.player.position)) return "<b>Sun</b>Too hot to go any closer";
     const building = this.nearestAimed(60, ({ machine, structure: { heights, scale, girth }, place }) => {
       if (!machine?.words) return null;
       if (!(machine instanceof Filter) && place.position.distanceTo(this.camera.position) > 34) return null;

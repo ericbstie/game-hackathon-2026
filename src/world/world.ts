@@ -1,25 +1,33 @@
 import type * as THREE from "three";
 import { loadCube } from "../assets";
 import { vec } from "../math";
-import { addSun } from "./light";
 import { Planet } from "./planet";
+import { DysonSphere } from "./sphere";
+import { Sun, SUN_AT } from "./sun";
 
-const PLANETS = { cinder: vec(0, 0, 0) };
+/** Flint lies beside the sun, and a little behind it as you see it from Cinder. art/planets/flint.py depends on where. */
+const PLANETS = { cinder: vec(), flint: vec(-0.9514, -0.2774, 0.1342).multiplyScalar(285).add(SUN_AT) };
 
 export class World {
+  readonly sphere: DysonSphere;
+
   private constructor(
+    scene: THREE.Scene,
     readonly planets: Planet[],
-    private readonly sun: ReturnType<typeof addSun>,
-  ) {}
+    readonly sun: Sun,
+  ) {
+    for (const planet of planets) scene.add(planet.group);
+    this.sphere = new DysonSphere(scene);
+  }
 
   static async load(scene: THREE.Scene) {
-    const [sky, ...planets] = await Promise.all([
+    const [sky, sun, ...planets] = await Promise.all([
       loadCube("sky"),
+      Sun.load(scene),
       ...Object.entries(PLANETS).map(([name, centre]) => Planet.load(name, centre)),
     ]);
     scene.background = sky;
-    for (const planet of planets) scene.add(planet.group);
-    return new World(planets, addSun(scene));
+    return new World(scene, planets, sun);
   }
 
   nearest(position: THREE.Vector3) {
@@ -40,7 +48,7 @@ export class World {
     return { point, up, normal: planet.ground.normalAt(point.clone().sub(planet.centre)) };
   }
   update(time: number, eye: THREE.Vector3) {
-    this.sun.follow(eye);
+    this.sun.update(time, eye);
     for (const planet of this.planets) planet.update(time, eye);
   }
 }

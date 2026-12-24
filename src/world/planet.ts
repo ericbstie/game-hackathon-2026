@@ -21,7 +21,7 @@ export interface Place {
   /** turns something upright to stand here */
   turn: THREE.Quaternion;
 }
-/** A place that something special can be built on. A volcano has no model of its own: it is part of the ground. */
+/** A place that something special can be built on. A volcano or a crater has no model of its own: it is part of the ground. */
 export interface Spot extends Place {
   kind: SpotKind;
   scale: number;
@@ -88,7 +88,7 @@ export class Planet {
       spot.smoke = new Smoke(kind, at, up);
       this.group.add(spot.smoke.group);
     }
-    if (kind === "volcano") return;
+    if (kind === "volcano" || kind === "crater") return;
     const { model, solid } = await loadModel(kind);
     model.position.copy(at);
     model.quaternion.copy(turn);

@@ -12,6 +12,18 @@ float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
   return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 
+const sunlight = { value: new THREE.Vector4() };
+/** Call before drawing: everything is lit from where the sun is, and not only what is close by. Null: as the lights say. */
+export function lightFrom(sun: THREE.Vector3 | null, camera: THREE.Camera) {
+  if (!sun) return void sunlight.value.set(0, 0, 0, 0);
+  camera.updateMatrixWorld();
+  sunlight.value.set(sun.x, sun.y, sun.z, 1).applyMatrix4(camera.matrixWorldInverse);
+}
+const TOWARDS_SUN = THREE.ShaderChunk.lights_fragment_begin.replace(
+  "getDirectionalLightInfo( directionalLight, directLight );",
+  "$& if(sunlight.w>.5) directLight.direction=normalize(sunlight.xyz-geometryPosition);",
+);
+
 /** Where the light steps from one band to the next (as the cosine of its angle), and how strong the coloured edges are. */
 interface Bands {
   shade: [number, number];
@@ -41,7 +53,10 @@ const GROUND: Bands = {
 function toon(shader: Shader, bands: Bands, edge: number, gloss?: THREE.Texture) {
   const step = ([from, to]: [number, number], of: string) => `smoothstep(${from.toFixed(3)},${to.toFixed(3)},${of})`;
   if (gloss) shader.uniforms.gloss = { value: gloss };
+  shader.uniforms.sunlight = sunlight;
   shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\nuniform vec4 sunlight;")
+    .replace("#include <lights_fragment_begin>", TOWARDS_SUN)
     .replace(
       "#include <gradientmap_pars_fragment>",
       `${gloss ? "uniform sampler2D gloss;" : ""}

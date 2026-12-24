@@ -12,6 +12,7 @@ import { markForRemoval } from "./look/hologram";
 import { updateInk } from "./look/paint";
 import { Filter } from "./machines/filter";
 import { Mixer } from "./machines/mixer";
+import { Station } from "./machines/station";
 import { Store } from "./machines/store";
 import { smoothstep, vec } from "./math";
 import { lineThrough } from "./pipes/line";
@@ -101,6 +102,7 @@ export class Game {
         filter.update(0, at);
       }
       if (id === "mixer") new Mixer(copy);
+      if (id === "station") new Station(copy, this.dust, () => {});
       copy.position.copy(at);
       copy.scale.setScalar(0.2);
       samples.add(copy);

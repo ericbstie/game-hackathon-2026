@@ -95,8 +95,18 @@ export function stillMesh(geometry: THREE.BufferGeometry) {
   return inked(geometry, ...still);
 }
 
-/** The horn on a machine that widens to a brass port. */
-export function spoutGeometry({ path, out }: Spout) {
+/** Makes a still pipe on a model one that things can travel through. */
+export function enliven(still: THREE.Mesh) {
+  const live = new LivePipe(still.geometry);
+  live.mesh.position.copy(still.position);
+  live.mesh.scale.copy(still.scale);
+  still.parent!.add(live.mesh);
+  still.removeFromParent();
+  return { live, length: still.userData.length as number };
+}
+
+/** A pipe on a machine, as thick as its path says. With `out` it ends in a brass port that faces that way. */
+export function spoutGeometry({ path, out }: Pick<Spout, "path"> & Partial<Pick<Spout, "out">>) {
   const curve = new THREE.CatmullRomCurve3(
     path.map(([x, y, z]) => vec(x, y, z)),
     false,
@@ -104,8 +114,8 @@ export function spoutGeometry({ path, out }: Spout) {
   );
   const line = lineThrough(curve.getPoints(40), () => Y);
   // it leaves the machine any way it likes, but it ends facing straight out
-  const facing = vec(...out);
-  line.frames[line.last]!.way.copy(facing);
+  const mouth = out && { at: line.frames[line.last]!.at, way: vec(...out), up: Y };
+  if (mouth) line.frames[line.last]!.way.copy(mouth.way);
   const radius = (d: number) => {
     const x = (d / line.length) * (path.length - 1);
     const i = Math.min(Math.floor(x), path.length - 2);
@@ -117,7 +127,6 @@ export function spoutGeometry({ path, out }: Spout) {
     const wide = radius(j * size) / RADIUS;
     shape.add("joint1", along(line, j * size), { d: j * size, wide, tall: wide });
   }
-  const mouth = { at: line.frames[line.last]!.at, way: facing, up: Y };
-  for (const name of ["rim", "sleeve", "throat"] as const) shape.add(name, mouth);
+  if (mouth) for (const name of ["rim", "sleeve", "throat"] as const) shape.add(name, mouth);
   return { geometry: shape.keep(), length: line.length };
 }

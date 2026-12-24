@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { asExtra, NOISE } from "../look/paint";
 import { GLINT, wetMaterial } from "../look/wet";
 import { clamp, ease, lerp, TAU, vec } from "../math";
-import { LivePipe } from "../pipes/paint";
+import { enliven, type LivePipe } from "../pipes/paint";
 import { type Amounts, blend, PURE, type Resource, RESOURCES, type Stuff } from "../resources";
 import { playAt } from "../sound";
 import { FULL, type Machine, type Source, TAKES } from "./machine";
@@ -182,13 +182,7 @@ export class Mixer implements Machine, Source {
     this.uniforms = uniforms;
     this.stirrer = model.getObjectByName("stirrer")!;
     const inlets = model.children.filter((o) => o.userData.inlet !== undefined) as THREE.Mesh[];
-    this.risers = inlets.map((spout) => {
-      const live = new LivePipe(spout.geometry);
-      live.mesh.scale.copy(spout.scale);
-      spout.removeFromParent();
-      model.add(live.mesh);
-      return { live, length: spout.userData.length };
-    });
+    this.risers = inlets.map(enliven);
     const paint = wetMaterial({ key: "drops", shine: GLINT(0.4, 0.94, 0.96) });
     this.blobs = asExtra(new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), paint, MOST_DROPS), "liquid");
     this.blobs.frustumCulled = false;

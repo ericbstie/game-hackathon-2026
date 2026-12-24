@@ -2,7 +2,6 @@ import type * as THREE from "three";
 import type { Stuff } from "../resources";
 
 /** How much a machine wants something. */
-export const ASKS = 2;
 export const TAKES = 1;
 /** only when there is nowhere else to go */
 export const IF_NEEDED = 0;

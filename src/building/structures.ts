@@ -1,5 +1,6 @@
 // Everything that can be built.
 import { MIXER_INLETS } from "../machines/mixer";
+import { DECK, DOCK } from "../machines/station";
 import { TAU } from "../math";
 import type { Resource } from "../resources";
 import type { SpotKind } from "../world/ground";
@@ -21,8 +22,15 @@ export interface Port {
   out: XYZ;
   role: Role;
 }
+/** Something round to bump into, in model units: where it stands, how wide it is from bottom to top, and how tall. */
+export interface Body {
+  x: number;
+  z: number;
+  r: number[];
+  top: number;
+}
 export interface Structure {
-  id: "extractor" | "drill" | "turbine" | "beacon" | "filter" | "mixer" | "store";
+  id: "extractor" | "drill" | "turbine" | "filter" | "mixer" | "store" | "station";
   name: string;
   /** the only kind of place it fits; `open` is any level ground */
   place: SpotKind | "open";
@@ -43,19 +51,24 @@ export interface Structure {
   /** where you can aim to pick it, and how far beside it still counts, in model units */
   heights: number[];
   girth: number;
-  /** what you bump into when the outline of the model won't do: x, z, how wide from bottom to top, and how tall */
-  bodies?: { x: number; z: number; r: number[]; top: number }[];
+  /** what you bump into when the outline of the model won't do */
+  bodies?: Body[];
   /** how much it heaves when something goes in or out */
   heave: number;
   /** only for what stands in the open: how much level ground it needs, and how close by it can be put down, in metres */
   wide: number;
   near: number;
+  /** seconds after building it that nothing is in the way of looking at it */
+  fresh: number;
   /** only one per planet */
   one?: boolean;
 }
 
-type Options = Omit<Structure, "ports" | "spouts" | "heights" | "girth" | "heave" | "wide" | "near" | "lift"> &
-  Partial<Pick<Structure, "ports" | "heights" | "girth" | "heave" | "wide" | "near" | "lift">> & {
+type Options = Omit<
+  Structure,
+  "ports" | "spouts" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift"
+> &
+  Partial<Pick<Structure, "ports" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift">> & {
     spouts?: (Omit<Spout, "role"> & { role?: Role })[];
   };
 function structure({ spouts = [], ...options }: Options): Structure {
@@ -72,6 +85,7 @@ function structure({ spouts = [], ...options }: Options): Structure {
     heave: 0.055,
     wide: 0,
     near: 10,
+    fresh: 2.5,
     ...options,
     lift,
     spouts: horns,
@@ -173,27 +187,6 @@ export const STRUCTURES = [
           [0, 1.3, -2.35, 0.6],
         ],
         out: [0, 0, -1],
-      },
-    ],
-  }),
-  structure({
-    id: "beacon",
-    name: "Beacon",
-    place: "pad",
-    where: "a stone pad",
-    scale: 1.6,
-    lift: 0.09,
-    front: 0,
-    spouts: [
-      {
-        path: [
-          [0, 0.95, 0, 0.16],
-          [0, 1, 0.4, 0.24],
-          [0, 1.14, 0.85, 0.5],
-          [0, 1.2, 1.25, 0.6],
-          [0, 1.2, 2, 0.6],
-        ],
-        out: [0, 0, 1],
       },
     ],
   }),
@@ -304,6 +297,46 @@ export const STRUCTURES = [
         ] as XYZ[]
       ).map(([x, y, r]): Spout["path"][number] => [x * k, y, 0, r]),
       out: [k, 0, 0],
+    })),
+  }),
+  structure({
+    id: "station",
+    name: "Space station",
+    place: "open",
+    where: "open, level ground",
+    scale: 4,
+    front: 0,
+    wide: 7.6,
+    near: 17,
+    fresh: 7,
+    heights: [0.2, 0.8, 1.4],
+    heave: 0.006,
+    bodies: [
+      // steps that are deep enough to walk up
+      { ...DECK, r: [1.6], top: 0.002 },
+      { ...DECK, r: [1.475, 1.475, 1.385, 1.385], top: 0.25 },
+      {
+        ...DOCK,
+        r: [
+          0.6, 0.6, 0.6, 0.56, 0.5, 0.5, 0.5, 0.5, 0.5, 0.48, 0.44, 0.4, 0.36, 0.32, 0.28, 0.24, 0.2, 0.16, 0.1, 0.05,
+        ],
+        top: 3,
+      },
+    ],
+    // a way in on every side of the dock but the one with the deck
+    spouts: [
+      { out: [-1, 0, 0] as XYZ, from: 1.7 },
+      { out: [0, 0, 1] as XYZ, from: 1.5 },
+      { out: [0, 0, -1] as XYZ, from: 1.5 },
+    ].map(({ out, from }) => ({
+      out,
+      path: (
+        [
+          [from, 0.5],
+          [from + 0.9, 0.58],
+          [from + 1.8, 0.6],
+        ] as const
+      ).map(([far, r]): Spout["path"][number] => [DOCK.x * 4 + out[0] * far, 1.2, DOCK.z * 4 + out[2] * far, r]),
     })),
   }),
 ];

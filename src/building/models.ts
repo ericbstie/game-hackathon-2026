@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Outline } from "../assets";
 import { loadModel, takePictures } from "../look/paint";
 import { fitMixer } from "../machines/mixer";
+import { fitStation } from "../machines/station";
 import { fitStore } from "../machines/store";
 import { spoutGeometry, stillMesh } from "../pipes/paint";
 import type { Structure } from "./structures";
@@ -20,7 +21,7 @@ export async function loadStructure({ id, moving, spouts, scale }: Structure): P
     part.model.userData.spin = moving.spin;
     model.add(part.model);
   }
-  if (id === "filter") calmStrokes(model);
+  if (id === "filter" || id === "station") calmStrokes(model);
   for (const spout of spouts) {
     const { geometry, length } = spoutGeometry(spout);
     const mesh = stillMesh(geometry);
@@ -30,10 +31,11 @@ export async function loadStructure({ id, moving, spouts, scale }: Structure): P
   }
   if (id === "mixer") fitMixer(model);
   if (id === "store") fitStore(model);
+  if (id === "station") fitStation(model, (await loadModel("carrier")).model);
   return { model, solid };
 }
 
-/** Broad flat blades turn blotchy under full brush strokes. */
+/** Broad flat surfaces turn blotchy under full brush strokes. */
 function calmStrokes(model: THREE.Object3D) {
   model.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshToonMaterial) o.material.normalScale.setScalar(0.35);

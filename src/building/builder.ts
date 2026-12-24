@@ -20,8 +20,6 @@ import type { Structure } from "./structures";
 const RANGE = 34;
 /** seconds to hold the button to remove something */
 const HOLD = 0.7;
-/** seconds that nothing is said about what you just built */
-const ENJOY = 2.5;
 /** how uneven the ground under something in the open may be, in metres */
 const LEVEL = 1.25;
 const TAKEN = "This planet already has one";
@@ -288,6 +286,8 @@ export class Builder {
   /** Shows where it would stand, and returns what to say about it. */
   private aimBuild(structure: Structure, dt: number) {
     const say = (words: string) => `<b>${structure.name}</b>${words}`;
+    const isNew = (building: Building) =>
+      building.structure === structure && this.buildings.ageOf(building) < structure.fresh;
     const before = this.seat;
     const wasShown = this.shown;
     this.seat = null;
@@ -297,13 +297,7 @@ export class Builder {
     let spot: Spot | undefined;
     if (structure.place === "open") {
       const open = this.inTheOpen(structure);
-      if (
-        open?.problem === TAKEN &&
-        this.buildings.all.some(
-          (building) => building.structure === structure && this.buildings.ageOf(building) < ENJOY,
-        )
-      )
-        return "";
+      if (open?.problem && this.buildings.all.some(isNew)) return "";
       place = open?.place;
       if (open?.problem) refusal = open.problem;
       else if (open) this.seat = this.seatOn(open.place, structure);
@@ -316,7 +310,7 @@ export class Builder {
           () => structure,
         ) ?? undefined;
       const building = spot && this.buildings.on(spot);
-      if (building) return this.buildings.ageOf(building) < ENJOY ? "" : "Already built";
+      if (building) return isNew(building) ? "" : "Already built";
       place = spot;
       if (spot) this.seat = this.seatOn(spot, structure, spot);
     }

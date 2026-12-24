@@ -2,10 +2,10 @@
 import * as THREE from "three";
 import { setLevel } from "../assets";
 import type { Dust } from "../effects";
-import { Beacon } from "../machines/beacon";
 import { Filter } from "../machines/filter";
 import type { Machine, Source } from "../machines/machine";
 import { Mixer } from "../machines/mixer";
+import { Station } from "../machines/station";
 import { Store } from "../machines/store";
 import { vec } from "../math";
 import { Pipes } from "../pipes/pipes";
@@ -15,7 +15,7 @@ import type { Place, Planet, Spot } from "../world/planet";
 import type { Building } from "./building";
 import { BuildEffects } from "./effects";
 import type { StructureModel } from "./models";
-import type { Structure } from "./structures";
+import type { Body, Structure } from "./structures";
 
 /** seconds between two lumps of a machine that digs something up */
 const DIGGING = 2.4;
@@ -76,26 +76,27 @@ export class Buildings {
     model.updateMatrixWorld(true);
     this.scene.add(model);
 
-    const { planet, up } = place;
-    const { scale } = structure;
-    const solids = (structure.bodies ?? [{ x: 0, z: 0, ...solid }]).map(({ x, z, r, top }) => ({
-      at: vec(x, 0, z).multiplyScalar(scale).applyQuaternion(turn).add(position).sub(planet.centre),
-      up,
-      scale,
-      top,
-      r,
-    }));
-    planet.solids.push(...solids);
-    const building: Building = { structure, place, spot, model, solids, builtAt: this.time };
+    const building: Building = { structure, place, spot, model, solids: [], builtAt: this.time };
+    this.harden(building, structure.bodies ?? [{ x: 0, z: 0, ...solid }]);
     building.machine = this.makeMachine(building);
     this.all.push(building);
     this.pipes.connect(building, sourceOf(building));
     if (structure.id === "extractor")
-      spot?.smoke?.redirect(model.localToWorld(CHIMNEY.clone()).sub(planet.centre), CHIMNEY_SMOKE);
+      spot?.smoke?.redirect(model.localToWorld(CHIMNEY.clone()).sub(place.planet.centre), CHIMNEY_SMOKE);
     this.effects.place(building);
     return building;
   }
-  private makeMachine({ structure, model }: Building): Machine | undefined {
+  /** Gives a building something to bump into. */
+  private harden({ structure: { scale }, place: { planet, up }, model, solids }: Building, bodies: Body[]) {
+    for (const { x, z, r, top } of bodies) {
+      const at = vec(x, 0, z).multiplyScalar(scale).applyQuaternion(model.quaternion).add(model.position);
+      const solid = { at: at.sub(planet.centre), up, scale, top, r };
+      planet.solids.push(solid);
+      solids.push(solid);
+    }
+  }
+  private makeMachine(building: Building): Machine | undefined {
+    const { structure, model } = building;
     switch (structure.id) {
       case "filter":
         return new Filter(model, this.dust);
@@ -103,8 +104,8 @@ export class Buildings {
         return new Mixer(model);
       case "store":
         return new Store(model);
-      case "beacon":
-        return new Beacon(model, this.scene);
+      case "station":
+        return new Station(model, this.dust, (bodies) => this.harden(building, bodies));
     }
   }
 

@@ -3,6 +3,7 @@ import type * as THREE from "three";
 import type { Game } from "./game";
 import { vec } from "./math";
 import { Filter } from "./machines/filter";
+import { Station } from "./machines/station";
 import type { Planet } from "./world/planet";
 
 /** One at a time, until each is done. */
@@ -19,6 +20,10 @@ const TIPS: [words: string, isDone: (game: Game) => boolean][] = [
   ],
   ["<kbd>B</kbd> Put down a mixing chamber and pipe two resources into it", ({ did }) => did.mix],
   ["Pipe the mix into a storage tank and press <kbd>E</kbd> to look inside", ({ did }) => did.look],
+  [
+    "<kbd>B</kbd> Put down a space station and pipe something into its dock",
+    ({ buildings }) => buildings.all.some(({ machine }) => machine instanceof Station && machine.eaten),
+  ],
 ];
 const filters = ({ buildings }: Game) => buildings.all.filter(({ machine }) => machine instanceof Filter);
 

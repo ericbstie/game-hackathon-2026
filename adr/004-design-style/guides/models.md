@@ -16,7 +16,7 @@ Find out how other games draw this thing. Then open the closest model that is al
 
 - white and new: `mixer.py`, `store.py`, `filter.py`
 - old and patched up: `drill.py`, `extractor.py`, `builder.py`
-- from nature: `geyser.py`, `pad.py`, `outcrop.py`
+- from nature: `geyser.py`, `outcrop.py`
 
 ## 2. Write it, from big to small
 

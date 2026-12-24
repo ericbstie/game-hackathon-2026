@@ -2,7 +2,8 @@
 import type * as THREE from "three";
 import { loadModel, takePictures } from "./look/paint";
 import { mixedDrop, steamCloud } from "./look/stuff";
-import { SPACE, type Stack, type Store } from "./machines/store";
+import type { Stack } from "./machines/hold";
+import { SPACE, type Store } from "./machines/store";
 import { blend, COLOURS, nameOf, recipe, type Resource, RESOURCES } from "./resources";
 import { play } from "./sound";
 

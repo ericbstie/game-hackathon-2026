@@ -2,7 +2,7 @@
 import type * as THREE from "three";
 import type { Building } from "../building/building";
 import type { Dust } from "../effects";
-import { FULL, TAKES, ASKS, IF_NEEDED } from "../machines/machine";
+import { FULL, IF_NEEDED, TAKES } from "../machines/machine";
 import { vec } from "../math";
 import type { Stuff } from "../resources";
 import { playAt } from "../sound";
@@ -73,8 +73,7 @@ export class Traffic {
   }
 
   /**
-   * Where something goes from here: to whoever asks for it, or else to everything that takes it in turn, or else out of the
-   * nearest open end. Something that is `moving` has to go somewhere, even when that is full.
+   * Where something goes from here: to everything that takes it in turn, or else out of the nearest open end. Something that is `moving` has to go somewhere, even when that is full.
    */
   private choose(stop: Node | Hub, moving: boolean) {
     let best: Goal | null = null;
@@ -95,7 +94,6 @@ export class Traffic {
     if (goal === SPILL) return (IF_NEEDED + TAKES) / 2;
     const coming = this.lumps.filter((lump) => lump.goal === goal).length;
     const wish = goal.machine!.wants(coming);
-    if (wish === ASKS && coming) return IF_NEEDED;
     return wish === FULL && moving ? IF_NEEDED : wish;
   }
   private next(lump: Lump, stop: Node | Hub) {

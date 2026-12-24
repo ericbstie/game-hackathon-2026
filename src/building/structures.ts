@@ -83,7 +83,7 @@ const quarters = [0, 1, 2, 3].map((i) => (i * TAU) / 4);
 export const STRUCTURES = [
   structure({
     id: "extractor",
-    name: "Obsidian extractor",
+    name: "Magma extractor",
     place: "volcano",
     where: "a volcano",
     scale: 4.4,

@@ -1,3 +1,4 @@
 [fmt]
+printWidth = 120
 # Skills and rules are prompts, so their wording and layout stay as written.
-ignorePatterns = ["*.md"]
+ignorePatterns = ["*.md", "assets"]

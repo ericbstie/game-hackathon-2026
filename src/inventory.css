@@ -1,0 +1,135 @@
+.inventory {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #1d143059;
+}
+.inventory > div {
+  width: min(640px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 22px 24px 18px;
+  background: #1d1430f0;
+  border: 3px solid var(--brass);
+  border-radius: 24px;
+  animation: inventory-in 0.2s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes inventory-in {
+  from {
+    transform: translateY(24px) scale(0.94);
+    opacity: 0;
+  }
+}
+.inventory header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.inventory header b {
+  font: 900 34px/1 var(--title);
+}
+.inventory header span {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.inventory p {
+  display: flex;
+  height: 12px;
+  margin: 12px 0 16px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fbeedb1f;
+}
+.inventory p i {
+  transition: width 0.3s;
+}
+.inventory ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.inventory li {
+  position: relative;
+  height: 158px;
+  border-radius: 16px;
+  border: 2px solid #c39a5a4d;
+  background: #120b20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 8px 10px;
+  text-align: center;
+}
+.inventory .full {
+  border-color: var(--brass);
+  background: radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--stuff) 62%, #120b20), #120b20 74%);
+}
+.inventory img {
+  width: 84px;
+  height: 84px;
+  display: block;
+}
+.inventory li b {
+  position: absolute;
+  right: 10px;
+  top: 6px;
+  font: 900 26px/1 var(--title);
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 0 5px #120b20,
+    0 0 5px #120b20,
+    0 2px 3px #120b20;
+}
+.inventory li span {
+  font-size: 15px;
+  line-height: 1.1;
+  margin: auto 0;
+}
+.inventory em {
+  display: flex;
+  align-self: stretch;
+  height: 5px;
+  margin: 6px 8px 0;
+  border-radius: 3px;
+  overflow: hidden;
+  flex: none;
+}
+.inventory footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+  min-height: 44px;
+}
+.inventory footer span {
+  opacity: 0.85;
+}
+.inventory button {
+  margin-left: auto;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 8px 4px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.inventory button:focus-visible {
+  outline: 3px solid var(--glow);
+  border-radius: 8px;
+}
+@media (max-width: 560px) {
+  .inventory ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .inventory > div {
+    padding: 16px;
+  }
+}

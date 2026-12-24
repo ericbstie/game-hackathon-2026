@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Look at models</title>
+    <style>
+      body {
+        margin: 24px;
+        background: #17122c;
+        color: #f6ecd2;
+        font: 15px/1.4 system-ui;
+      }
+      section {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        margin-bottom: 28px;
+      }
+      h2 {
+        grid-column: 1 / -1;
+        margin: 0;
+        font-size: 20px;
+      }
+      figure {
+        margin: 0;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="./look.ts"></script>
+  </body>
+</html>

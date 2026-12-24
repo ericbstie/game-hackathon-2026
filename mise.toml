@@ -1,2 +1,36 @@
 [tools]
 bun = "1.5.0"
+
+[tasks.install]
+run = "bun install"
+
+[tasks.dev]
+description = "Play the game, reloading when something changes"
+depends = ["install"]
+run = "bun dev"
+
+# What the Python in art/ paints is already in assets/, so these are only for changing it: adr/004-design-style/guides
+[tasks.art]
+description = "Model and paint something in art/models, such as: mise run art drill"
+depends = ["install"]
+dir = "art"
+tools = { "pypi:uv" = "0.14.0" }
+run = "uv run model.py"
+
+[tasks.art-pipe]
+description = "Model and paint the parts that pipes are made of"
+dir = "art"
+tools = { "pypi:uv" = "0.14.0" }
+run = "uv run -m models.pipe"
+
+[tasks.art-planet]
+description = "Paint the planet"
+dir = "art"
+tools = { "pypi:uv" = "0.14.0" }
+run = "uv run planet.py"
+
+[tasks.art-sky]
+description = "Paint the universe around it"
+dir = "art"
+tools = { "pypi:uv" = "0.14.0" }
+run = "uv run sky.py"

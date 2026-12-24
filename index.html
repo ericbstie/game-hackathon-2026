@@ -4,14 +4,45 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Game Hackathon 2026</title>
-    <style>
-      body {
-        margin: 0;
-        overflow: hidden;
-      }
-    </style>
+    <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <script type="module" src="./main.ts"></script>
+    <canvas aria-label="First-person view of a small painted planet"></canvas>
+    <div id="hud">
+      <div id="planet"><b></b><span></span></div>
+      <div id="tip"></div>
+    </div>
+    <div id="menu" hidden>
+      <h1>Planet building</h1>
+      <dl>
+        <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt>
+        <dd>walk, and fly where you look</dd>
+        <dt><kbd>Space</kbd></dt>
+        <dd>jump, hold to lift off</dd>
+        <dt><kbd>Shift</kbd></dt>
+        <dd>faster</dd>
+        <dt><kbd>C</kbd></dt>
+        <dd>sink</dd>
+        <dt><kbd>B</kbd></dt>
+        <dd>build circle, then click to place</dd>
+        <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt>
+        <dd>build, remove, pipe</dd>
+        <dt><kbd>E</kbd></dt>
+        <dd>open a storage tank</dd>
+        <dt><kbd>Scroll</kbd></dt>
+        <dd>turn what you are placing</dd>
+        <dt><kbd>Right click</kbd></dt>
+        <dd>step back</dd>
+        <dt><kbd>M</kbd></dt>
+        <dd>sound on or off</dd>
+      </dl>
+      <p id="touch">This one needs a keyboard and a mouse.</p>
+      <button id="play" type="button">Play</button>
+    </div>
+    <div id="loading">
+      <span>Mixing the paint</span>
+      <progress value="0"></progress>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

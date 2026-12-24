@@ -1,0 +1,291 @@
+// The pipe tool: what you point at, the pipe you are about to lay, and the click that lays it.
+import * as THREE from "three";
+import { FITS, hologram, hologramMesh, REFUSED, SNAPPED } from "../look/hologram";
+import { clamp, ease, vec } from "../math";
+import { play } from "../sound";
+import type { Planet } from "../world/planet";
+import { along, type Line, lineThrough } from "./line";
+import { isFree, isNode, type Joint, joins, type Node } from "./network";
+import type { Pipes } from "./pipes";
+import { Rings } from "./rings";
+import { type Problem, PROBLEMS, findWay, type Way } from "./route";
+import { buffers, CLEAR, Shape } from "./shape";
+
+/** how far apart the ends of a pipe may be in the open, in metres */
+const REACH = 34;
+/** how close by and how far off the end can be put on the ground */
+const NEAR = 2.5;
+const FAR = 22;
+/** how much each click of the scroll wheel turns the end */
+export const TURN = Math.PI / 12;
+
+type Start = Joint & { out: THREE.Vector3 };
+const isSame = (a: Joint | null, b: Joint | null) =>
+  a === b || (!!a?.on && a.on.run === b?.on?.run && a.on.s === b.on.s);
+const nameOf = (joint: Joint) =>
+  isNode(joint) && joint.role === "in" ? "this input" : isNode(joint) && joint.role === "out" ? "this output" : "";
+
+export class PipeTool {
+  hint = "";
+  state: "" | "ok" | "no" = "";
+  private start: Start | null = null;
+  /** what a click would join, and the way there */
+  private end: Joint | null = null;
+  private way: Way | null = null;
+  /** what is pointed at, also when a pipe can't go there */
+  private goal: Joint | null = null;
+  private turns = 0;
+  /** the direction from the middle of the planet to an end in the open, which trails the aim a little */
+  private soft: THREE.Vector3 | null = null;
+  private jolt = 0;
+  private time = 0;
+  private readonly material = hologram();
+  private readonly ghost = hologramMesh(new THREE.BufferGeometry(), this.material);
+  private readonly ghostData = buffers();
+  private readonly rings: Rings;
+
+  constructor(
+    scene: THREE.Scene,
+    private readonly pipes: Pipes,
+    /** The ground that is pointed at, between so near and so far. */
+    private readonly footing: (ray: THREE.Ray, near: number, far: number) => THREE.Vector3 | null,
+  ) {
+    this.rings = new Rings(scene);
+    this.ghost.traverse((o) => (o.frustumCulled = false));
+    this.ghost.visible = false;
+    scene.add(this.ghost);
+  }
+
+  /** Every frame while the tool is out. */
+  aim(ray: THREE.Ray, dt: number, planetHere: Planet) {
+    const before = this.goal;
+    this.end = this.way = null;
+    this.state = "";
+    this.ghost.visible = false;
+    const { start } = this;
+    const planet = start?.planet ?? planetHere;
+    let hit = this.pick(ray, start);
+    if (hit?.planet !== planet) hit = null;
+    if (hit && !isSame(hit, before)) {
+      play("valid");
+      if (start) this.jolt = 1;
+    }
+    if (!start) {
+      this.goal = this.end = hit;
+      this.state = hit ? "ok" : "";
+      if (!hit) this.say("Start at a glowing ring");
+      else if (hit.on) {
+        branch(hit, ray.origin);
+        this.say("Click to branch off here");
+      } else this.say(`Click to start ${nameOf(hit) ? `at ${nameOf(hit)}` : "here"}`);
+      if (hit) this.preview(hit as Start);
+      return;
+    }
+
+    let isStretched = false;
+    let end = hit;
+    if (hit) this.soft = planet.upAt(hit.at);
+    else {
+      const at = this.footing(ray, NEAR, FAR);
+      if (!at) {
+        this.goal = null;
+        return this.say("Aim at the ground");
+      }
+      // it stretches as far as it can towards where you look
+      const from = planet.upAt(start.at);
+      const to = planet.upAt(at);
+      const most = REACH / planet.radius;
+      isStretched = from.angleTo(to) > most;
+      if (isStretched) to.copy(from).applyAxisAngle(vec().crossVectors(from, planet.upAt(at)).normalize(), most);
+      this.soft = this.soft ? this.soft.lerp(to, ease(24, dt)).normalize() : to;
+      end = this.openEnd(planet);
+    }
+    if (start.at.distanceTo(end!.at) < 2) {
+      this.goal = null;
+      return this.say("Now point where it should go");
+    }
+    if (end!.on) branch(end!, start.at);
+    if (start.on) branch(start, end!.at);
+    const { runs } = this.pipes.network;
+    let way = findWay(start, end!, planet, runs);
+    if (isOutput(start) && isOutput(end!)) way.problem = "outputs";
+    for (let i = 0; !hit && i < 5 && way.problem === "far"; i++) {
+      this.soft!.lerp(planet.upAt(start.at), 0.12).normalize();
+      end = this.openEnd(planet);
+      isStretched = true;
+      way = findWay(start, end, planet, runs);
+    }
+    this.goal = end;
+    this.way = way;
+    this.end = way.problem ? null : end;
+    this.state = way.problem ? "no" : "ok";
+    this.say(
+      way.problem
+        ? PROBLEMS[way.problem]
+        : hit
+          ? hit.on
+            ? "Click to join this pipe"
+            : `Click to connect${nameOf(hit) && ` to ${nameOf(hit)}`}`
+          : isStretched
+            ? "As long as one piece goes. Click, then keep going"
+            : "Click to lay it, scroll to turn the end",
+    );
+    this.showWay(way.line, start, end!, way.problem, !!hit);
+  }
+  private say(words: string) {
+    this.hint = `<b>Pipe</b>${words}`;
+  }
+
+  /** What is pointed at: a free port or an open end first, then the side of a pipe. */
+  private pick(ray: THREE.Ray, from: Joint | null): Joint | null {
+    const away = vec();
+    let best: Joint | null = null;
+    let score = 1;
+    const building = from && isNode(from) ? from.building : undefined;
+    for (const node of this.pipes.network.nodes) {
+      if (node.kind === "tee" || !isFree(node) || node === from || (building && node.building === building)) continue;
+      const ahead = away.subVectors(node.at, ray.origin).dot(ray.direction);
+      if (ahead < 0 || away.length() > 46) continue;
+      const off = ray.distanceToPoint(node.at) / (1.15 + ahead * 0.055) + (node.out.dot(away) > 0 ? 0.3 : 0);
+      if (off >= score) continue;
+      score = off;
+      best = node;
+    }
+    if (best) return best;
+    score = 1;
+    for (const run of this.pipes.network.runs) {
+      const { line, size, planet, joints } = run;
+      if (
+        line.length < 3 ||
+        (from && isNode(from) && joins(from, run) && line.length < 12) ||
+        ray.distanceToPoint(run.middle) > run.reach + 3
+      )
+        continue;
+      // it clicks along from one white stretch to the next
+      for (let k = 0; k < joints; k++) {
+        const s = (k + 0.5) * size;
+        if (run.stops.some((stop) => Math.abs(stop.s - s) < 2)) continue;
+        const { at, way, up } = along(line, s);
+        const ahead = away.subVectors(at, ray.origin).dot(ray.direction);
+        if (ahead < 0 || ahead > 34) continue;
+        const off = distanceToStretch(ray, at, way.clone().multiplyScalar(size / 2)) / (0.85 + ahead * 0.02);
+        if (off >= score) continue;
+        score = off;
+        best = { kind: "tee", on: { run, s, way }, at, up, planet };
+      }
+    }
+    return best;
+  }
+  /** An open end on the ground, where `soft` points. */
+  private openEnd(planet: Planet): Joint {
+    const up = this.soft!.clone();
+    return { kind: "end", planet, up, at: planet.surface(up, CLEAR), turn: this.turns * TURN };
+  }
+
+  // ---------- the hologram ----------
+  private showWay(line: Line, start: Start, end: Joint, problem: Problem | undefined, isSnapped: boolean) {
+    const origin = line.frames[0]!.at;
+    const shape = new Shape(origin, this.ghostData);
+    const { joints, size } = shape.tube(line, { coarse: 1.6 });
+    for (let j = 1; j < joints; j++) {
+      const place = along(line, j * size);
+      shape.add("joint1", place, { level: 1 });
+      if (j % 2 === 0) this.pipes.addFoot(shape, place, start.planet, { level: 1 });
+    }
+    addTip(shape, start);
+    if (end.kind === "end" && !isNode(end)) {
+      const mouth = along(line, line.length);
+      for (const name of ["rim", "sleeve", "throat"] as const) shape.add(name, mouth, { level: 1 });
+      this.pipes.addFoot(shape, mouth, end.planet, { level: 1, always: true });
+    } else addTip(shape, end);
+    this.show(shape, origin, problem ? REFUSED : isSnapped ? SNAPPED : FITS);
+  }
+  /** Before the first click: a short piece of pipe that shows where it will leave. */
+  private preview(start: Start) {
+    const tip = start.at.clone().addScaledVector(start.out, 1.5);
+    const line = lineThrough([start.at.clone(), tip], (point) => start.planet.upAt(point));
+    const shape = new Shape(start.at, this.ghostData);
+    shape.tube(line, { coarse: 1.6 });
+    shape.add("joint1", line.frames[line.last]!, { level: 1 });
+    addTip(shape, start);
+    this.show(shape, start.at, SNAPPED);
+  }
+  private show(shape: Shape, origin: THREE.Vector3, colour: string) {
+    shape.into(this.ghost.geometry);
+    this.ghost.position.copy(origin);
+    this.ghost.visible = true;
+    this.jolt *= 0.86;
+    const { color, strength, time } = this.material.uniforms;
+    color!.value.set(colour);
+    strength!.value = colour === REFUSED ? 1.9 : 1.15 + 0.15 * Math.sin(this.time * 5) + this.jolt;
+    time!.value = this.time;
+  }
+
+  // ---------- clicks ----------
+  /** Returns whether it did anything. */
+  click() {
+    const { start, end, way } = this;
+    if (!end) {
+      play("deny");
+      return false;
+    }
+    this.turns = 0;
+    this.soft = null;
+    if (!start) {
+      this.start = end as Start;
+      if (isNode(end)) end.pulse = 1;
+      play("join");
+      return true;
+    }
+    const laid = this.pipes.lay(start, end, way!.line);
+    // from an open end you carry on with the next piece
+    this.start = isNode(end) || end.on ? null : laid;
+    this.goal = null;
+    this.ghost.visible = false;
+    return true;
+  }
+  /** Lets go of the pipe in hand. Returns false when there was none. */
+  cancel() {
+    if (!this.start) return false;
+    this.stop();
+    play("close");
+    return true;
+  }
+  stop() {
+    this.start = this.end = this.way = this.goal = this.soft = null;
+    this.ghost.visible = false;
+  }
+  scroll(steps: number) {
+    this.turns += steps;
+  }
+
+  update(dt: number, eye: THREE.Vector3, isOut: boolean) {
+    this.time += dt;
+    const { start, goal } = this;
+    const building = start && isNode(start) ? start.building : undefined;
+    this.rings.update(dt, this.pipes.network.nodes, eye, (node: Node) => {
+      if (!isOut || node.kind === "tee" || !isFree(node)) return 0;
+      if (node === goal || node === start) return 1.5;
+      return building && node.building === building ? 0 : 1;
+    });
+  }
+}
+
+const isOutput = (joint: Joint) => isNode(joint) && joint.role === "out";
+/** Picks the side of a pipe that a branch leaves from. */
+function branch(tee: Joint, toward: THREE.Vector3) {
+  const side = vec().crossVectors(tee.up, tee.on!.way).normalize();
+  tee.out = vec().subVectors(toward, tee.at).dot(side) < 0 ? side.negate() : side;
+}
+/** The ball where a branch leaves. */
+function addTip(shape: Shape, { on, at, up }: Joint) {
+  if (on) shape.add("ball", { at, way: on.way, up }, { level: 1 });
+}
+/** How far a ray passes from a straight stretch around `middle`, that goes `half` to either side. */
+function distanceToStretch(ray: THREE.Ray, middle: THREE.Vector3, half: THREE.Vector3) {
+  const to = vec().subVectors(ray.origin, middle);
+  const across = half.dot(ray.direction);
+  const straight = half.lengthSq() - across * across;
+  const x = straight > 1e-6 ? clamp((half.dot(to) - across * ray.direction.dot(to)) / straight, -1, 1) : 0;
+  return ray.distanceToPoint(middle.clone().addScaledVector(half, x));
+}

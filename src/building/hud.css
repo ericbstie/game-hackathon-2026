@@ -1,0 +1,178 @@
+.build {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 60px;
+  height: 60px;
+  margin: -30px;
+}
+.dot i {
+  position: absolute;
+  inset: 27px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--night);
+}
+.dot svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.dot circle {
+  fill: none;
+  stroke: #ff7a2a;
+  stroke-width: 5;
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+  opacity: 0;
+}
+.build[data-state="ok"] .dot i {
+  background: #8ff5e8;
+}
+.build[data-state="no"] .dot i {
+  background: #ff5a4a;
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(14px, 2.4vh) + 92px);
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 3px var(--night),
+    0 0 8px var(--night);
+}
+.hint b {
+  display: block;
+  font: 900 24px/1.15 var(--title);
+  letter-spacing: 0.02em;
+}
+.build[data-state="ok"] .hint {
+  color: #d6fff8;
+}
+.build[data-state="no"] .hint {
+  color: #ffb3a6;
+}
+
+.circle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(440px, 92vw, 74vh);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  animation: circle-in 0.16s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes circle-in {
+  from {
+    transform: translate(-50%, -50%) scale(0.7);
+    opacity: 0;
+  }
+}
+.circle svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.circle g {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.circle path {
+  fill: #1d1430d9;
+  stroke: var(--brass);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  transition: fill 0.08s;
+}
+.circle image {
+  pointer-events: none;
+  transition: transform 0.12s;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.circle .on path {
+  fill: #e7c48ff2;
+  stroke: #fff3d6;
+  stroke-width: 5;
+}
+.circle .on image {
+  transform: scale(1.16);
+}
+.circle .spent image {
+  opacity: 0.35;
+}
+.circle div {
+  position: absolute;
+  inset: 31%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border-radius: 50%;
+  background: #1d1430e6;
+}
+.circle b {
+  font: 900 clamp(19px, 3.4vmin, 27px) / 1.05 var(--title);
+}
+.circle span {
+  font-size: 14px;
+  opacity: 0.8;
+  margin-top: 6px;
+  padding: 0 6px;
+}
+
+.bar {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, 2.4vh);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+.bar button {
+  position: relative;
+  width: 78px;
+  height: 72px;
+  border: 2px solid #c39a5a88;
+  border-radius: 16px;
+  background: #1d1430d9;
+  color: inherit;
+  font: 700 14px/1 var(--text);
+  cursor: pointer;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+}
+.bar svg {
+  width: 30px;
+  height: 30px;
+}
+.bar kbd {
+  position: absolute;
+  left: 7px;
+  top: 5px;
+  font: 700 14px/1 var(--text);
+  opacity: 0.6;
+}
+.bar button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--night);
+  border-color: #fff;
+}
+.bar button:focus-visible {
+  outline: 3px solid var(--glow);
+}
+@media (pointer: coarse) {
+  .bar kbd {
+    display: none;
+  }
+}

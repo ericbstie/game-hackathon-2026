@@ -1,0 +1,350 @@
+// The mixing chamber: what its three pipes pour in sloshes together behind glass, and the mix leaves at the front.
+import * as THREE from "three";
+import { asExtra, NOISE } from "../look/paint";
+import { GLINT, wetMaterial } from "../look/wet";
+import { clamp, ease, lerp, TAU, vec } from "../math";
+import { LivePipe } from "../pipes/paint";
+import { type Amounts, blend, PURE, type Resource, RESOURCES, type Stuff } from "../resources";
+import { playAt } from "../sound";
+import { FULL, type Machine, type Source, TAKES } from "./machine";
+
+/** The sides that its input pipes come up on. */
+export const MIXER_INLETS = [100, 180, 260].map((degrees) => (degrees / 360) * TAU);
+
+// the inside of the glass, as modelled in art/models/mixer.py
+const BOTTOM = 0.885;
+const TOP = 2.17;
+const bowl = (y: number) => 0.715 + 0.13 * (1 - ((y - 1.54) / 0.66) ** 2);
+/** where the pipes pour in: how high, and how far from the middle */
+const MOUTH = 2.42;
+const POUR = 0.52;
+
+const ROOM = 12;
+/** lumps it needs before it starts sending the mix out */
+const ENOUGH = 3;
+/** how fast lumps climb the pipes (metres a second), and how hard they fall */
+const RISE = 6.5;
+const FALL = 7;
+const MOST_DROPS = 40;
+const HITS = 3;
+
+const liquid = () => {
+  const uniforms = {
+    level: { value: BOTTOM },
+    chop: { value: 0.25 },
+    dish: { value: 0.05 },
+    time: { value: 0 },
+    turn: { value: 0 },
+    tilt: { value: new THREE.Vector2(0.05, 0.1) },
+    /** where something fell in: x, z, how long ago, how hard */
+    hits: { value: Array.from({ length: HITS }, () => new THREE.Vector4(0, 0, 9, 0)) },
+    base: { value: new THREE.Color() },
+    pures: { value: PURE },
+    /** how much of each resource is still unmixed, near the top and deeper down */
+    fresh: { value: vec() },
+    deep: { value: vec() },
+  };
+  const material = wetMaterial({
+    key: "liquid",
+    uniforms,
+    declare: `attribute float top; uniform float level,chop,dish,time; uniform vec2 tilt; uniform vec4 hits[${HITS}]; varying vec4 vP; varying float vTop;
+      float surf(vec2 q){ float h=dot(tilt,q)+dish*(dot(q,q)*1.6-.45)+chop*.040*(sin(q.x*8.+time*6.1)+sin(q.y*7.-time*5.3+1.)+.7*sin((q.x+q.y)*12.+time*8.7));
+        for(int i=0;i<${HITS};i++){ float a=hits[i].z, d=length(q-hits[i].xy), w=d-a*.75; h+=hits[i].w*(.17*exp(-a*2.4)*cos(w*15.)*exp(-w*w*24.)*smoothstep(0.,.12,a)-.16*exp(-a*8.)*exp(-d*d*50.)); }
+        return h; }
+      float bowl(float y){ float t=(y-1.54)/.66; return .715+.13*(1.-t*t); }
+      float lid(vec2 q){ return clamp(level+surf(q),${BOTTOM}+.02,${TOP}); }`,
+    shape: `vec3 wetAt, objectNormal; { vec2 dir=position.xz, q=dir*.8; float y=lid(q);
+      if(top<.5){ float e=y; y=mix(${BOTTOM},e,position.y); wetAt=vec3(dir.x*bowl(y),y,dir.y*bowl(y)); objectNormal=normalize(vec3(dir.x,(y-1.54)*.6,dir.y)); vP=vec4(wetAt,e-y); }
+      else { const float s=.05; wetAt=vec3(dir.x*bowl(y),y,dir.y*bowl(y)); objectNormal=normalize(vec3(surf(q-vec2(s,0.))-surf(q+vec2(s,0.)),2.*s,surf(q-vec2(0.,s))-surf(q+vec2(0.,s)))); vP=vec4(wetAt,0.); }
+      vTop=top; }`,
+    head: "uniform vec3 base, pures[3], fresh, deep; uniform float turn,chop,time; varying vec4 vP; varying float vTop;",
+    colour: `{ bool disc=vTop>.5; float th=atan(vP.z,vP.x), r=length(vP.xz), a=th+turn-(disc?r*3.4:0.), ca=cos(a), sa=sin(a);
+      vec3 q=disc?vec3(ca,sa,0.)*(.35+r*1.2)+vec3(0.,0.,r*1.6):vec3(ca*1.15,sa*1.15,vP.y*3.3+.35*sin(a*2.));
+      q+=.75*(vec3(n3(q*1.7+time*.13),n3(q*1.7+9.),n3(q*1.7+17.))-.5);
+      float shade=n3(q*vec3(2.1,2.1,3.1)+3.); vec3 c=base*(1.-.17*smoothstep(.44,.39,shade)+.16*smoothstep(.60,.65,shade));
+      // streaks of whatever isn't mixed in yet
+      for(int k=0;k<3;k++){ float m=n3(q*vec3(1.6,1.6,2.2)+float(k)*11.7), t=mix(.99,.55,mix(fresh[k],deep[k],smoothstep(.04,.55,vP.w)))+.14*smoothstep(.05,.8,vP.w); vec3 p=pures[k]; c=mix(c,p*(.9+.2*shade),smoothstep(t,t+.035,m)); }
+      vec3 foam=mix(c,vec3(1.,.98,.94),.62); float lace=n3(vec3(ca*4.,sa*4.,time*.5+vP.y*6.));
+      if(disc) c=mix(c,foam,max(smoothstep(.70-.20*chop,.74-.20*chop,n3(q*3.6+time*.2)),smoothstep(.70,.73,r+.05*lace)));
+      else { c=mix(c,foam,1.-smoothstep(0.,.012,vP.w-.018-(.02+.05*chop)*lace));
+        // rising bubbles
+        vec2 g=vec2((th+turn*.4)/6.28318*34., vP.y*8.-time*1.5); vec2 id=vec2(mod(floor(g.x),34.),floor(g.y)); float w=h3(vec3(id,3.)); vec2 o=fract(g)-.5-.22*vec2(h3(vec3(id,5.))-.5,h3(vec3(id,8.))-.5); float d=length(o), R=.10+.16*h3(vec3(id,1.));
+        if(w<.07+.30*chop){ float ring=smoothstep(R,R-.03,d)*(1.-.75*smoothstep(R-.06,R-.10,d)); c=mix(c,foam,ring*smoothstep(.02,.06,vP.w)); } }
+      diffuseColor.rgb=c; }`,
+    shine: `if(vTop>.5){ ${GLINT(0.35, 0.955, 0.975)} }`,
+  });
+  return { material, uniforms };
+};
+
+const glass = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  vertexShader:
+    "varying vec3 n,v,p; void main(){ p=position; vec4 q=modelViewMatrix*vec4(position,1.); v=-q.xyz; n=normalMatrix*normal; gl_Position=projectionMatrix*q; }",
+  fragmentShader: `varying vec3 n,v,p; ${NOISE}
+    float stroke(float x,float a,float b,float y,float lo,float hi){ float w=.03*(n3(vec3(x*9.,y*22.,1.))-.5), z=.10*(n3(vec3(x*40.,y*2.,5.))-.5); return smoothstep(a-.01,a+.01,x+w)*smoothstep(b+.01,b-.01,x+w)*smoothstep(lo-.02,lo+.02,y+z)*smoothstep(hi+.02,hi-.02,y+z); }
+    void main(){ vec3 N=normalize(n), E=normalize(v), side=normalize(cross(vec3(0.,1.,0.),E)); float f=1.-abs(dot(N,E)), x=dot(N,side);
+      float s=stroke(x,-.66,-.46,p.y,1.12,2.0)+.8*stroke(x,-.38,-.32,p.y,1.45,2.04)+.45*stroke(x,.68,.77,p.y,1.05,1.7);
+      vec3 c=mix(vec3(.45,.78,.88),vec3(1.,.98,.93),clamp(s*2.,0.,1.)); float a=.05+.42*smoothstep(.45,.85,f)+.50*s, ink=smoothstep(.80,.90,f+.05*n3(p*9.)); gl_FragColor=vec4(mix(c,vec3(.02,.03,.07),ink*.85),mix(min(a,.8),.85,ink));
+      #include <colorspace_fragment>
+    }`,
+});
+
+/** The body of the liquid as rows and columns; the shader gives it its shape. `top` is 1 on its surface and 0 on its side. */
+function vesselGeometry() {
+  const around = 56;
+  const rows = 12;
+  const position: number[] = [];
+  const top: number[] = [];
+  const index: number[] = [];
+  for (const isTop of [0, 1]) {
+    const base = top.length;
+    for (let j = 0; j <= rows; j++) {
+      for (let i = 0; i <= around; i++) {
+        const a = (i / around) * TAU;
+        const r = isTop ? 1 - j / rows : 1;
+        position.push(Math.cos(a) * r, isTop ? 1 : j / rows, Math.sin(a) * r);
+        top.push(isTop);
+        if (i === around || j === rows) continue;
+        const k = base + j * (around + 1) + i;
+        const next = k + around + 1;
+        index.push(k, next, k + 1, next, next + 1, k + 1);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(new Float32Array(position.length), 3));
+  geometry.setAttribute("top", new THREE.Float32BufferAttribute(top, 1));
+  geometry.setIndex(index);
+  return geometry;
+}
+function glassGeometry() {
+  const outline = Array.from({ length: 13 }, (_, i) => {
+    const y = lerp(0.88, 2.2, i / 12);
+    return new THREE.Vector2(bowl(y) + 0.025, y);
+  });
+  return new THREE.LatheGeometry(outline, 48);
+}
+
+/** Adds the liquid and the glass to the painted model, with something in it for its picture on the build circle. */
+export function fitMixer(model: THREE.Object3D) {
+  const { material, uniforms } = liquid();
+  uniforms.level.value = 1.62;
+  uniforms.base.value.copy(blend({ obsidian: 1, crystal: 1 }).colour);
+  uniforms.fresh.value.set(1, 1, 0);
+  uniforms.deep.value.set(1, 1, 0);
+  const body = asExtra(new THREE.Mesh(vesselGeometry(), material), "liquid");
+  body.name = "liquid";
+  body.receiveShadow = true;
+  body.frustumCulled = false;
+  const pane = new THREE.Mesh(glassGeometry(), glass);
+  pane.renderOrder = 4;
+  model.add(body, pane);
+}
+
+/** Something in the air: a lump that falls in, or a drop that splashes up. */
+interface Drop {
+  stuff?: Stuff;
+  colour: THREE.Color;
+  at: THREE.Vector3;
+  velocity: THREE.Vector3;
+  r: number;
+  landed?: boolean;
+}
+
+export class Mixer implements Machine, Source {
+  eaten = 0;
+  hasSent = false;
+  private readonly inside: Required<Amounts> = { obsidian: 0, crystal: 0, steam: 0 };
+  private total = 0;
+  private rising: { stuff: Stuff; input: number; s: number; age: number }[] = [];
+  private drops: Drop[] = [];
+  private time = 0;
+  /** 1 when something just fell in; the stirrer runs faster for a while */
+  private busy = 0;
+  private chop = 0;
+  private spin = 0.3;
+  private level = BOTTOM;
+  private readonly tilt = new THREE.Vector2();
+  private readonly push = new THREE.Vector2();
+  private hits = 0;
+  private readonly body;
+  private readonly uniforms;
+  private readonly stirrer;
+  private readonly risers: { live: LivePipe; length: number }[];
+  private readonly blobs;
+
+  constructor(private readonly model: THREE.Object3D) {
+    this.body = model.getObjectByName("liquid") as THREE.Mesh;
+    const { material, uniforms } = liquid();
+    this.body.material = material;
+    this.uniforms = uniforms;
+    this.stirrer = model.getObjectByName("stirrer")!;
+    const inlets = model.children.filter((o) => o.userData.inlet !== undefined) as THREE.Mesh[];
+    this.risers = inlets.map((spout) => {
+      const live = new LivePipe(spout.geometry);
+      live.mesh.scale.copy(spout.scale);
+      spout.removeFromParent();
+      model.add(live.mesh);
+      return { live, length: spout.userData.length };
+    });
+    const paint = wetMaterial({ key: "drops", shine: GLINT(0.4, 0.94, 0.96) });
+    this.blobs = asExtra(new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), paint, MOST_DROPS), "liquid");
+    this.blobs.frustumCulled = false;
+    for (let i = 0; i < MOST_DROPS; i++) this.blobs.setColorAt(i, WHITE);
+    model.add(this.blobs);
+  }
+
+  get ready() {
+    return this.total >= ENOUGH;
+  }
+  /** The fuller, the faster. */
+  get every() {
+    return lerp(2.2, 0.6, clamp((this.total - ENOUGH) / 5, 0, 1));
+  }
+  /** One lump of what is in there now. */
+  draw() {
+    const stuff = blend(this.inside);
+    const left = 1 - 1 / this.total;
+    for (const resource of RESOURCES) this.inside[resource] *= left;
+    this.total--;
+    this.hasSent = true;
+    this.push.y += 0.5;
+    this.chop = Math.min(1, this.chop + 0.06);
+    return stuff;
+  }
+  wants(coming: number) {
+    const falling = this.drops.filter((drop) => drop.stuff).length;
+    return this.total + this.rising.length + falling + coming < ROOM ? TAKES : FULL;
+  }
+  take(stuff: Stuff, input: number) {
+    this.eaten++;
+    this.rising.push({ stuff, input, s: this.risers[input]!.length, age: 0 });
+  }
+  get words() {
+    if (!this.eaten) return "Connect two or three resources";
+    if (this.wants(0) === FULL) return this.hasSent ? "Full. The mix has nowhere to go" : "Full. Connect its output";
+    const inside = RESOURCES.filter((resource) => this.inside[resource] > 0.3);
+    if (!inside.length) return "Empty";
+    return inside.length === 1 ? `Only ${inside[0]} so far` : blend(this.inside).name;
+  }
+  shake(strength: number) {
+    const a = Math.random() * TAU;
+    this.push.x += Math.cos(a) * strength;
+    this.push.y += Math.sin(a) * strength;
+    this.chop = Math.min(1, this.chop + strength * 0.3);
+  }
+
+  private splash({ at }: Drop, stuff: Stuff) {
+    const { fresh, base, hits } = this.uniforms;
+    for (const [resource, share] of Object.entries(stuff.parts) as [Resource, number][]) {
+      this.inside[resource] += share;
+      const i = RESOURCES.indexOf(resource);
+      fresh.value.setComponent(i, Math.min(1, fresh.value.getComponent(i) + 0.95 * Math.sqrt(share)));
+    }
+    this.total++;
+    this.busy = 1;
+    this.chop = Math.min(1, this.chop + 0.42);
+    if (this.level < BOTTOM + 0.05) base.value.copy(stuff.colour);
+    hits.value[this.hits++ % HITS]!.set(at.x, at.z, 0, 1);
+    const far = Math.hypot(at.x, at.z) || 1;
+    this.push.x -= (at.x / far) * 1.5;
+    this.push.y -= (at.z / far) * 1.5;
+    for (let i = 0; i < 9 && this.drops.length < MOST_DROPS - 2; i++) {
+      const a = Math.random() * TAU;
+      const speed = 0.35 + Math.random() * 0.5;
+      this.drops.push({
+        colour: stuff.colour,
+        at: vec(at.x, this.level + 0.05, at.z),
+        velocity: vec(Math.cos(a) * speed - at.x * 0.5, 1.5 + Math.random() * 1.3, Math.sin(a) * speed - at.z * 0.5),
+        r: 0.028 + Math.random() * 0.035,
+      });
+    }
+    playAt("splash", this.body.getWorldPosition(vec()));
+  }
+
+  update(dt: number, eye: THREE.Vector3) {
+    this.time += dt;
+    this.pour(dt);
+    this.fall(dt);
+    // the liquid leans on a spring, and calms down when nothing comes in
+    this.push.addScaledVector(this.tilt, -46 * dt).multiplyScalar(Math.exp(-dt * 1.5));
+    this.tilt.addScaledVector(this.push, dt).clampLength(0, 0.34);
+    this.busy *= Math.exp(-dt / 5);
+    this.chop *= Math.exp(-dt * 0.75);
+    const isEmpty = this.total <= 0.05;
+    const wanted = isEmpty ? BOTTOM : BOTTOM + 0.1 + 1.02 * (this.total / ROOM) ** 0.85;
+    this.level += (wanted - this.level) * ease(3.2, dt);
+    this.spin = lerp(this.spin, isEmpty ? 0.3 : 1.1 + 3.6 * this.busy, ease(2, dt));
+    this.stirrer.userData.spin = this.spin;
+
+    const { fresh, deep, turn, base, level, time, tilt, chop, dish, hits } = this.uniforms;
+    fresh.value.multiplyScalar(Math.exp(-dt / 3.6));
+    deep.value.lerp(fresh.value, ease(1 / 0.9, dt));
+    turn.value += this.spin * 0.42 * dt;
+    if (!isEmpty) base.value.lerp(blend(this.inside).colour, ease(1.1, dt));
+    level.value = this.level;
+    time.value = this.time;
+    tilt.value.copy(this.tilt);
+    chop.value = 0.1 + 0.9 * this.chop;
+    dish.value = 0.16 * this.busy * clamp((this.level - BOTTOM) * 3, 0, 1);
+    for (const hit of hits.value) hit.z += dt;
+
+    const isNear = this.model.getWorldPosition(vec()).distanceTo(eye) < 260;
+    this.body.visible = isNear && this.level > BOTTOM + 0.03;
+    this.blobs.visible = isNear;
+    this.blobs.count = this.drops.length;
+    this.drops.forEach(({ at, velocity, r, colour }, i) => {
+      const stretch = clamp(-velocity.y * 0.12, 0, 0.5);
+      const thin = r * (1 - stretch * 0.5);
+      this.blobs.setMatrixAt(i, MATRIX.makeScale(thin, r * (1 + stretch), thin).setPosition(at));
+      this.blobs.setColorAt(i, colour);
+    });
+    this.blobs.instanceMatrix.needsUpdate = this.blobs.instanceColor!.needsUpdate = true;
+  }
+  /** Up the pipes on the outside, and over the edge. */
+  private pour(dt: number) {
+    for (const { live } of this.risers) live.clear();
+    this.rising = this.rising.filter((lump) => {
+      const { stuff, input } = lump;
+      lump.age += dt;
+      lump.s -= RISE * dt;
+      if (lump.s > -0.3) {
+        this.risers[input]!.live.show(lump.s, Math.min(1, lump.age * 6) * (lump.s < 0 ? 0.6 : 1), stuff.colour);
+        return true;
+      }
+      const side = MIXER_INLETS[input]!;
+      this.drops.push({
+        stuff,
+        colour: stuff.colour,
+        at: vec(Math.sin(side) * POUR, MOUTH, Math.cos(side) * POUR),
+        velocity: vec(-Math.sin(side) * 0.25, -0.5, -Math.cos(side) * 0.25),
+        r: 0.135,
+      });
+      return false;
+    });
+  }
+  private fall(dt: number) {
+    const surface = this.total > 0 ? this.level : BOTTOM;
+    for (const drop of [...this.drops]) {
+      const { at, velocity } = drop;
+      velocity.y -= FALL * dt;
+      at.addScaledVector(velocity, dt);
+      const far = Math.hypot(at.x, at.z);
+      const wall = bowl(clamp(at.y, BOTTOM, TOP)) - 0.06;
+      if (far > wall) {
+        at.x *= wall / far;
+        at.z *= wall / far;
+        velocity.x *= -0.3;
+        velocity.z *= -0.3;
+      }
+      if (at.y >= surface || velocity.y >= 0) continue;
+      drop.landed = true;
+      if (drop.stuff) this.splash(drop, drop.stuff);
+    }
+    this.drops = this.drops.filter((drop) => !drop.landed);
+  }
+}
+const MATRIX = new THREE.Matrix4();
+const WHITE = new THREE.Color(1, 1, 1);

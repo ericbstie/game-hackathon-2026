@@ -1,5 +1,5 @@
 """The storage tank, 1 unit = 2 m: a white tank lying down with a window along its front, a hatch on top (its lid is
-hatch.py) and a pipe into either end. The game draws what is behind the window."""
+hatch.py), a pipe into either end and one out of its back. The game draws what is behind the window."""
 
 from kit import *
 
@@ -62,7 +62,14 @@ model.part("collar", ring((0, MIDDLE + RADIUS + 0.10, 0), 0.285, 0.040), "brass"
 model.part("well", cylinder((0, MIDDLE + RADIUS - 0.10, 0), 0.25, 0.015), "dark", 220, 0.009)
 model.part("cradle", wobble(cradle, 0.005, 5, 2), "porcelain", 1610, 0.010, calm=True)
 model.part("ends", pair(lambda side: ring((side * 1.085, MIDDLE - 0.05, 0), 0.265, 0.042, X, 1.1)), "brass", 1360)
+# the way out: a sleeve, because the back is round
+BACK = MIDDLE - 0.05
+sleeve = cut(cylinder((0, BACK, -0.66), 0.285, 0.125, 0.014, Z), cylinder((0, BACK, -0.70), 0.225, 0.2, 0.01, Z))
+model.part("sleeve", wobble(sleeve, 0.004, 5, 3), "porcelain", 700, 0.010, along="around z", calm=True)
+model.part("back", ring((0, BACK, -0.785), 0.268, 0.042, Z, 1.1), "brass", 700, along="around z")
 
+model.region("sleeve", lambda p, n: np.abs(p[:, Z] + 0.722 - 0.004 * noise(p, 4, 6)) - 0.013, "bottle")
+model.region("body", lambda p, n: np.where(p[:, Z] < -0.4, np.hypot(p[:, X], p[:, Y] - BACK) - 0.23, 9.0), "dark")
 model.region("body", lambda p, n: np.abs(np.abs(p[:, X]) - STRAIGHT + 0.105 - 0.005 * noise(p, 3, 4)) - 0.018, "bottle")
 model.region("body", lambda p, n: np.where(p[:, Z] > 0, window(p) - 0.006, 9.0), "dark")
 model.region(

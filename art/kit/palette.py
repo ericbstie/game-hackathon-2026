@@ -41,7 +41,8 @@ RAMPS = {
         dust="#4a2a3c #8a5548 #c48a5e #e4b884 #f8dcb0",
         basalt="#100c20 #221a36 #3a3054 #5a4c70 #8c7c98",
         ice="#28366e #4a6cac #84b4d8 #bfe4ee #f4fffc",
-        obsidian="#0b0818 #1a1430 #30274c #62558a #d8ccf8",
+        steam="#6868c2 #a096e6 #cbbdfa #e9e0ff #ffffff",
+        obsidian="#170c3a #301d70 #553aac #8f74e2 #e8dcff",
         # light
         ember="#c23a18 #ec6a1c #ffa032 #ffd062 #fff2b4",
         crystal="#127c98 #26b8c4 #62ecdc #aefaee #f4fffa",
@@ -62,6 +63,7 @@ SHINE = dict(
     leather=0.2,
     wood=0.15,
     glove=0.12,
+    obsidian=1.0,
 )
 """The odd stroke of the opposite temperature: warm in the light, cool in the shadow."""
 WARM, COOL = np.array((1.0, 0.74, 0.62), F), np.array((0.22, 0.36, 0.62), F)

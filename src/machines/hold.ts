@@ -30,7 +30,7 @@ const liquid = (layers: Layers) => {
     colour: `{ float x=vP.x, y=(vP.y-${MIDDLE}+${HALF_HEIGHT})/${2 * HALF_HEIGHT}, pane=length(vec2(max(abs(x)-${(HALF_WIDTH - HALF_HEIGHT).toFixed(3)},0.),vP.y-${MIDDLE}))-${HALF_HEIGHT}; if(pane>.03) discard;
       float s=level+tilt*x*1.6+chop*(.055*sin(x*9.+time*5.6)+.035*sin(x*17.-time*7.7)); vec3 c; float n=n3(vec3(x*5.+time*.12,y*4.,time*.2));
       if(y>s||level<.005){ c=mix(vec3(.030,.018,.050),vec3(.075,.050,.110),smoothstep(.35,.62,n3(vec3(x*7.,y*3.,2.)))); }
-      else { float f=y/max(s,.01)+.05*sin(x*7.+time*1.3)*(.4+chop)+.07*(n-.5); c=hues[layerAt(f)];
+      else { float f=y/max(s,.01)+.05*sin(x*7.+time*1.3)*(.4+chop)+.07*(n-.5); c=hueAt(layerAt(f),vec3(x*4.-time*.12,y*2.4,4.+time*.05));
         float shade=n3(vec3(x*8.-time*.25,y*7.,4.)); c*=1.-.15*smoothstep(.42,.37,shade)+.15*smoothstep(.60,.66,shade); c*=1.-.45*smoothstep(.035,.015,seamAt(f)*s);
         c=mix(c,mix(c,vec3(1.,.98,.94),.6),1.-smoothstep(.035,.055,s-y-.03*n));
         vec2 g=vec2(x*17.,y*5.-time*.9), id=floor(g); vec2 o=fract(g)-.5; float R=.12+.14*h3(vec3(id,1.)), d=length(o*vec2(1.,1.1)); if(h3(vec3(id,3.))<.10+.3*chop) c=mix(c,vec3(1.,.98,.94),.5*smoothstep(R,R-.04,d)*(1.-.75*smoothstep(R-.07,R-.12,d))*step(y+.12,s)); }

@@ -12,6 +12,10 @@ const FREE = 3;
 const ENDLESS =
   '<svg viewBox="0 0 26 14"><path d="M13 7C10 3 8 2 6 2.2 3.5 2.4 2 4.5 2 7c.1 2.8 2 5 4.5 4.900C9 11.7 11 9.5 13 7c2-2.700 4-5 6.500-4.900C22 2.2 24 4.300 24 7c0 2.700-1.800 4.900-4.300 5C17.500 12 15.500 10.500 13 7z"/></svg>';
 
+/** A picture of something you carry, with a glow in its colour behind it, or dark things would disappear. */
+export const pictureOf = (picture: string, colour: string) =>
+  `<img class="stuff" src="${picture}" alt="" style="--stuff:${colour}">`;
+
 export class BuildHud {
   readonly element = document.createElement("div");
   readonly mouse: MouseHint;
@@ -38,8 +42,8 @@ export class BuildHud {
     this.slots.forEach((element, i) => element.classList.toggle("on", i === slot));
   }
   /** Shows something in one of the free slots, or nothing. */
-  fill(slot: number, item: { picture: string; name: string; count: number } | null) {
-    const inside = item ? `<img src="${item.picture}" alt=""><span>${item.name}</span><b>${item.count}</b>` : "";
+  fill(slot: number, item: { picture: string; name: string; count: number; colour: string } | null) {
+    const inside = item ? `${pictureOf(item.picture, item.colour)}<span>${item.name}</span><b>${item.count}</b>` : "";
     if (inside !== (this.filled[slot] ?? "")) this.slots[slot]!.innerHTML = this.filled[slot] = inside;
   }
   /** `words` is HTML. */

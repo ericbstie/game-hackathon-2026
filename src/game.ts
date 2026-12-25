@@ -23,7 +23,7 @@ import { LivePipe } from "./pipes/paint";
 import { loadPipeKit, Shape } from "./pipes/shape";
 import { Player } from "./player";
 import { Pockets } from "./pockets";
-import { nameOf, RECIPES, RESOURCES } from "./resources";
+import { CSS, nameOf, RECIPES, RESOURCES } from "./resources";
 import type { Screen } from "./screen";
 import { listenFrom, setAir } from "./sound";
 import { SUN_AT } from "./world/sun";
@@ -159,7 +159,12 @@ export class Game {
       const { hud } = this.builder;
       if (!slot) return hud.fill(TOOLS.length + i, null);
       const { resource, count } = slot;
-      hud.fill(TOOLS.length + i, { picture: this.inventory.pictures[resource], name: nameOf(resource), count });
+      hud.fill(TOOLS.length + i, {
+        picture: this.inventory.pictures[resource],
+        name: nameOf(resource),
+        count,
+        colour: CSS[resource],
+      });
     });
     this.stardust.update(camera.position, player.velocity, player.high, isStill);
     this.dust.update(dt);

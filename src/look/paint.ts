@@ -248,3 +248,26 @@ export function brushDab(colours: string[], opacity: number) {
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
+
+/** Long brush strokes, a little lighter and darker than what is under them, as a picture that repeats without a seam. */
+export function brushStrokes() {
+  const canvas = document.createElement("canvas");
+  const { width, height } = Object.assign(canvas, { width: 320, height: 160 });
+  const context = canvas.getContext("2d")!;
+  context.lineCap = "round";
+  for (let i = 0; i < 150; i++) {
+    const x = (i * 197.3) % width;
+    const y = (i * 71.7) % height;
+    const long = 30 + ((i * 37) % 60);
+    context.strokeStyle = i % 2 ? "#fff3d61f" : "#1d143024";
+    context.lineWidth = 2 + (i % 5) * 1.5;
+    for (const dx of [0, -width])
+      for (const dy of [0, -height]) {
+        context.beginPath();
+        context.moveTo(x + dx, y + dy);
+        context.quadraticCurveTo(x + dx + long / 2, y + dy + ((i % 7) - 3) * 1.6, x + dx + long, y + dy + (i % 3) - 1);
+        context.stroke();
+      }
+  }
+  return canvas.toDataURL();
+}

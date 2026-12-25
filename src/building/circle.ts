@@ -6,7 +6,7 @@ import type { Structure } from "./structures";
 const OUTER = 182;
 const INNER = 82;
 const PICTURE = { far: 132, size: 92 };
-/** how far the mouse moves before it picks a segment, in pixels, and the furthest it can go */
+/** how far the mouse moves before it points at a segment, in pixels, and the furthest it can go */
 const START = 28;
 const EDGE = 90;
 
@@ -15,7 +15,8 @@ export class Circle {
   private readonly segments: SVGGElement[];
   private readonly name: HTMLElement;
   private readonly note: HTMLElement;
-  private hovered = 0;
+  /** which segment is pointed at, or -1 while the mouse has not moved yet */
+  private hovered = -1;
   private x = 0;
   private y = 0;
 
@@ -25,7 +26,6 @@ export class Circle {
     pictures: Record<Structure["id"], string>,
     /** Why a structure can't be built now. */
     private readonly refusal: (structure: Structure) => string | undefined,
-    onChoose: () => void,
   ) {
     this.element.className = "circle";
     this.element.hidden = true;
@@ -37,12 +37,6 @@ export class Circle {
     this.segments = structures.map(({ id }, i) => {
       const segment = document.createElementNS("http://www.w3.org/2000/svg", "g");
       segment.innerHTML = this.drawSegment(i, pictures[id]);
-      segment.addEventListener("pointerenter", () => this.hover(i));
-      segment.addEventListener("pointerup", (event) => {
-        event.stopPropagation();
-        this.hover(i);
-        onChoose();
-      });
       svg.append(segment);
       return segment;
     });
@@ -60,16 +54,12 @@ export class Circle {
   get isOpen() {
     return !this.element.hidden;
   }
-  /** whether the mouse has pointed at something since it opened */
-  get isAimed() {
-    return Math.hypot(this.x, this.y) > START;
-  }
   get chosen() {
-    return this.structures[this.hovered]!;
+    return this.structures[this.hovered];
   }
-  open(structure: Structure | null) {
+  open() {
     this.x = this.y = 0;
-    this.hovered = structure ? this.structures.indexOf(structure) : 0;
+    this.hovered = -1;
     this.element.hidden = false;
     this.segments.forEach((segment, i) => segment.classList.toggle("spent", !!this.refusal(this.structures[i]!)));
     this.show();
@@ -100,7 +90,8 @@ export class Circle {
   }
   private show() {
     this.segments.forEach((segment, i) => segment.classList.toggle("on", i === this.hovered));
-    this.name.textContent = this.chosen.name;
-    this.note.textContent = this.refusal(this.chosen) ?? `Goes on ${this.chosen.where}`;
+    const { chosen } = this;
+    this.name.textContent = chosen?.name ?? "Build";
+    this.note.textContent = chosen ? (this.refusal(chosen) ?? `Goes on ${chosen.where}`) : "Point at something";
   }
 }

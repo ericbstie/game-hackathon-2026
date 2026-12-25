@@ -185,7 +185,7 @@ export class Game {
   /** What a building that you look at is doing. */
   private describe(store: Building | null) {
     if (store) return `<b>${store.structure.name}</b><kbd>E</kbd> Open, ${store.machine!.words!.toLowerCase()}`;
-    if (this.builder.tool) return "";
+    if (this.builder.isBusy) return "";
     if (this.world.sun.isTooHotAt(this.player.position)) return "<b>Sun</b>Too hot to go any closer";
     const building = this.nearestAimed(60, ({ machine, structure: { heights, scale, girth }, place }) => {
       if (!machine?.words) return null;

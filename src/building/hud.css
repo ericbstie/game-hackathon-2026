@@ -81,10 +81,6 @@
   height: 100%;
   overflow: visible;
 }
-.circle g {
-  pointer-events: auto;
-  cursor: pointer;
-}
 .circle path {
   fill: #1d1430d9;
   stroke: var(--brass);
@@ -93,7 +89,6 @@
   transition: fill 0.08s;
 }
 .circle image {
-  pointer-events: none;
   transition: transform 0.12s;
   transform-box: fill-box;
   transform-origin: center;
@@ -135,18 +130,15 @@
   transform: translateX(-50%);
   display: flex;
   gap: 10px;
-  pointer-events: auto;
 }
-.bar button {
+.bar div {
   position: relative;
   width: 78px;
   height: 72px;
   border: 2px solid #c39a5a88;
   border-radius: 16px;
   background: #1d1430d9;
-  color: inherit;
   font: 700 14px/1 var(--text);
-  cursor: pointer;
   display: grid;
   justify-items: center;
   align-content: center;
@@ -163,16 +155,41 @@
   font: 700 14px/1 var(--text);
   opacity: 0.6;
 }
-.bar button[aria-pressed="true"] {
+.bar .on {
   background: var(--ink);
   color: var(--night);
   border-color: #fff;
 }
-.bar button:focus-visible {
-  outline: 3px solid var(--glow);
+
+.mouse {
+  position: absolute;
+  left: max(14px, 2.4vh);
+  bottom: max(14px, 2.4vh);
+  width: min(250px, 30vw);
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px var(--night)) drop-shadow(0 0 5px var(--night));
 }
-@media (pointer: coarse) {
-  .bar kbd {
-    display: none;
-  }
+.mouse .body {
+  fill: #1d1430d9;
+}
+.mouse g {
+  transition: opacity 0.12s;
+}
+.mouse .idle {
+  opacity: 0.5;
+}
+.mouse g path {
+  stroke-width: 2;
+}
+.mouse circle,
+.mouse text {
+  fill: var(--ink);
+  stroke: none;
+}
+.mouse text {
+  font: 700 19px/1 var(--text);
 }

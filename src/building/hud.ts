@@ -1,4 +1,5 @@
-// The dot you aim with, the words under it, and the bar with tools.
+// The dot you aim with, the words under it, the bar with tools, and what the mouse does.
+import { MouseHint } from "./mouse";
 
 export const TOOLS = ["build", "remove", "pipe"] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -13,25 +14,25 @@ const ICONS: Record<Tool, string> = {
 
 export class BuildHud {
   readonly element = document.createElement("div");
+  readonly mouse: MouseHint;
   private readonly words: HTMLElement;
   private readonly hold: SVGCircleElement;
-  private readonly buttons: HTMLButtonElement[];
+  private readonly tools: HTMLElement[];
   private shown = "";
 
-  constructor(parent: HTMLElement, onTool: (tool: Tool) => void) {
+  constructor(parent: HTMLElement) {
     this.element.className = "build";
     this.element.innerHTML = `<div class="dot"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="17" pathLength="100"/></svg><i></i></div>
       <div class="hint"></div>
-      <div class="bar">${TOOLS.map((tool, i) => `<button type="button"><kbd>${i + 1}</kbd><svg viewBox="0 0 24 24">${ICONS[tool]}</svg><span>${tool[0]!.toUpperCase()}${tool.slice(1)}</span></button>`).join("")}</div>`;
+      <div class="bar">${TOOLS.map((tool, i) => `<div><kbd>${i + 1}</kbd><svg viewBox="0 0 24 24">${ICONS[tool]}</svg><span>${tool[0]!.toUpperCase()}${tool.slice(1)}</span></div>`).join("")}</div>`;
     parent.append(this.element);
     this.words = this.element.querySelector(".hint")!;
     this.hold = this.element.querySelector("circle")!;
-    this.buttons = [...this.element.querySelectorAll("button")];
-    this.buttons.forEach((button, i) => button.addEventListener("click", () => onTool(TOOLS[i]!)));
-    this.setTool(null);
+    this.tools = [...this.element.querySelectorAll<HTMLElement>(".bar div")];
+    this.mouse = new MouseHint(this.element);
   }
   setTool(tool: Tool | null) {
-    this.buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(TOOLS[i] === tool)));
+    this.tools.forEach((element, i) => element.classList.toggle("on", TOOLS[i] === tool));
   }
   /** `words` is HTML. */
   say(words: string, state: State) {

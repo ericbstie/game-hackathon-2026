@@ -222,6 +222,9 @@ export class PipeTool {
   }
 
   // ---------- clicks ----------
+  get isLaying() {
+    return !!this.start;
+  }
   /** Returns whether it did anything. */
   click() {
     const { start, end, way } = this;

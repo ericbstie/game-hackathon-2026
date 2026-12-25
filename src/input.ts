@@ -6,8 +6,8 @@ import { mute, unlockSound } from "./sound";
 const BROWSER_KEYS = ["Space", "ArrowUp", "ArrowDown", "Tab", "Quote", "Slash"];
 /** how far to scroll for one step, in pixels */
 const NOTCH = 45;
-/** hold B longer than this, and letting go picks what you point at, in milliseconds */
-const HELD = 260;
+/** how long Chrome refuses to lock the mouse again after Esc, and a little more, in milliseconds */
+const COOLDOWN = 1300;
 
 export class Input {
   private isLocked = false;
@@ -16,7 +16,6 @@ export class Input {
   /** where the mouse is while you drag to look around, when it can't be locked */
   private drag: { x: number; y: number } | null = null;
   private scrolled = 0;
-  private circleSince = 0;
 
   constructor(
     private readonly game: Game,
@@ -26,8 +25,11 @@ export class Input {
   ) {
     playButton.addEventListener("click", () => this.play());
     document.addEventListener("keydown", (event) => this.keyDown(event));
-    document.addEventListener("keyup", (event) => this.keyUp(event));
-    addEventListener("blur", () => game.keys.clear());
+    document.addEventListener("keyup", ({ code }) => game.keys.delete(code));
+    addEventListener("blur", () => {
+      game.keys.clear();
+      if (this.isLoose) this.pause();
+    });
     addEventListener("contextmenu", (event) => event.preventDefault());
     document.addEventListener("pointerup", () => {
       game.builder.release();
@@ -42,6 +44,11 @@ export class Input {
       document.exitPointerLock();
       this.pause();
     });
+  }
+
+  /** Esc let go of the mouse while you play on. It still looks around, but it can run off the screen. */
+  private get isLoose() {
+    return this.game.isPlaying && this.canLock && !this.isLocked;
   }
 
   private play() {
@@ -69,16 +76,23 @@ export class Input {
     if (!this.isLocked) Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
   }
   private lockChanged() {
-    const { inventory } = this.game;
     const wasLocked = this.isLocked;
     this.isLocked = document.pointerLockElement === this.canvas;
-    this.canLock ||= this.isLocked;
-    if (!wasLocked || this.isLocked) return;
-    // Esc closes the tank before it pauses the game
-    if (inventory.isOpen) {
-      inventory.close();
-      this.lock();
-    } else this.pause();
+    if (this.isLocked) {
+      this.canLock = true;
+      this.canvas.style.cursor = "none";
+    } else if (wasLocked && this.game.isPlaying) {
+      // the browser keeps Esc to itself while the mouse is locked, so this is how you notice it
+      if (document.hasFocus()) this.escape();
+      else this.pause();
+    }
+  }
+  /** One step back, and a pause when there is nothing left to step back from. */
+  private escape() {
+    const { inventory, builder } = this.game;
+    if (inventory.isOpen) inventory.close();
+    else if (!builder.back()) return this.pause();
+    setTimeout(() => this.isLoose && this.lock(), COOLDOWN);
   }
 
   private keyDown(event: KeyboardEvent) {
@@ -87,32 +101,26 @@ export class Input {
     const { code } = event;
     if (!game.isPlaying) return;
     if (BROWSER_KEYS.includes(code)) event.preventDefault();
+    if (this.isLoose && code !== "Escape") this.lock();
     if (event.repeat) return;
+    if (code === "Escape") {
+      if (!this.isLocked) this.escape();
+      return;
+    }
     if (code === "KeyM") {
       this.isMuted = !this.isMuted;
       return mute(this.isMuted);
     }
     if (inventory.isOpen) {
-      if (/^(Key[A-Z]|Digit\d|Arrow\w+|Space|Escape)$/.test(code)) inventory.close();
-      if (code === "KeyE" || code === "Escape") return;
+      if (/^(Key[A-Z]|Digit\d|Arrow\w+|Space)$/.test(code)) inventory.close();
+      if (code === "KeyE") return;
     }
     keys.add(code);
-    if (code === "KeyB") {
-      if (builder.circle.isOpen) return builder.choose();
-      builder.openCircle();
-      this.circleSince = event.timeStamp;
-    } else if (code === "Digit1") builder.toggle("build");
+    if (code === "Digit1") builder.toggle("build");
     else if (code === "Digit2") builder.toggle("remove");
     else if (code === "Digit3") builder.toggle("pipe");
     else if (code === "KeyX" || code === "KeyQ") builder.setTool(null);
     else if (code === "KeyE") game.openStore();
-    else if (code === "Escape" && !this.isLocked) this.pause();
-  }
-  private keyUp({ code, timeStamp }: KeyboardEvent) {
-    const { keys, builder } = this.game;
-    keys.delete(code);
-    if (code === "KeyB" && builder.circle.isOpen && builder.circle.isAimed && timeStamp - this.circleSince > HELD)
-      builder.choose();
   }
 
   private press(event: PointerEvent) {
@@ -121,18 +129,17 @@ export class Input {
     if (inventory.isOpen) return inventory.close();
     if (!this.isLocked) {
       this.lock();
-      if (this.canLock) return;
-      this.canvas.setPointerCapture(event.pointerId);
+      if (!this.canLock) this.canvas.setPointerCapture(event.pointerId);
     }
-    if (event.button === 2) return builder.back();
+    if (event.button === 2) builder.unselect();
     if (event.button !== 0) return;
     builder.press();
-    if (!this.isLocked) this.drag = { x: event.clientX, y: event.clientY };
+    if (!this.canLock) this.drag = { x: event.clientX, y: event.clientY };
   }
   private move({ movementX, movementY, clientX, clientY }: PointerEvent) {
     const { isPlaying, inventory, builder, player } = this.game;
     if (!isPlaying || inventory.isOpen) return;
-    if (this.isLocked) {
+    if (this.canLock) {
       if (Math.abs(movementX) > 400 || Math.abs(movementY) > 400) return; // some browsers report a jump now and then
       if (builder.circle.isOpen) builder.circle.move(movementX, movementY);
       else player.turn(movementX, movementY);

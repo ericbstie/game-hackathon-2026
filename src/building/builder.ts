@@ -14,6 +14,7 @@ import type { Hand } from "./hand";
 import { BuildHud, type State, type Tool } from "./hud";
 import { Marks } from "./marks";
 import { pictureStructures, type StructureModel } from "./models";
+import type { Clicks } from "./mouse";
 import type { Structure } from "./structures";
 
 /** how far off you can aim at a place or a building, in metres */
@@ -35,7 +36,7 @@ export class Builder {
   tool: Tool | null = null;
   pick: Structure | null = null;
   readonly circle: Circle;
-  /** what the game wants to say about what you look at with empty hands, and what a key would do to it (both HTML) */
+  /** what the game wants to say about what you look at with nothing picked, and what a key would do to it (both HTML) */
   note = "";
   key = "";
   private readonly hud: BuildHud;
@@ -65,11 +66,9 @@ export class Builder {
     private readonly hand: Hand,
     models: Map<Structure, StructureModel>,
   ) {
-    this.hud = new BuildHud(parent, (tool) => this.toggle(tool));
+    this.hud = new BuildHud(parent);
     const refusal = (structure: Structure) => (this.isTaken(structure) ? taken(structure) : undefined);
-    this.circle = new Circle(this.hud.element, [...models.keys()], pictureStructures(models), refusal, () =>
-      this.choose(),
-    );
+    this.circle = new Circle(this.hud.element, [...models.keys()], pictureStructures(models), refusal);
     this.pipeTool = new PipeTool(scene, buildings.pipes, (ray, near, far) => this.footing(ray, near, far));
     this.marks = new Marks(scene);
     this.ghosts = new Map(
@@ -81,6 +80,20 @@ export class Builder {
         return [structure, ghost];
       }),
     );
+  }
+
+  /** whether you are choosing or using something, instead of only looking around */
+  get isBusy() {
+    return !!this.tool && (this.tool !== "build" || !!this.pick || this.circle.isOpen);
+  }
+  /** What the mouse would do now. */
+  private get clicks(): Clicks {
+    if (this.circle.isOpen) return { left: "Select", right: "Close" };
+    if (this.tool === "remove") return { left: "Remove" };
+    if (this.tool === "pipe" && !this.pipeTool.isLaying) return { left: "Start" };
+    if (this.tool === "build" && !this.pick) return { left: "Select" };
+    const canTurn = this.tool === "pipe" || this.pick?.place !== "orbit";
+    return { left: "Place", right: "Unselect", wheel: canTurn ? "Rotate" : undefined };
   }
 
   // ---------- input ----------
@@ -99,16 +112,13 @@ export class Builder {
       this.hand.raise();
       play("equip");
     }
-    if (tool === "build" && !this.pick) this.circle.open(this.pick);
-  }
-  openCircle() {
-    this.setTool("build");
-    if (!this.circle.isOpen) this.circle.open(this.pick);
   }
   /** Takes what is pointed at on the circle. */
-  choose() {
+  private choose() {
+    const { chosen } = this.circle;
+    if (!chosen) return;
     this.circle.close();
-    this.pick = this.circle.chosen;
+    this.pick = chosen;
     this.seat = null;
     this.turns = 0;
     play("select");
@@ -117,12 +127,13 @@ export class Builder {
     if (!this.circle.isOpen) return;
     this.circle.close();
     play("close");
-    if (!this.pick) this.setTool(null);
   }
   press() {
     if (this.circle.isOpen) this.choose();
-    else if (this.tool === "build" && this.pick) this.build(this.pick);
-    else if (this.tool === "pipe") {
+    else if (this.tool === "build") {
+      if (this.pick) this.build(this.pick);
+      else this.circle.open();
+    } else if (this.tool === "pipe") {
       if (this.pipeTool.click()) this.hand.kick = 0.7;
       else this.hud.refuse();
     } else if (this.tool === "remove") {
@@ -133,15 +144,27 @@ export class Builder {
   release() {
     this.isHolding = false;
   }
-  /** One step back, and then the tool goes away. */
-  back() {
+  /** Lets go of what you picked, and keeps the tool out. Returns false when there was nothing. */
+  unselect() {
     if (this.circle.isOpen) this.closeCircle();
-    else if (this.tool !== "pipe" || !this.pipeTool.cancel()) this.setTool(null);
+    else if (this.tool === "pipe") return this.pipeTool.cancel();
+    else if (this.tool === "build" && this.pick) {
+      this.pick = null;
+      play("close");
+    } else return false;
+    return true;
+  }
+  /** One step back: what you picked, and then the tool. Returns false when your hands were empty. */
+  back() {
+    if (this.unselect()) return true;
+    if (!this.tool) return false;
+    this.setTool(null);
+    play("close");
+    return true;
   }
   /** Turns what is about to be placed. */
   scroll(steps: number) {
-    if (this.circle.isOpen || !this.tool || this.tool === "remove") return;
-    if (this.tool === "build" && !this.pick) return this.circle.open(this.pick);
+    if (!this.clicks.wheel) return;
     if (this.tool === "pipe") this.pipeTool.scroll(steps);
     else this.turns += steps;
     play("tick");
@@ -268,11 +291,12 @@ export class Builder {
     if (this.tool === "remove") words = this.aimRemove(dt);
     else this.setTarget(null);
 
-    if (this.note && (!this.tool || (this.tool === "build" && this.state === "no"))) {
+    if (this.note && (!this.isBusy || (this.tool === "build" && this.state === "no"))) {
       words = this.note;
       this.state = "";
     } else if (this.key && this.tool === "build") words += `<br>${this.key}`;
     this.hud.say(this.circle.isOpen ? "" : words, this.state);
+    this.hud.mouse.show(this.tool ? this.clicks : null);
 
     const pick = this.tool === "build" && !this.circle.isOpen ? this.pick : null;
     const spots = this.world.planets.flatMap((planet) => planet.spots);

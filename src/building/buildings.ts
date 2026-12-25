@@ -3,14 +3,13 @@ import * as THREE from "three";
 import { setLevel } from "../assets";
 import type { Dust } from "../effects";
 import { Filter } from "../machines/filter";
-import type { Machine, Source } from "../machines/machine";
+import { isTank, type Machine, type Source } from "../machines/machine";
 import { Mixer } from "../machines/mixer";
 import { SolarStation } from "../machines/solar";
 import { Station } from "../machines/station";
 import { Store } from "../machines/store";
 import { vec } from "../math";
 import { Pipes } from "../pipes/pipes";
-import { pure } from "../resources";
 import { playAt } from "../sound";
 import { Hull } from "../world/hitbox";
 import { Orbit } from "../world/orbit";
@@ -51,12 +50,11 @@ export class Buildings {
     this.pipes = new Pipes(
       scene,
       dust,
-      (building, stuff, input) => {
+      (building, resource, input) => {
         const { machine, structure, place } = building;
-        machine!.take(stuff, input);
-        const isTank = structure.id === "mixer" || structure.id === "store";
+        machine!.take(resource, input);
         if (structure.id !== "mixer") this.effects.heave(building);
-        playAt("gulp", place.position, isTank ? 0.4 : 1);
+        playAt("gulp", place.position, isTank(machine) ? 0.4 : 1);
       },
       (building) => this.effects.heave(building),
     );
@@ -164,7 +162,7 @@ export class Buildings {
 }
 
 function sourceOf({ structure, machine }: Building): Source | undefined {
-  if (machine instanceof Mixer) return machine;
+  if (isTank(machine)) return machine;
   const { gives } = structure;
-  return gives && { ready: true, every: DIGGING, draw: () => pure(gives) };
+  return gives && { offers: () => [gives], every: DIGGING, draw() {} };
 }

@@ -24,7 +24,7 @@ const makePipe = (network: Network, a: Node, b: Node, length: number) => {
 };
 const makeBuilding = () => ({}) as Building;
 const makeHub = (network: Network, building: Building, ports: Node[], closed = false) => {
-  const source = { ready: true, every: 1, draw: () => null as never };
+  const source = { offers: () => [], every: 1, draw() {} };
   const hub = { building, ports, closed, goals: new Map(), source, leftAt: 0, wait: 0 };
   for (const port of ports) port.hub = hub;
   network.hubs.set(building, hub);

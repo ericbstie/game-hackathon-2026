@@ -4,7 +4,7 @@ import * as THREE from "three";
 import type { Dust } from "../effects";
 import { asExtra } from "../look/paint";
 import { ease, smoothstep, vec } from "../math";
-import type { Stuff } from "../resources";
+import { COLOURS, type Resource } from "../resources";
 import { type Machine, TAKES } from "./machine";
 
 // the string of holes along the cutting edge of each blade, as modelled in art/models/filter.py
@@ -108,10 +108,10 @@ export class Filter implements Machine {
   wants() {
     return TAKES;
   }
-  take(stuff: Stuff) {
+  take(resource: Resource) {
     this.tank = Math.min(ROOM, this.tank + 1);
     this.eaten++;
-    this.pulses.push({ up: 0, colour: stuff.colour });
+    this.pulses.push({ up: 0, colour: COLOURS[resource] });
   }
   get words() {
     if (this.tank < 0.3) return this.eaten ? "Empty. It needs resources" : "Needs resources";

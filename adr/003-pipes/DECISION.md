@@ -58,9 +58,9 @@ Pipes carry resources between buildings. Laying one is two clicks: where it star
 
 ![Empty](references/empty.jpg)
 
-**Carrying something.** Resources travel as lumps that make the pipe bulge and colour it from the inside. Every resource has its own colour, and so does every mix: see the picture at the top.
+**Carrying something.** Resources travel as lumps that make the pipe bulge and colour it from the inside. Every resource has its own colour: see the picture at the top.
 
-![Carrying crystal](references/flowing.jpg)
+![Carrying ore](references/flowing.jpg)
 
 **On a port.** The pipe ends inside the brass rim, without a gap.
 

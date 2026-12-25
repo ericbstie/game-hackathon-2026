@@ -2,7 +2,7 @@
 // it is pumped out while the sphere grows. Nothing is delivered to it yet, so the sphere never waits for that.
 import * as THREE from "three";
 import { clamp, ease, TAU, vec, type XYZ, Y } from "../math";
-import { pure, type Stuff } from "../resources";
+import { COLOURS, type Resource } from "../resources";
 import { playAt } from "../sound";
 import type { Frame, Hitbox } from "../world/hitbox";
 import type { DysonSphere } from "../world/sphere";
@@ -159,7 +159,7 @@ export class SolarStation implements Machine {
   /** where the projector is on the station, for what you bump into */
   private readonly aim = { position: vec(), turn: new THREE.Quaternion() };
   /** what is on its way out of the carrier: how far along the arm, in metres */
-  private lumps: { stuff: Stuff; s: number }[] = [];
+  private lumps: { resource: Resource; s: number }[] = [];
   private pumped = 0;
   private time = 0;
   private isDocked = false;
@@ -189,7 +189,7 @@ export class SolarStation implements Machine {
     this.carrier.visible = false;
     this.engines = new Engines(this.carrier);
     this.hold = new Hold(this.carrier, ROOM);
-    for (let i = 0; i < ROOM; i++) this.hold.add(pure(i % 2 ? "crystal" : "obsidian"), 0);
+    for (let i = 0; i < ROOM; i++) this.hold.add(i % 2 ? "ore" : "magma", 0);
     this.arm = new Arm(model, ARM, SCALE);
     this.harden(PROJECTOR_HITBOXES, this.aim);
     this.shine();
@@ -251,15 +251,15 @@ export class SolarStation implements Machine {
   private pump(dt: number) {
     if (!this.isDocked) return;
     if (this.pumped * EACH <= this.sphere.count && !this.sphere.isComplete) {
-      const stuff = this.hold.take(0.4);
-      if (stuff) this.lumps.push({ stuff, s: this.arm.length });
+      const resource = this.hold.take(0.4);
+      if (resource) this.lumps.push({ resource, s: this.arm.length });
       this.pumped++;
     }
     const { live } = this.arm;
     live.clear();
     this.lumps = this.lumps.filter((lump) => {
       lump.s -= SPEED * dt;
-      live.show(lump.s, 1, lump.stuff.colour);
+      live.show(lump.s, 1, COLOURS[lump.resource]);
       if (lump.s > 0) return true;
       if (this.woken === Infinity) this.woken = this.time;
       playAt("gulp", this.lens, 0.4);

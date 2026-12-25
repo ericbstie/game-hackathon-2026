@@ -4,7 +4,7 @@ import type { Building } from "../building/building";
 import type { Dust } from "../effects";
 import type { Source } from "../machines/machine";
 import { ease, flatten, vec } from "../math";
-import type { Stuff } from "../resources";
+import type { Resource } from "../resources";
 import { play } from "../sound";
 import type { Planet, Solid } from "../world/planet";
 import { along, type Frame, type Line } from "./line";
@@ -37,7 +37,7 @@ export class Pipes {
   constructor(
     private readonly scene: THREE.Scene,
     private readonly dust: Dust,
-    onArrive: (building: Building, stuff: Stuff, input: number) => void,
+    onArrive: (building: Building, resource: Resource, input: number) => void,
     onPump: (building: Building) => void,
   ) {
     const inputOf = (building: Building, node: Node) =>
@@ -47,7 +47,7 @@ export class Pipes {
     this.traffic = new Traffic(
       this.network,
       dust,
-      (building, stuff, node) => onArrive(building, stuff, inputOf(building, node)),
+      (building, resource, node) => onArrive(building, resource, inputOf(building, node)),
       onPump,
     );
   }
@@ -55,6 +55,11 @@ export class Pipes {
   private portsOf = (building: Building) => [...this.network.nodes].filter((node) => node.building === building);
   private changed() {
     this.network.reroute();
+    this.traffic.reconsider();
+  }
+
+  /** After a filter changed. */
+  reconsider() {
     this.traffic.reconsider();
   }
 

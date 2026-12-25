@@ -1,12 +1,15 @@
-// The mixing chamber: what its three pipes pour in sloshes together behind glass, and the mix leaves at the front.
+// The mixing chamber: what its three pipes pour in lies in layers behind glass. Where two of them meet they turn into something
+// new, one lump at a time, and that sinks.
 import * as THREE from "three";
 import { asExtra, NOISE } from "../look/paint";
 import { GLINT, wetMaterial } from "../look/wet";
 import { clamp, ease, lerp, TAU, vec } from "../math";
 import { enliven, type LivePipe } from "../pipes/paint";
-import { type Amounts, blend, PURE, type Resource, RESOURCES, type Stuff } from "../resources";
+import { COLOURS, noCounts, recipeFor, RECIPES, type Resource } from "../resources";
 import { playAt } from "../sound";
-import { FULL, type Machine, type Source, TAKES } from "./machine";
+import { Layers } from "./layers";
+import type { Tank } from "./machine";
+import { ROOM, Vat } from "./vat";
 
 /** The sides that its input pipes come up on. */
 export const MIXER_INLETS = [100, 180, 260].map((degrees) => (degrees / 360) * TAU);
@@ -19,16 +22,13 @@ const bowl = (y: number) => 0.715 + 0.13 * (1 - ((y - 1.54) / 0.66) ** 2);
 const MOUTH = 2.42;
 const POUR = 0.52;
 
-const ROOM = 12;
-/** lumps it needs before it starts sending the mix out */
-const ENOUGH = 3;
 /** how fast lumps climb the pipes (metres a second), and how hard they fall */
 const RISE = 6.5;
 const FALL = 7;
 const MOST_DROPS = 40;
 const HITS = 3;
 
-const liquid = () => {
+const liquid = (layers: Layers) => {
   const uniforms = {
     level: { value: BOTTOM },
     chop: { value: 0.25 },
@@ -38,11 +38,10 @@ const liquid = () => {
     tilt: { value: new THREE.Vector2(0.05, 0.1) },
     /** where something fell in: x, z, how long ago, how hard */
     hits: { value: Array.from({ length: HITS }, () => new THREE.Vector4(0, 0, 9, 0)) },
-    base: { value: new THREE.Color() },
-    pures: { value: PURE },
-    /** how much of each resource is still unmixed, near the top and deeper down */
-    fresh: { value: vec() },
-    deep: { value: vec() },
+    /** how busy it is making something, and the colour of that */
+    mixing: { value: 0 },
+    made: { value: new THREE.Color() },
+    ...layers.uniforms,
   };
   const material = wetMaterial({
     key: "liquid",
@@ -57,16 +56,21 @@ const liquid = () => {
       if(top<.5){ float e=y; y=mix(${BOTTOM},e,position.y); wetAt=vec3(dir.x*bowl(y),y,dir.y*bowl(y)); objectNormal=normalize(vec3(dir.x,(y-1.54)*.6,dir.y)); vP=vec4(wetAt,e-y); }
       else { const float s=.05; wetAt=vec3(dir.x*bowl(y),y,dir.y*bowl(y)); objectNormal=normalize(vec3(surf(q-vec2(s,0.))-surf(q+vec2(s,0.)),2.*s,surf(q-vec2(0.,s))-surf(q+vec2(0.,s)))); vP=vec4(wetAt,0.); }
       vTop=top; }`,
-    head: "uniform vec3 base, pures[3], fresh, deep; uniform float turn,chop,time; varying vec4 vP; varying float vTop;",
+    head: `uniform vec3 made; uniform float turn,chop,time,mixing; varying vec4 vP; varying float vTop; ${Layers.head}`,
     colour: `{ bool disc=vTop>.5; float th=atan(vP.z,vP.x), r=length(vP.xz), a=th+turn-(disc?r*3.4:0.), ca=cos(a), sa=sin(a);
       vec3 q=disc?vec3(ca,sa,0.)*(.35+r*1.2)+vec3(0.,0.,r*1.6):vec3(ca*1.15,sa*1.15,vP.y*3.3+.35*sin(a*2.));
       q+=.75*(vec3(n3(q*1.7+time*.13),n3(q*1.7+9.),n3(q*1.7+17.))-.5);
-      float shade=n3(q*vec3(2.1,2.1,3.1)+3.); vec3 c=base*(1.-.17*smoothstep(.44,.39,shade)+.16*smoothstep(.60,.65,shade));
-      // streaks of whatever isn't mixed in yet
-      for(int k=0;k<3;k++){ float m=n3(q*vec3(1.6,1.6,2.2)+float(k)*11.7), t=mix(.99,.55,mix(fresh[k],deep[k],smoothstep(.04,.55,vP.w)))+.14*smoothstep(.05,.8,vP.w); vec3 p=pures[k]; c=mix(c,p*(.9+.2*shade),smoothstep(t,t+.035,m)); }
+      // which layer this is, with a seam that waves, more so while things mix
+      float whole=vP.y+vP.w-${BOTTOM}, f=disc?1.:(vP.y-${BOTTOM})/max(whole,.01);
+      f+=disc?0.:((.012+.02*chop+.025*mixing)*sin(a*4.+time*1.7)+(.02+.05*mixing)*(n3(vec3(ca*3.,sa*3.,time*.6))-.5))*smoothstep(0.,.2,1.-f);
+      int k=layerAt(f); float seam=seamAt(f)*whole, shade=n3(q*vec3(2.1,2.1,3.1)+3.);
+      vec3 c=hues[k]*(1.-.17*smoothstep(.44,.39,shade)+.16*smoothstep(.60,.65,shade));
+      if(!disc) c*=1.-.5*smoothstep(.016,.007,seam);
       vec3 foam=mix(c,vec3(1.,.98,.94),.62); float lace=n3(vec3(ca*4.,sa*4.,time*.5+vP.y*6.));
       if(disc) c=mix(c,foam,max(smoothstep(.70-.20*chop,.74-.20*chop,n3(q*3.6+time*.2)),smoothstep(.70,.73,r+.05*lace)));
       else { c=mix(c,foam,1.-smoothstep(0.,.012,vP.w-.018-(.02+.05*chop)*lace));
+        // what has just been made shows where the layers meet, and sinks
+        c=mix(c,made,mixing*step(.5,float(k))*smoothstep(.60,.63,n3(q*vec3(3.4,3.4,2.6)+vec3(0.,0.,time*.8))+.24*smoothstep(.13,0.,seam)-.17));
         // rising bubbles
         vec2 g=vec2((th+turn*.4)/6.28318*34., vP.y*8.-time*1.5); vec2 id=vec2(mod(floor(g.x),34.),floor(g.y)); float w=h3(vec3(id,3.)); vec2 o=fract(g)-.5-.22*vec2(h3(vec3(id,5.))-.5,h3(vec3(id,8.))-.5); float d=length(o), R=.10+.16*h3(vec3(id,1.));
         if(w<.07+.30*chop){ float ring=smoothstep(R,R-.03,d)*(1.-.75*smoothstep(R-.06,R-.10,d)); c=mix(c,foam,ring*smoothstep(.02,.06,vP.w)); } }
@@ -129,11 +133,10 @@ function glassGeometry() {
 
 /** Adds the liquid and the glass to the painted model, with something in it for its picture on the build circle. */
 export function fitMixer(model: THREE.Object3D) {
-  const { material, uniforms } = liquid();
-  uniforms.level.value = 1.62;
-  uniforms.base.value.copy(blend({ obsidian: 1, crystal: 1 }).colour);
-  uniforms.fresh.value.set(1, 1, 0);
-  uniforms.deep.value.set(1, 1, 0);
+  const layers = new Layers();
+  layers.set({ ...noCounts(), obsidian: 1, magma: 1, ore: 1 });
+  const { material, uniforms } = liquid(layers);
+  uniforms.level.value = 1.72;
   const body = asExtra(new THREE.Mesh(vesselGeometry(), material), "liquid");
   body.name = "liquid";
   body.receiveShadow = true;
@@ -145,7 +148,8 @@ export function fitMixer(model: THREE.Object3D) {
 
 /** Something in the air: a lump that falls in, or a drop that splashes up. */
 interface Drop {
-  stuff?: Stuff;
+  /** which resource it is, when it is a whole lump of it */
+  lump?: Resource;
   colour: THREE.Color;
   at: THREE.Vector3;
   velocity: THREE.Vector3;
@@ -153,12 +157,16 @@ interface Drop {
   landed?: boolean;
 }
 
-export class Mixer implements Machine, Source {
+export class Mixer implements Tank {
   eaten = 0;
+  readonly sieves = { in: new Set<Resource>(), out: new Set<Resource>() };
+  readonly space = ROOM;
+  readonly recipes = RECIPES;
+  isOpen = false;
   hasSent = false;
-  private readonly inside: Required<Amounts> = { obsidian: 0, crystal: 0, steam: 0 };
-  private total = 0;
-  private rising: { stuff: Stuff; input: number; s: number; age: number }[] = [];
+  private readonly vat = new Vat();
+  private readonly layers = new Layers();
+  private rising: { resource: Resource; input: number; s: number; age: number }[] = [];
   private drops: Drop[] = [];
   private time = 0;
   /** 1 when something just fell in; the stirrer runs faster for a while */
@@ -177,7 +185,7 @@ export class Mixer implements Machine, Source {
 
   constructor(private readonly model: THREE.Object3D) {
     this.body = model.getObjectByName("liquid") as THREE.Mesh;
-    const { material, uniforms } = liquid();
+    const { material, uniforms } = liquid(this.layers);
     this.body.material = material;
     this.uniforms = uniforms;
     this.stirrer = model.getObjectByName("stirrer")!;
@@ -190,38 +198,42 @@ export class Mixer implements Machine, Source {
     model.add(this.blobs);
   }
 
-  get ready() {
-    return this.total >= ENOUGH;
+  get counts() {
+    return this.vat.counts;
+  }
+  get progress() {
+    return this.vat.progress;
+  }
+  offers() {
+    return this.vat.offers(this.sieves.out);
   }
   /** The fuller, the faster. */
   get every() {
-    return lerp(2.2, 0.6, clamp((this.total - ENOUGH) / 5, 0, 1));
+    return lerp(2.2, 0.6, clamp((this.vat.total - 1) / 5, 0, 1));
   }
-  /** One lump of what is in there now. */
-  draw() {
-    const stuff = blend(this.inside);
-    const left = 1 - 1 / this.total;
-    for (const resource of RESOURCES) this.inside[resource] *= left;
-    this.total--;
+  draw(resource: Resource) {
+    this.counts[resource]--;
     this.hasSent = true;
     this.push.y += 0.5;
     this.chop = Math.min(1, this.chop + 0.06);
-    return stuff;
   }
-  wants(coming: number) {
-    const falling = this.drops.filter((drop) => drop.stuff).length;
-    return this.total + this.rising.length + falling + coming < ROOM ? TAKES : FULL;
+  wants(resource: Resource, coming: Resource[]) {
+    const falling = this.drops.flatMap(({ lump }) => lump ?? []);
+    return this.vat.wants(resource, [...this.rising.map((lump) => lump.resource), ...falling, ...coming]);
   }
-  take(stuff: Stuff, input: number) {
+  take(resource: Resource, input: number) {
     this.eaten++;
-    this.rising.push({ stuff, input, s: this.risers[input]!.length, age: 0 });
+    this.rising.push({ resource, input, s: this.risers[input]!.length, age: 0 });
   }
   get words() {
-    if (!this.eaten) return "Connect two or three resources";
-    if (this.wants(0) === FULL) return this.hasSent ? "Full. The mix has nowhere to go" : "Full. Connect its output";
-    const inside = RESOURCES.filter((resource) => this.inside[resource] > 0.3);
-    if (!inside.length) return "Empty";
-    return inside.length === 1 ? `Only ${inside[0]} so far` : blend(this.inside).name;
+    const { total, missing } = this.vat;
+    if (!this.eaten) return "Connect ore and magma";
+    if (!total) return "Empty";
+    const recipe = recipeFor(this.counts);
+    if (recipe) return `Making ${recipe.makes}`;
+    if (total >= ROOM) return this.hasSent ? "Full. What is in it has nowhere to go" : "Full. Connect its output";
+    if (missing) return `Waiting for ${missing}`;
+    return `${total} of ${ROOM}`;
   }
   shake(strength: number) {
     const a = Math.random() * TAU;
@@ -230,17 +242,10 @@ export class Mixer implements Machine, Source {
     this.chop = Math.min(1, this.chop + strength * 0.3);
   }
 
-  private splash({ at }: Drop, stuff: Stuff) {
-    const { fresh, base, hits } = this.uniforms;
-    for (const [resource, share] of Object.entries(stuff.parts) as [Resource, number][]) {
-      this.inside[resource] += share;
-      const i = RESOURCES.indexOf(resource);
-      fresh.value.setComponent(i, Math.min(1, fresh.value.getComponent(i) + 0.95 * Math.sqrt(share)));
-    }
-    this.total++;
+  private splash({ at, colour }: Drop) {
+    const { hits } = this.uniforms;
     this.busy = 1;
     this.chop = Math.min(1, this.chop + 0.42);
-    if (this.level < BOTTOM + 0.05) base.value.copy(stuff.colour);
     hits.value[this.hits++ % HITS]!.set(at.x, at.z, 0, 1);
     const far = Math.hypot(at.x, at.z) || 1;
     this.push.x -= (at.x / far) * 1.5;
@@ -249,7 +254,7 @@ export class Mixer implements Machine, Source {
       const a = Math.random() * TAU;
       const speed = 0.35 + Math.random() * 0.5;
       this.drops.push({
-        colour: stuff.colour,
+        colour,
         at: vec(at.x, this.level + 0.05, at.z),
         velocity: vec(Math.cos(a) * speed - at.x * 0.5, 1.5 + Math.random() * 1.3, Math.sin(a) * speed - at.z * 0.5),
         r: 0.028 + Math.random() * 0.035,
@@ -262,22 +267,26 @@ export class Mixer implements Machine, Source {
     this.time += dt;
     this.pour(dt);
     this.fall(dt);
+    this.mix(dt);
     // the liquid leans on a spring, and calms down when nothing comes in
     this.push.addScaledVector(this.tilt, -46 * dt).multiplyScalar(Math.exp(-dt * 1.5));
     this.tilt.addScaledVector(this.push, dt).clampLength(0, 0.34);
     this.busy *= Math.exp(-dt / 5);
     this.chop *= Math.exp(-dt * 0.75);
-    const isEmpty = this.total <= 0.05;
-    const wanted = isEmpty ? BOTTOM : BOTTOM + 0.1 + 1.02 * (this.total / ROOM) ** 0.85;
+    const { total } = this.vat;
+    const isEmpty = !total;
+    const wanted = isEmpty ? BOTTOM : BOTTOM + 0.1 + 1.02 * Math.min(1, total / ROOM) ** 0.85;
     this.level += (wanted - this.level) * ease(3.2, dt);
-    this.spin = lerp(this.spin, isEmpty ? 0.3 : 1.1 + 3.6 * this.busy, ease(2, dt));
+    this.spin = lerp(
+      this.spin,
+      isEmpty ? 0.3 : 1.1 + 3.6 * Math.max(this.busy, this.uniforms.mixing.value),
+      ease(2, dt),
+    );
     this.stirrer.userData.spin = this.spin;
 
-    const { fresh, deep, turn, base, level, time, tilt, chop, dish, hits } = this.uniforms;
-    fresh.value.multiplyScalar(Math.exp(-dt / 3.6));
-    deep.value.lerp(fresh.value, ease(1 / 0.9, dt));
+    const { turn, level, time, tilt, chop, dish, hits } = this.uniforms;
+    this.layers.update(this.counts, dt);
     turn.value += this.spin * 0.42 * dt;
-    if (!isEmpty) base.value.lerp(blend(this.inside).colour, ease(1.1, dt));
     level.value = this.level;
     time.value = this.time;
     tilt.value.copy(this.tilt);
@@ -297,21 +306,32 @@ export class Mixer implements Machine, Source {
     });
     this.blobs.instanceMatrix.needsUpdate = this.blobs.instanceColor!.needsUpdate = true;
   }
+  /** One of each becomes one of something else. */
+  private mix(dt: number) {
+    const { mixing, made } = this.uniforms;
+    const recipe = recipeFor(this.counts);
+    if (recipe) made.value.copy(COLOURS[recipe.makes]);
+    mixing.value += ((recipe ? 1 : 0) - mixing.value) * ease(recipe ? 6 : 2.5, dt);
+    if (!this.vat.mix(dt)) return;
+    this.shake(0.5);
+    playAt("gulp", this.body.getWorldPosition(vec()), 0.6);
+  }
   /** Up the pipes on the outside, and over the edge. */
   private pour(dt: number) {
     for (const { live } of this.risers) live.clear();
     this.rising = this.rising.filter((lump) => {
-      const { stuff, input } = lump;
+      const { resource, input } = lump;
+      const colour = COLOURS[resource];
       lump.age += dt;
       lump.s -= RISE * dt;
       if (lump.s > -0.3) {
-        this.risers[input]!.live.show(lump.s, Math.min(1, lump.age * 6) * (lump.s < 0 ? 0.6 : 1), stuff.colour);
+        this.risers[input]!.live.show(lump.s, Math.min(1, lump.age * 6) * (lump.s < 0 ? 0.6 : 1), colour);
         return true;
       }
       const side = MIXER_INLETS[input]!;
       this.drops.push({
-        stuff,
-        colour: stuff.colour,
+        lump: resource,
+        colour,
         at: vec(Math.sin(side) * POUR, MOUTH, Math.cos(side) * POUR),
         velocity: vec(-Math.sin(side) * 0.25, -0.5, -Math.cos(side) * 0.25),
         r: 0.135,
@@ -320,7 +340,7 @@ export class Mixer implements Machine, Source {
     });
   }
   private fall(dt: number) {
-    const surface = this.total > 0 ? this.level : BOTTOM;
+    const surface = this.vat.total ? this.level : BOTTOM;
     for (const drop of [...this.drops]) {
       const { at, velocity } = drop;
       velocity.y -= FALL * dt;
@@ -335,7 +355,9 @@ export class Mixer implements Machine, Source {
       }
       if (at.y >= surface || velocity.y >= 0) continue;
       drop.landed = true;
-      if (drop.stuff) this.splash(drop, drop.stuff);
+      if (!drop.lump) continue;
+      this.counts[drop.lump]++;
+      this.splash(drop);
     }
     this.drops = this.drops.filter((drop) => !drop.landed);
   }

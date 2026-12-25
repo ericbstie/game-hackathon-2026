@@ -1,23 +1,19 @@
 // What resources look like on their own, for pictures.
 import * as THREE from "three";
 import { smoothstep } from "../math";
-import { blend, PURE, RESOURCES, type Resource } from "../resources";
+import { COLOURS } from "../resources";
 import { GLINT, wetMaterial } from "./wet";
 
-/** A drop of a mix, marbled with what is in it. */
-export function mixedDrop(inside: Resource[]) {
+/** A drop of magma: a dark crust with fire in its cracks. */
+export function magmaDrop() {
   const material = wetMaterial({
-    key: "marble",
-    uniforms: {
-      base: { value: blend(Object.fromEntries(inside.map((resource) => [resource, 1]))).colour },
-      pures: { value: PURE },
-      has: { value: RESOURCES.map((resource) => (inside.includes(resource) ? 1 : 0)) },
-    },
+    key: "magma",
     declare: "varying vec3 vP;",
     shape: "vec3 objectNormal=normal, wetAt=position; vP=position;",
-    head: "uniform vec3 base, pures[3]; uniform float has[3]; varying vec3 vP;",
-    colour: `{ float a=vP.y*2.6, ca=cos(a), sa=sin(a); vec3 q=vec3(ca*vP.x-sa*vP.z,vP.y*1.5,sa*vP.x+ca*vP.z)*1.5; q+=.8*(vec3(n3(q*1.6),n3(q*1.6+9.),n3(q*1.6+17.))-.5);
-      vec3 c=base; for(int k=0;k<3;k++) c=mix(c,pures[k],has[k]*smoothstep(.55,.59,n3(q*1.7+float(k)*11.7))); diffuseColor.rgb=c; }`,
+    head: "varying vec3 vP;",
+    colour: `{ float a=vP.y*2.2, ca=cos(a), sa=sin(a); vec3 q=vec3(ca*vP.x-sa*vP.z,vP.y*1.3,sa*vP.x+ca*vP.z)*1.6; q+=.8*(vec3(n3(q*1.6),n3(q*1.6+9.),n3(q*1.6+17.))-.5);
+      float heat=n3(q*1.5+4.); vec3 c=mix(vec3(.95,.18,.03),vec3(1.,.36,.06),smoothstep(.36,.40,heat)); c=mix(c,vec3(1.,.68,.18),smoothstep(.58,.62,heat)); c=mix(c,vec3(.16,.04,.08),smoothstep(.60,.63,n3(q*1.9+21.)));
+      diffuseColor.rgb=c; }`,
     shine: GLINT(0.5, 0.955, 0.97),
   });
   const outline = Array.from({ length: 25 }, (_, i) => {
@@ -39,7 +35,7 @@ const PUFFS = [
 ] as const;
 export function steamCloud() {
   const material = wetMaterial({ key: "drops", shine: GLINT(0.4, 0.94, 0.96) });
-  material.color.set("#b9a2ff");
+  material.color.copy(COLOURS.steam);
   const cloud = new THREE.Group();
   for (const [x, y, z, r] of PUFFS) {
     const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), material);

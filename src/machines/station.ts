@@ -5,7 +5,7 @@ import type { Body } from "../building/structures";
 import type { Dust } from "../effects";
 import { clamp, TAU, vec } from "../math";
 import { enliven, type LivePipe, spoutGeometry, stillMesh } from "../pipes/paint";
-import type { Stuff } from "../resources";
+import { COLOURS, type Resource } from "../resources";
 import { playAt } from "../sound";
 import { addArm, addWindows, Arm, CARRIER, Engines, HOLD, PORT, type Reach, ROOM } from "./carrier";
 import { Hold } from "./hold";
@@ -89,8 +89,8 @@ export class Station implements Machine {
   private readonly riser: { live: LivePipe; length: number };
   private readonly arm: Arm;
   /** what waits at the dock, and what is on its way up the back and through the arm: how far, in metres */
-  private waiting: Stuff[] = [];
-  private climbing: { stuff: Stuff; s: number }[] = [];
+  private waiting: Resource[] = [];
+  private climbing: { resource: Resource; s: number }[] = [];
   private since = 0;
   private time = 0;
   private isLanded = false;
@@ -110,12 +110,12 @@ export class Station implements Machine {
     this.arm = new Arm(model, ARM, SCALE);
   }
 
-  wants(coming: number) {
+  wants(_: Resource, { length: coming }: Resource[]) {
     return coming < (this.isDocked ? ROOM - this.eaten : QUEUE - this.waiting.length) ? TAKES : FULL;
   }
-  take(stuff: Stuff) {
+  take(resource: Resource) {
     this.eaten++;
-    this.waiting.push(stuff);
+    this.waiting.push(resource);
   }
   shake(strength: number) {
     if (this.isLanded) this.hold.shake(strength);
@@ -204,18 +204,19 @@ export class Station implements Machine {
     this.since += dt;
     if (this.isDocked && this.waiting.length && this.since > APART) {
       this.since = 0;
-      this.climbing.push({ stuff: this.waiting.shift()!, s: 0 });
+      this.climbing.push({ resource: this.waiting.shift()!, s: 0 });
     }
     const { riser, arm } = this;
     riser.live.clear();
     arm.live.clear();
     this.climbing = this.climbing.filter((lump) => {
       lump.s += SPEED * dt;
-      const { s, stuff } = lump;
-      riser.live.show(riser.length - s, Math.min(1, s * 2), stuff.colour);
-      arm.live.show(s - riser.length, 1, stuff.colour);
+      const { s, resource } = lump;
+      const colour = COLOURS[resource];
+      riser.live.show(riser.length - s, Math.min(1, s * 2), colour);
+      arm.live.show(s - riser.length, 1, colour);
       if (s < riser.length + arm.length) return true;
-      this.hold.add(stuff, 0.7);
+      this.hold.add(resource, 0.7);
       playAt("splash", this.at(ARM.to), 0.6);
       return false;
     });

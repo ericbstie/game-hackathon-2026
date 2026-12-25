@@ -107,7 +107,7 @@ export const STRUCTURES = [
     lift: 0.77,
     mark: 0.2,
     front: Math.PI * 0.75,
-    gives: "obsidian",
+    gives: "magma",
     spouts: [
       {
         path: [
@@ -134,12 +134,12 @@ export const STRUCTURES = [
   }),
   structure({
     id: "drill",
-    name: "Crystal drill",
+    name: "Ore drill",
     place: "outcrop",
-    where: "a crystal outcrop",
+    where: "an ore deposit",
     scale: 1.6,
     front: (Math.PI * 2) / 3,
-    gives: "crystal",
+    gives: "ore",
     spouts: [
       {
         path: [
@@ -290,17 +290,30 @@ export const STRUCTURES = [
       r: [0.62, 0.62, 0.62, 0.6, 0.6, 0.66, 0.72, 0.74, 0.74, 0.74, 0.74, 0.74, 0.72, 0.7, 0.66, 0.6, 0.5, 0.36],
       top: 1.72,
     })),
-    spouts: [1, -1].map((k) => ({
-      path: (
-        [
-          [2.15, 1.7, 0.5],
-          [2.75, 1.6, 0.55],
-          [3.3, 1.27, 0.6],
-          [4, 1.2, 0.6],
-        ] as XYZ[]
-      ).map(([x, y, r]): Spout["path"][number] => [x * k, y, 0, r]),
-      out: [k, 0, 0],
-    })),
+    // a way in at either end, and one way out at the back
+    spouts: [
+      ...[1, -1].map((k) => ({
+        path: (
+          [
+            [2.15, 1.7, 0.5],
+            [2.75, 1.6, 0.55],
+            [3.3, 1.27, 0.6],
+            [4, 1.2, 0.6],
+          ] as XYZ[]
+        ).map(([x, y, r]): Spout["path"][number] => [x * k, y, 0, r]),
+        out: [k, 0, 0] as XYZ,
+      })),
+      {
+        path: [
+          [0, 1.4, -1.2, 0.5],
+          [0, 1.38, -1.8, 0.56],
+          [0, 1.22, -2.4, 0.6],
+          [0, 1.2, -3.1, 0.6],
+        ],
+        out: [0, 0, -1],
+        role: "out",
+      },
+    ],
   }),
   structure({
     id: "station",

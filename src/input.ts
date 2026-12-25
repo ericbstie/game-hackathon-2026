@@ -24,6 +24,9 @@ export class Input {
     private readonly playButton: HTMLButtonElement,
   ) {
     playButton.addEventListener("click", () => this.play());
+    game.inventory.onClose = () => {
+      if (game.isPlaying) this.lock();
+    };
     document.addEventListener("keydown", (event) => this.keyDown(event));
     document.addEventListener("keyup", ({ code }) => game.keys.delete(code));
     addEventListener("blur", () => {
@@ -48,7 +51,8 @@ export class Input {
 
   /** Esc let go of the mouse while you play on. It still looks around, but it can run off the screen. */
   private get isLoose() {
-    return this.game.isPlaying && this.canLock && !this.isLocked;
+    const { isPlaying, inventory } = this.game;
+    return isPlaying && this.canLock && !this.isLocked && !inventory.isOpen;
   }
 
   private play() {
@@ -81,7 +85,7 @@ export class Input {
     if (this.isLocked) {
       this.canLock = true;
       this.canvas.style.cursor = "none";
-    } else if (wasLocked && this.game.isPlaying) {
+    } else if (wasLocked && this.game.isPlaying && !this.game.inventory.isOpen) {
       // the browser keeps Esc to itself while the mouse is locked, so this is how you notice it
       if (document.hasFocus()) this.escape();
       else this.pause();
@@ -118,7 +122,11 @@ export class Input {
     keys.add(code);
     if (/^Digit[1-5]$/.test(code)) builder.toggle(Number(code.at(-1)) - 1);
     else if (code === "KeyX" || code === "KeyQ") builder.setTool(null);
-    else if (code === "KeyE") game.openStore();
+    else if (code === "KeyE") {
+      game.openTank();
+      // you need the mouse to choose something
+      if (inventory.isOpen) document.exitPointerLock();
+    }
   }
 
   private press({ button, clientX, clientY }: MouseEvent) {

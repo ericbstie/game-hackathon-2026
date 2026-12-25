@@ -4,14 +4,15 @@ import type { Building } from "./building/building";
 import { Buildings } from "./building/buildings";
 import { Hand } from "./building/hand";
 import { loadStructure, pictureTools, type StructureModel } from "./building/models";
-import type { Tool } from "./building/hud";
+import { type Tool, TOOLS } from "./building/hud";
 import { STRUCTURES, type Structure } from "./building/structures";
 import { Dust, Stardust } from "./effects";
 import { Hud } from "./hud";
-import { Inventory } from "./inventory";
+import { Inventory, loadPictures } from "./inventory";
 import { markForRemoval } from "./look/hologram";
 import { lightFrom, updateInk } from "./look/paint";
 import { Filter } from "./machines/filter";
+import { isTank } from "./machines/machine";
 import { Mixer } from "./machines/mixer";
 import { SolarStation } from "./machines/solar";
 import { Station } from "./machines/station";
@@ -21,7 +22,8 @@ import { lineThrough } from "./pipes/line";
 import { LivePipe } from "./pipes/paint";
 import { loadPipeKit, Shape } from "./pipes/shape";
 import { Player } from "./player";
-import { pure } from "./resources";
+import { Pockets } from "./pockets";
+import { nameOf, RECIPES, RESOURCES } from "./resources";
 import type { Screen } from "./screen";
 import { listenFrom, setAir } from "./sound";
 import { SUN_AT } from "./world/sun";
@@ -29,7 +31,7 @@ import { World } from "./world/world";
 
 /** where you start, as a direction from the middle of the planet: a short walk from the volcano */
 const START = vec(-0.31, 0.915, 0.2);
-/** how close by a storage tank opens, and how far off a building says what it is doing, in metres */
+/** how close by a tank opens, and how far off a building says what it is doing, in metres */
 const REACH = 8.5;
 const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -51,15 +53,17 @@ export class Game {
     readonly scene: THREE.Scene,
     readonly world: World,
     readonly inventory: Inventory,
+    readonly pockets: Pockets,
     private readonly hand: Hand,
     models: Map<Structure, StructureModel>,
-    pictures: Record<Tool, string>,
+    tools: Record<Tool, string>,
     parent: HTMLElement,
   ) {
     this.dust = new Dust(scene);
     this.stardust = new Stardust(scene);
     this.buildings = new Buildings(scene, this.dust, models, world);
-    this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, models, pictures);
+    this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, models, tools);
+    inventory.onSieve = () => this.buildings.pipes.reconsider();
     this.player = new Player(world);
     this.player.onLand = (strength) => {
       const { position, up } = this.player;
@@ -73,12 +77,7 @@ export class Game {
   }
   static async load(screen: Screen, parent: HTMLElement) {
     const scene = new THREE.Scene();
-    const [world, inventory, hand] = await Promise.all([
-      World.load(scene),
-      Inventory.load(parent),
-      Hand.load(),
-      loadPipeKit(),
-    ]);
+    const [world, pictures, hand] = await Promise.all([World.load(scene), loadPictures(), Hand.load(), loadPipeKit()]);
     // only what has a place somewhere in the world
     const places = new Set<string>([
       "open",
@@ -89,7 +88,13 @@ export class Game {
     const models = new Map(
       await Promise.all(structures.map(async (structure) => [structure, await loadStructure(structure)] as const)),
     );
-    return new Game(screen, scene, world, inventory, hand, models, await pictureTools(), parent);
+    const pockets = new Pockets();
+    const resources = RESOURCES.filter(
+      (resource) =>
+        structures.some(({ gives }) => gives === resource) || RECIPES.some(({ makes }) => makes === resource),
+    );
+    const inventory = new Inventory(parent, pictures, resources, pockets);
+    return new Game(screen, scene, world, inventory, pockets, hand, models, await pictureTools(), parent);
   }
 
   get camera() {
@@ -106,7 +111,7 @@ export class Game {
       markForRemoval(copy);
       if (id === "filter") {
         const filter = new Filter(copy, this.dust);
-        filter.take(pure("crystal"));
+        filter.take("ore");
         filter.update(0, at);
       }
       if (id === "mixer") new Mixer(copy);
@@ -140,17 +145,22 @@ export class Game {
     listenFrom(camera.position);
     this.world.update(this.time, camera.position);
     this.world.sphere.update(dt, camera.position);
-    const store = this.storeInReach();
-    builder.key = store && !this.inventory.isOpen ? "<kbd>E</kbd> Open the tank" : "";
-    builder.note = this.inventory.isOpen ? "" : this.describe(store);
+    const tank = this.tankInReach();
+    builder.key = tank && !this.inventory.isOpen ? "<kbd>E</kbd> Open" : "";
+    builder.note = this.inventory.isOpen ? "" : this.describe(tank);
     builder.update(
       dt,
       isMoving ? { moved: player.moved, turned: player.swing } : { moved: 0, turned: new THREE.Vector2() },
     );
     this.buildings.update(dt, camera.position);
-    if (store && !this.buildings.all.includes(store)) this.inventory.close();
     this.did.mix ||= this.buildings.all.some(({ machine }) => machine instanceof Mixer && machine.hasSent);
     this.inventory.update();
+    this.pockets.slots.forEach((slot, i) => {
+      const { hud } = this.builder;
+      if (!slot) return hud.fill(TOOLS.length + i, null);
+      const { resource, count } = slot;
+      hud.fill(TOOLS.length + i, { picture: this.inventory.pictures[resource], name: nameOf(resource), count });
+    });
     this.stardust.update(camera.position, player.velocity, player.high, isStill);
     this.dust.update(dt);
     if (this.isPlaying) {
@@ -173,23 +183,25 @@ export class Game {
     this.hand.render(renderer);
   }
 
-  /** Opens the storage tank in front of you. */
-  openStore() {
-    const store = this.storeInReach()?.machine;
-    if (!(store instanceof Store)) return;
+  /** Opens the mixing chamber or the storage tank in front of you. */
+  openTank() {
+    const { machine, structure } = this.tankInReach() ?? {};
+    if (!structure || !isTank(machine)) return;
     this.builder.release();
     this.builder.closeCircle();
-    this.inventory.open(store);
-    if (store.eaten) this.did.look = true;
+    this.inventory.open(structure.name, machine);
+    if (machine instanceof Store && machine.eaten) this.did.look = true;
   }
-  private storeInReach() {
-    return this.nearestAimed(REACH, (building) =>
-      building.machine instanceof Store ? { heights: [1.1, 1.9, 2.9], wide: 2.3 } : null,
+  private tankInReach() {
+    return this.nearestAimed(REACH, ({ machine, structure: { heights, scale, girth } }) =>
+      isTank(machine)
+        ? { heights: [...heights, 1.45].map((height) => height * scale), wide: girth * scale * 1.2 }
+        : null,
     );
   }
   /** What a building that you look at is doing. */
-  private describe(store: Building | null) {
-    if (store) return `<b>${store.structure.name}</b><kbd>E</kbd> Open, ${store.machine!.words!.toLowerCase()}`;
+  private describe(tank: Building | null) {
+    if (tank) return `<b>${tank.structure.name}</b><kbd>E</kbd> Open, ${tank.machine!.words!.toLowerCase()}`;
     if (this.builder.isBusy) return "";
     if (this.world.sun.isTooHotAt(this.player.position)) return "<b>Sun</b>Too hot to go any closer";
     const building = this.nearestAimed(60, ({ machine, structure: { heights, scale, girth }, place }) => {

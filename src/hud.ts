@@ -3,6 +3,7 @@ import type * as THREE from "three";
 import type { Game } from "./game";
 import { vec } from "./math";
 import { Filter } from "./machines/filter";
+import { Mixer } from "./machines/mixer";
 import { SolarStation } from "./machines/solar";
 import { Station } from "./machines/station";
 import type { Planet } from "./world/planet";
@@ -21,8 +22,12 @@ const TIPS: [words: string, isDone: (game: Game) => boolean][] = [
     "<kbd>W</kbd> flies where you look, <kbd>Shift</kbd> goes faster, let go to land",
     ({ player }) => player.did.travel && player.air > 4,
   ],
-  ["Put down a mixing chamber and pipe two resources into it", ({ did }) => did.mix],
-  ["Pipe the mix into a storage tank and press <kbd>E</kbd> to look inside", ({ did }) => did.look],
+  ["Put down a mixing chamber and pipe ore and magma into it", ({ did }) => did.mix],
+  [
+    "Press <kbd>E</kbd> at the mixing chamber and let only obsidian out",
+    ({ buildings }) => buildings.all.some(({ machine }) => machine instanceof Mixer && machine.sieves.out.size),
+  ],
+  ["Pipe the obsidian into a storage tank and press <kbd>E</kbd> to look inside", ({ did }) => did.look],
   [
     "Put down a space station and pipe something into its dock",
     ({ buildings }) => buildings.all.some(({ machine }) => machine instanceof Station && machine.eaten),

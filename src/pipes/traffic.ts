@@ -4,7 +4,7 @@ import type { Building } from "../building/building";
 import type { Dust } from "../effects";
 import { FULL, IF_NEEDED, TAKES } from "../machines/machine";
 import { vec } from "../math";
-import type { Stuff } from "../resources";
+import { COLOURS, passes, type Resource } from "../resources";
 import { playAt } from "../sound";
 import { along } from "./line";
 import { type Goal, type Hub, type Network, type Node, type Run, SPILL, type Step } from "./network";
@@ -19,7 +19,7 @@ const EAGER = 0.35;
 
 type Trip = Extract<Step, { run: Run }> & { s: number };
 interface Lump {
-  stuff: Stuff;
+  resource: Resource;
   goal: Goal | null;
   /** seconds since it left a machine */
   born: number;
@@ -42,7 +42,7 @@ export class Traffic {
     private readonly network: Network,
     private readonly dust: Dust,
     /** Something got where it is used. */
-    private readonly onArrive: (building: Building, stuff: Stuff, node: Node) => void,
+    private readonly onArrive: (building: Building, resource: Resource, node: Node) => void,
     /** A machine pushed something out. */
     private readonly onPump: (building: Building) => void,
   ) {}
@@ -73,15 +73,15 @@ export class Traffic {
   }
 
   /**
-   * Where something goes from here: to everything that takes it in turn, or else out of the nearest open end. Something that is `moving` has to go somewhere, even when that is full.
+   * Where something goes from here: to everything that takes it in turn, or else out of the nearest open end. Something that is `moving` has to go somewhere, even when that is full, but never past a filter.
    */
-  private choose(stop: Node | Hub, moving: boolean) {
+  private choose(stop: Node | Hub, resource: Resource, moving: boolean) {
     let best: Goal | null = null;
     let most = -1;
     let since = 0;
     for (const goal of stop.goals.keys()) {
       if ("closed" in stop && stop.closed && goal === stop.building) continue;
-      const wish = this.wish(goal, moving);
+      const wish = this.wish(goal, resource, moving);
       const servedAt = this.served.get(goal) ?? -1;
       if (wish < 0 || wish < most || (wish === most && servedAt >= since)) continue;
       most = wish;
@@ -90,15 +90,17 @@ export class Traffic {
     }
     return best;
   }
-  private wish(goal: Goal, moving: boolean) {
+  private wish(goal: Goal, resource: Resource, moving: boolean) {
     if (goal === SPILL) return (IF_NEEDED + TAKES) / 2;
-    const coming = this.lumps.filter((lump) => lump.goal === goal).length;
-    const wish = goal.machine!.wants(coming);
+    const machine = goal.machine!;
+    if (!passes(machine.sieves?.in, resource)) return FULL;
+    const coming = this.lumps.filter((lump) => lump.goal === goal).map((lump) => lump.resource);
+    const wish = machine.wants(resource, coming);
     return wish === FULL && moving ? IF_NEEDED : wish;
   }
   private next(lump: Lump, stop: Node | Hub) {
     if (!lump.goal || !stop.goals.has(lump.goal)) {
-      lump.goal = this.choose(stop, true);
+      lump.goal = this.choose(stop, lump.resource, true);
       if (lump.goal && lump.goal !== SPILL) this.served.set(lump.goal, this.time);
     }
     return lump.goal ? stop.goals.get(lump.goal) : null;
@@ -127,7 +129,7 @@ export class Traffic {
         .clone()
         .multiplyScalar(2.5 + i * 0.9)
         .addScaledVector(vec().randomDirection(), 1.1);
-      this.dust.puff(at, velocity, 0.55 + 0.2 * (i % 3), 0.8 + 0.1 * i, lump.stuff.colour);
+      this.dust.puff(at, velocity, 0.55 + 0.2 * (i % 3), 0.8 + 0.1 * i, COLOURS[lump.resource]);
     }
     playAt("spill", at);
   }
@@ -144,18 +146,25 @@ export class Traffic {
     this.lumps = this.lumps.filter((lump) => !lump.gone);
   }
   private send(hub: Hub, dt: number) {
-    const goal = this.choose(hub, false);
+    const { source, building } = hub;
+    const offers = source.offers().filter((resource) => passes(building.machine?.sieves?.out, resource));
+    const [first] = offers.flatMap((resource) => {
+      const goal = this.choose(hub, resource, false);
+      return goal ? [{ resource, goal }] : [];
+    });
+    const { resource, goal } = first ?? {};
     const step = goal && (hub.goals.get(goal)!.node as Node).goals.get(goal);
-    if (!step?.run) {
+    if (!resource || !step?.run) {
       hub.wait = Math.min(hub.wait, EAGER);
       return;
     }
     if (step.run.live.grown < step.run.line.length) return;
     hub.wait -= dt;
-    if (hub.wait > 0 || this.time - hub.leftAt < APART || !hub.source.ready) return;
-    hub.wait = Math.max(hub.wait, -0.05) + hub.source.every;
-    if (goal !== SPILL) this.served.set(goal!, this.time);
-    const lump: Lump = { stuff: hub.source.draw(), goal, born: 0 };
+    if (hub.wait > 0 || this.time - hub.leftAt < APART) return;
+    hub.wait = Math.max(hub.wait, -0.05) + source.every;
+    if (goal !== SPILL) this.served.set(goal, this.time);
+    source.draw(resource);
+    const lump: Lump = { resource, goal, born: 0 };
     this.leave(lump, hub);
     this.lumps.push(lump);
   }
@@ -182,9 +191,9 @@ export class Traffic {
       } else if (step) {
         lump.trip = undefined;
         lump.inside = { hub: step.node as Hub, wait: THROUGH };
-      } else if (node.role === "in") {
+      } else if (node.building && node.building === lump.goal) {
         lump.gone = true;
-        this.onArrive(node.building!, lump.stuff, node);
+        this.onArrive(node.building, lump.resource, node);
       } else this.spill(lump, node.at, node.out);
     }
   }
@@ -192,16 +201,17 @@ export class Traffic {
   /** Shows the lumps: each in its own pipe, and across the joint in the one before and after it. */
   show() {
     for (const run of this.network.runs) run.live.clear();
-    for (const { trip, last, born, stuff, goal } of this.lumps) {
+    for (const { trip, last, born, resource, goal } of this.lumps) {
       if (!trip) continue;
       const size = Math.min(1, born * 5);
+      const colour = COLOURS[resource];
       const done = Math.abs(trip.s - trip.from);
       const left = Math.abs(trip.to - trip.s);
-      trip.run.live.show(trip.s, size, stuff.colour);
-      if (last && done < 2.2) last.run.live.show(last.s + last.direction * done, size, stuff.colour);
+      trip.run.live.show(trip.s, size, colour);
+      if (last && done < 2.2) last.run.live.show(last.s + last.direction * done, size, colour);
       const next = goal && trip.node.kind !== "tee" && left < 2.2 && trip.node.goals.get(goal);
       if (next && next.run && next.run !== trip.run)
-        next.run.live.show(next.from - Math.sign(next.to - next.from) * left, size, stuff.colour);
+        next.run.live.show(next.from - Math.sign(next.to - next.from) * left, size, colour);
     }
   }
 }

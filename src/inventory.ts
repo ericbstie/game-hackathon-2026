@@ -1,105 +1,178 @@
-// What you see when you open a storage tank: a slot for everything that has been piped in.
+// What you see when you open a mixing chamber or a storage tank: its layers, how much there is of everything, and the filters
+// of its entries. From a storage tank you can also take things with you.
 import type * as THREE from "three";
 import { loadModel, takePictures } from "./look/paint";
-import { mixedDrop, steamCloud } from "./look/stuff";
-import type { Stack } from "./machines/hold";
-import { SPACE, type Store } from "./machines/store";
-import { blend, COLOURS, nameOf, recipe, type Resource, RESOURCES } from "./resources";
+import { magmaDrop, steamCloud } from "./look/stuff";
+import type { Tank } from "./machines/machine";
+import { Store } from "./machines/store";
+import { type Pockets, STACK } from "./pockets";
+import { CSS, nameOf, type Resource, sum } from "./resources";
 import { play } from "./sound";
 
-const SLOTS = 8;
-const MIXES = ["obsidian+crystal", "obsidian+steam", "crystal+steam", "obsidian+crystal+steam"];
+type Pictures = Record<Resource, string>;
+export async function loadPictures(): Promise<Pictures> {
+  const [obsidian, ore] = await Promise.all([loadModel("obsidian"), loadModel("crystal")]);
+  const objects: Record<Resource, THREE.Object3D> = {
+    obsidian: obsidian.model,
+    ore: ore.model,
+    magma: magmaDrop(),
+    steam: steamCloud(),
+  };
+  return takePictures(objects, 168, { turn: 0.5, high: 0.3, near: 0.86 });
+}
+
+const WAYS = [
+  { way: "in", title: "Lets in" },
+  { way: "out", title: "Lets out" },
+] as const;
 
 export class Inventory {
+  /** after you changed a filter, and after it closed */
+  onSieve = () => {};
+  onClose = () => {};
   private readonly element = document.createElement("div");
-  private readonly slots: HTMLElement[];
-  private readonly sum: HTMLElement;
-  private readonly bar: HTMLElement;
-  private readonly note: HTMLElement;
-  private store: Store | null = null;
-  /** how many of each stack are on show */
-  private shown = new Map<string, number>();
+  private tank: Tank | null = null;
+  /** how many of everything are on show */
+  private shown = "";
 
-  private constructor(
+  constructor(
     parent: HTMLElement,
-    private readonly pictures: Record<string, string>,
+    readonly pictures: Pictures,
+    /** everything that can be found or made */
+    private readonly resources: Resource[],
+    private readonly pockets: Pockets,
   ) {
     this.element.className = "inventory";
     this.element.hidden = true;
     this.element.role = "dialog";
-    this.element.ariaLabel = "Storage tank";
-    this.element.innerHTML = `<div><header><b>Storage tank</b><span></span></header><p></p><ul>${"<li></li>".repeat(SLOTS)}</ul>
-      <footer><span></span><button type="button"><kbd>E</kbd> Close</button></footer></div>`;
     parent.append(this.element);
-    this.slots = [...this.element.querySelectorAll("li")];
-    this.sum = this.element.querySelector("header span")!;
-    this.bar = this.element.querySelector("p")!;
-    this.note = this.element.querySelector("footer span")!;
-    this.element.addEventListener("click", ({ target }) => {
-      if (target === this.element || (target as Element).closest("button")) this.close();
+    this.element.addEventListener("click", ({ target, shiftKey }) => {
+      if (target === this.element) return this.close();
+      const button = (target as Element).closest("button");
+      if (button) this.press(button.dataset, shiftKey);
     });
-  }
-  static async load(parent: HTMLElement) {
-    const [obsidian, crystal] = await Promise.all([loadModel("obsidian"), loadModel("crystal")]);
-    const objects: Record<string, THREE.Object3D> = {
-      obsidian: obsidian.model,
-      crystal: crystal.model,
-      steam: steamCloud(),
-    };
-    for (const mix of MIXES) objects[mix] = mixedDrop(mix.split("+") as Resource[]);
-    return new Inventory(parent, takePictures(objects, 168, { turn: 0.5, high: 0.3, near: 0.86 }));
   }
 
   get isOpen() {
-    return !!this.store;
+    return !!this.tank;
   }
-  open(store: Store) {
-    this.store = store;
-    store.isOpen = true;
-    this.shown.clear();
-    for (const slot of this.slots) slot.replaceChildren();
+  open(name: string, tank: Tank) {
+    this.tank = tank;
+    tank.isOpen = true;
+    this.element.ariaLabel = name;
+    this.element.innerHTML = this.build(name, tank);
     this.element.hidden = false;
     document.body.classList.add("looking");
     play("hatch");
-    this.draw(store);
+    this.shown = "";
+    this.showSieves(tank);
+    this.update();
   }
   close() {
-    if (!this.store) return;
-    this.store.isOpen = false;
-    this.store = null;
+    if (!this.tank) return;
+    this.tank.isOpen = false;
+    this.tank = null;
     this.element.hidden = true;
     document.body.classList.remove("looking");
     play("shut");
-  }
-  /** Keeps up with what comes in while it is open. */
-  update() {
-    if (!this.store) return;
-    const seen = [...this.shown.values()].reduce((a, b) => a + b, 0);
-    if (seen !== this.store.eaten) this.draw(this.store, true);
+    this.onClose();
   }
 
-  private draw({ stacks, eaten }: Store, isUpdate = false) {
-    const list = [...stacks.values()];
-    this.sum.textContent = `${eaten} of ${SPACE}`;
-    this.note.textContent = eaten ? "" : "Nothing in here yet. Connect a pipe to either end.";
-    this.bar.innerHTML = list
-      .map(({ count, parts }) => `<i style="width:${(count / SPACE) * 100}%;background:${blend(parts).css}"></i>`)
-      .join("");
-    this.slots.forEach((slot, i) => {
-      const stack = list[i];
-      slot.classList.toggle("full", !!stack);
-      if (!stack || this.shown.get(stack.key) === stack.count) return;
-      this.shown.set(stack.key, stack.count);
-      slot.style.setProperty("--stuff", blend(stack.parts).css);
-      slot.innerHTML = this.drawStack(stack);
-      if (isUpdate) slot.querySelector("img")!.animate([{ scale: 1 }, { scale: 1.2, offset: 0.35 }, { scale: 1 }], 350);
-    });
+  private build(name: string, tank: Tank) {
+    // the top layer first, as they lie on each other
+    const kinds = [...this.resources].reverse();
+    const picture = (resource: Resource) => `<img src="${this.pictures[resource]}" alt="${nameOf(resource)}">`;
+    const isStore = tank instanceof Store;
+    const layers = kinds.map((resource) => `<i data-layer="${resource}" style="--stuff:${CSS[resource]}"></i>`);
+    const items = kinds.map(
+      (resource) =>
+        `<li data-item="${resource}" style="--stuff:${CSS[resource]}"><button type="button" ${isStore ? `data-take="${resource}"` : "disabled"}>${picture(resource)}<span>${nameOf(resource)}</span><b></b></button></li>`,
+    );
+    const recipes = (tank.recipes ?? []).map(
+      ({ from: [a, b], makes }) =>
+        `<div class="recipe" style="--stuff:${CSS[makes]}">${picture(a)}<span>+</span>${picture(b)}<s><u></u></s>${picture(makes)}</div>`,
+    );
+    const sieves = WAYS.map(
+      ({ way, title }) =>
+        `<div class="sieve" role="group" aria-label="${title}"><span>${title}</span><button type="button" data-way="${way}">Anything</button>${kinds.map((resource) => `<button type="button" data-way="${way}" data-pass="${resource}" style="--stuff:${CSS[resource]}">${nameOf(resource)}</button>`).join("")}</div>`,
+    );
+    const pockets = this.pockets.slots.map((_, i) => `<li><button type="button" data-put="${i}"></button></li>`);
+    return `<div><header><b>${name}</b><span></span></header>
+      <section><div class="layers">${layers.join("")}</div><div><p>Nothing in here yet</p><ul>${items.join("")}</ul>${recipes.join("")}</div></section>
+      ${sieves.join("")}
+      <footer>${isStore ? `<div class="bar"><ol>${pockets.join("")}</ol></div><small>Click takes one, <kbd>Shift</kbd> a stack</small>` : ""}<button type="button" data-close><kbd>E</kbd> Close</button></footer></div>`;
   }
-  private drawStack({ key, count, parts }: Stack) {
-    const inside = RESOURCES.filter((resource) => parts[resource]);
-    const shares = inside
-      .map((resource) => `<i style="flex:${parts[resource]};background:${COLOURS[resource]}"></i>`)
-      .join("");
-    return `<img src="${this.pictures[key]}" alt=""><b>${count}</b><span>${nameOf(key)}</span>${inside.length > 1 ? `<em title="${recipe(parts)}">${shares}</em>` : ""}`;
+
+  private press({ take, way, pass, put, close }: DOMStringMap, isStack: boolean) {
+    const { tank, pockets } = this;
+    const most = isStack ? STACK : 1;
+    if (!tank) return;
+    if (close !== undefined) return this.close();
+    if (way) {
+      const sieve = tank.sieves[way as "in" | "out"];
+      if (!pass) sieve.clear();
+      else if (!sieve.delete(pass as Resource)) sieve.add(pass as Resource);
+      // everything chosen is the same as nothing chosen
+      if (sieve.size === this.resources.length) sieve.clear();
+      this.showSieves(tank);
+      this.onSieve();
+      play("tick");
+    } else if (take) {
+      const resource = take as Resource;
+      let taken = 0;
+      while (taken < most && tank.counts[resource] && pockets.put(resource)) {
+        tank.draw(resource);
+        taken++;
+      }
+      play(taken ? "set" : "deny");
+    } else if (put) {
+      const slot = pockets.slots[Number(put)];
+      if (!slot) return;
+      let given = 0;
+      while (given < most && sum(tank.counts) < tank.space && pockets.take(Number(put))) {
+        tank.take(slot.resource, given % 2);
+        given++;
+      }
+      if (!given) play("deny");
+    }
+  }
+
+  private showSieves({ sieves }: Tank) {
+    for (const button of this.element.querySelectorAll<HTMLElement>("[data-way]")) {
+      const { way, pass } = button.dataset;
+      const sieve = sieves[way as "in" | "out"];
+      button.ariaPressed = String(pass ? sieve.has(pass as Resource) : !sieve.size);
+    }
+  }
+  /** Keeps up with what comes and goes while it is open. */
+  update() {
+    const { tank, element } = this;
+    if (!tank) return;
+    element.querySelector<HTMLElement>(".recipe")?.style.setProperty("--done", String(tank.progress));
+    const { counts, space } = tank;
+    const now = JSON.stringify([counts, this.pockets.slots]);
+    if (now === this.shown) return;
+    const isFirst = !this.shown;
+    this.shown = now;
+    const total = sum(counts);
+    element.querySelector("header span")!.textContent = `${total} of ${space}`;
+    element.querySelector("p")!.hidden = total > 0;
+    for (const resource of this.resources) {
+      const count = counts[resource];
+      const layer = element.querySelector<HTMLElement>(`[data-layer=${resource}]`)!;
+      layer.style.height = count ? `max(${(count / Math.max(space, total)) * 100}%, 12px)` : "0";
+      const item = element.querySelector<HTMLElement>(`[data-item=${resource}]`)!;
+      item.hidden = !count;
+      const number = item.querySelector("b")!;
+      if (number.textContent === String(count)) continue;
+      number.textContent = String(count);
+      if (!isFirst) item.querySelector("img")!.animate([{ scale: 1 }, { scale: 1.2, offset: 0.35 }, { scale: 1 }], 350);
+    }
+    this.pockets.slots.forEach((slot, i) => {
+      const button = element.querySelector<HTMLElement>(`[data-put="${i}"]`);
+      if (!button) return;
+      button.innerHTML = slot ? `<img src="${this.pictures[slot.resource]}" alt=""><b>${slot.count}</b>` : "";
+      button.ariaLabel = slot ? `Put back ${slot.resource}` : "Empty slot";
+    });
   }
 }

@@ -1,19 +1,23 @@
-// The storage tank: keeps everything that is piped into it, in layers behind a window.
+// The storage tank: keeps everything that is piped into it, in layers behind a window, until something else takes it.
 import type * as THREE from "three";
 import { vec } from "../math";
-import type { Stuff } from "../resources";
+import { type Resource, RESOURCES } from "../resources";
 import { playAt } from "../sound";
 import { Hold, holdWindow } from "./hold";
-import { FULL, type Machine, TAKES } from "./machine";
+import { FULL, TAKES, type Tank } from "./machine";
 
 /** lumps it holds */
-export const SPACE = 240;
+const SPACE = 240;
 
 export function fitStore(model: THREE.Object3D) {
   model.add(holdWindow());
 }
 
-export class Store implements Machine {
+export class Store implements Tank {
+  eaten = 0;
+  readonly sieves = { in: new Set<Resource>(), out: new Set<Resource>() };
+  readonly space = SPACE;
+  readonly every = 0.6;
   isOpen = false;
   private readonly hold;
   private lid = 0;
@@ -25,26 +29,30 @@ export class Store implements Machine {
     this.hatch = model.getObjectByName("hatch")!;
   }
 
-  /** nothing ever leaves it */
-  get eaten() {
-    return this.hold.count;
+  get counts() {
+    return this.hold.counts;
   }
-  get stacks() {
-    return this.hold.stacks;
+  wants(_: Resource, coming: Resource[]) {
+    return this.hold.count + coming.length < SPACE ? TAKES : FULL;
   }
-  wants(coming: number) {
-    return this.eaten + coming < SPACE ? TAKES : FULL;
-  }
-  take(stuff: Stuff, input: number) {
-    this.hold.add(stuff, input ? 0.9 : -0.9);
+  take(resource: Resource, input: number) {
+    this.eaten++;
+    this.hold.add(resource, input ? 0.9 : -0.9);
     playAt("splash", this.model.getWorldPosition(vec()), 0.6);
+  }
+  offers() {
+    return RESOURCES.filter((resource) => this.counts[resource]);
+  }
+  draw(resource: Resource) {
+    this.hold.take(0.5, resource);
   }
   shake(strength: number) {
     this.hold.shake(strength);
   }
   get words() {
-    if (this.eaten >= SPACE) return "Full";
-    return this.eaten ? `${this.eaten} of ${SPACE}` : "Empty for now";
+    const { count } = this.hold;
+    if (count >= SPACE) return "Full";
+    return count ? `${count} of ${SPACE}` : "Empty";
   }
 
   update(dt: number, eye: THREE.Vector3) {

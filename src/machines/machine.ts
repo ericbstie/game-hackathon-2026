@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import type { Stuff } from "../resources";
+import type { Counts, Recipe, Resource, Sieve } from "../resources";
 
 /** How much a machine wants something. */
 export const TAKES = 1;
@@ -11,10 +11,10 @@ export const FULL = -1;
 export interface Machine {
   /** how many lumps have ever come in */
   eaten: number;
-  /** `coming` is how many are on their way to it */
-  wants(coming: number): number;
+  /** `coming` is what is on its way to it */
+  wants(resource: Resource, coming: Resource[]): number;
   /** Something came in at one of its inputs, counted from 0. */
-  take(stuff: Stuff, input: number): void;
+  take(resource: Resource, input: number): void;
   update(dt: number, eye: THREE.Vector3): void;
   /** Someone landed close by. */
   shake?(strength: number): void;
@@ -22,12 +22,28 @@ export interface Machine {
   remove?(): void;
   /** what it is doing, in a few words */
   words?: string;
+  /** what may come in and what may go out, when you can choose that */
+  sieves?: { in: Sieve; out: Sieve };
 }
+/** One that keeps things, which you can open to see what is in it. */
+export interface Tank extends Machine, Source {
+  sieves: { in: Sieve; out: Sieve };
+  counts: Counts;
+  /** how many lumps it holds */
+  space: number;
+  isOpen: boolean;
+  /** what it makes of what is in it, and how far it is with one, from 0 to 1 */
+  recipes?: Recipe[];
+  progress?: number;
+}
+export const isTank = (machine?: Machine): machine is Tank => !!machine?.sieves;
 
 /** Where resources come from. */
 export interface Source {
-  ready: boolean;
+  /** what it could send now, the first choice first */
+  offers(): Resource[];
   /** seconds between two lumps */
   every: number;
-  draw(): Stuff;
+  /** Takes one of those out. */
+  draw(resource: Resource): void;
 }

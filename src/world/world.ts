@@ -10,7 +10,7 @@ import { Tiles } from "./tiles";
 
 const PLANETS = { cinder: vec() };
 /** You can put something in orbit from this far off, in metres. */
-const REACH = 150;
+const REACH = 120;
 
 export class World {
   readonly sphere: DysonSphere;
@@ -88,9 +88,12 @@ export class World {
       last.copy(position);
       position.add(way);
       for (const obstacle of this.obstacles) {
-        const out = obstacle.push(position, last);
-        if (!out) continue;
-        for (const v of [way, velocity]) v.addScaledVector(out, Math.max(0, -v.dot(out)));
+        // more than once, because out of one wall can be into the next
+        for (let k = 0; k < 4; k++) {
+          const out = obstacle.push(position, last);
+          if (!out) break;
+          for (const v of [way, velocity]) v.addScaledVector(out, Math.max(0, -v.dot(out)));
+        }
       }
     }
   }

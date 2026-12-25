@@ -1,6 +1,6 @@
 // The tool you hold: aims, shows a hologram of what you are about to build, and builds or removes on a click.
 import * as THREE from "three";
-import { FITS, hologram, markForRemoval, REFUSED, toHologram } from "../look/hologram";
+import { FITS, FITS_SUN, hologram, markForRemoval, REFUSED, toHologram } from "../look/hologram";
 import { clamp, ease, TAU, vec, Y } from "../math";
 import type { Run } from "../pipes/network";
 import { PipeTool, TURN } from "../pipes/tool";
@@ -362,8 +362,9 @@ export class Builder {
     };
     const { color, strength, time } = this.material.uniforms;
     time!.value = this.time;
-    color!.value.set(this.seat ? FITS : REFUSED);
-    strength!.value = this.seat ? 1.2 + 0.15 * Math.sin(this.time * 5) : 1.9;
+    const isAtSun = structure.place === "orbit";
+    color!.value.set(!this.seat ? REFUSED : isAtSun ? FITS_SUN : FITS);
+    strength!.value = this.seat ? (isAtSun ? 1.7 : 1.2) + 0.15 * Math.sin(this.time * 5) : 1.9;
     slide(place ? this.seatOn(place, structure, spot) : this.inFrontOfYou(structure), place ? 20 : 26);
     this.state = this.seat ? "ok" : "no";
     return say(

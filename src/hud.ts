@@ -28,7 +28,7 @@ const TIPS: [words: string, isDone: (game: Game) => boolean][] = [
     ({ buildings }) => buildings.all.some(({ machine }) => machine instanceof Station && machine.eaten),
   ],
   [
-    "<kbd>B</kbd> Fly to Flint, the rock beside the sun, and put down a solar station",
+    "<kbd>B</kbd> Fly to the sun with a solar station and put it in orbit",
     ({ buildings }) => buildings.all.some(({ machine }) => machine instanceof SolarStation),
   ],
 ];
@@ -80,9 +80,10 @@ function lookedAt({ world, camera, player }: Game): Sight | undefined {
   const sights: Sight[] = world.planets
     .filter((planet) => planet !== player.near || player.high > 90)
     .map(({ centre, radius, file }) => ({ centre, radius, name: file.label }));
+  for (const { position } of world.orbits) sights.push({ centre: position, radius: 14, name: "Solar station" });
   const { share } = world.sphere;
   sights.push(
-    share && world.sphere.isShown
+    share
       ? { centre: SUN_AT, radius: SPHERE_RADIUS, name: "Dyson sphere", note: `${Math.floor(share * 100)}%` }
       : { centre: SUN_AT, radius: SUN_RADIUS, name: "Sun" },
   );

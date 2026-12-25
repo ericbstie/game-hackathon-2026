@@ -13,16 +13,18 @@ export interface Solid extends Outline {
   scale: number;
   isPipe?: boolean;
 }
-/** Somewhere to stand something on a planet. */
+/** Somewhere to put something. */
 export interface Place {
-  planet: Planet;
   position: THREE.Vector3;
   up: THREE.Vector3;
   /** turns something upright to stand here */
   turn: THREE.Quaternion;
+  /** none in space */
+  planet?: Planet;
 }
-/** A place that something special can be built on. A volcano or a crater has no model of its own: it is part of the ground. */
+/** A place that something special can be built on. A volcano has no model of its own: it is part of the ground. */
 export interface Spot extends Place {
+  planet: Planet;
   kind: SpotKind;
   scale: number;
   smoke?: Smoke;
@@ -88,7 +90,7 @@ export class Planet {
       spot.smoke = new Smoke(kind, at, up);
       this.group.add(spot.smoke.group);
     }
-    if (kind === "volcano" || kind === "crater") return;
+    if (kind === "volcano") return;
     const { model, solid } = await loadModel(kind);
     model.position.copy(at);
     model.quaternion.copy(turn);

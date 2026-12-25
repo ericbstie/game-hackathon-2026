@@ -16,7 +16,7 @@ const GIRTH = 0.38;
 /** steeper than this and you have to fly */
 const CLIFF = 1.6;
 const LOOK = 0.0021;
-// the speed limit in flight rises with the height above the ground
+// the speed limit in flight rises with how far off the nearest thing is
 const CRUISE = { floor: 13, gain: 0.62, top: 62 };
 const BOOST = { floor: 22, gain: 1.05, top: 125 };
 
@@ -167,6 +167,11 @@ export class Player {
     return floor;
   }
 
+  /** Goes along with a station in orbit that is close by. */
+  ride() {
+    for (const orbit of this.world.orbits) orbit.carry(this.position, [this.look, this.head, this.velocity]);
+  }
+
   update(dt: number, keys: Set<string>) {
     this.time += dt;
     const held = (...codes: string[]) => (codes.some((code) => keys.has(code)) ? 1 : 0);
@@ -232,8 +237,10 @@ export class Player {
         this.land(down, clamp(feet - floor, -1, 0), elevation);
       if (down > 0) velocity.addScaledVector(up, down);
     }
+    const from = this.position.clone();
     this.position.copy(at).add(planet.centre);
     this.world.sun.repel(this.position, velocity, dt);
+    this.world.block(this.position, from, velocity);
     this.high = at.length() - EYE - floor;
     this.feel(dt, strafe, thrust, fast);
   }
@@ -277,7 +284,8 @@ export class Player {
     const { velocity, up, elevation } = this;
     this.air += dt;
     const { floor, gain, top } = fast ? BOOST : CRUISE;
-    const limit = Math.min(top, floor + Math.max(high - 1.5, 0) * gain);
+    const free = Math.min(high - 1.5, this.world.roomAt(this.position));
+    const limit = Math.min(top, floor + Math.max(free, 0) * gain);
     const wanted = vec()
       .addScaledVector(this.look, go > 0 ? 1 : go * 0.6)
       .addScaledVector(vec().crossVectors(this.look, this.head).normalize(), strafe * 0.7)

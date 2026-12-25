@@ -9,7 +9,7 @@ export const SUN = vec(-0.45, 0.62, 0.65).normalize();
 export const SUN_AT = SUN.clone().multiplyScalar(950);
 export const SUN_RADIUS = 95;
 /** how close you can get, in metres above its surface, and where you start to feel that */
-const HOT = { closest: 6, from: 34 };
+const HOT = { closest: 5, from: 18 };
 /** how far its light reaches around it, in times its own size */
 const HALO = 2.1;
 

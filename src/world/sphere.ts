@@ -1,8 +1,9 @@
 // The Dyson sphere: hexagons of light around the sun, which the solar station projects one by one.
 import * as THREE from "three";
-import { loadTexture } from "../assets";
-import { TAU, vec } from "../math";
+import { vec } from "../math";
+import { BODY, type Obstacle } from "./hitbox";
 import { SUN_AT, SUN_RADIUS } from "./sun";
+import type { Tiles } from "./tiles";
 
 export interface Cell {
   /** where its middle is, as a direction, and its corners in order around that */
@@ -53,184 +54,99 @@ export function honeycomb(n: number): Cell[] {
   return [...cells.values()];
 }
 
-export const SPHERE_RADIUS = SUN_RADIUS * 1.72;
-const CELLS = honeycomb(6);
-/** hexagons a second, and how fast they go out again, all together, in seconds */
+export const SPHERE_RADIUS = 120;
+export const CELLS = honeycomb(6);
+/** Closed hexagons are solid from here to here, in metres from the middle of the sun, seams included. */
+const SOLID = { from: 118.6, to: 120.6 };
+/** hexagons a second */
 const PACE = 3;
-const FADE = 1.4;
 
-export class DysonSphere {
-  /** hexagons there are now; the last one is still growing */
-  grown = 0;
+export class DysonSphere implements Obstacle {
+  /** where the light of the projector comes from, while there is one */
   private lens: THREE.Vector3 | null = null;
-  private readonly order: Cell[] = [];
-  private readonly panes;
-  private readonly ray;
-  private readonly uniforms = {
-    grown: { value: 0 },
-    fresh: { value: 0 },
-    show: { value: 0 },
-    time: { value: 0 },
-    strokes: { value: null as THREE.Texture | null },
-  };
-  private drawn = -1;
+  private readonly begun = new Set<Cell>();
+  private readonly closed = new Set<Cell>();
+  private wait = 0;
 
-  constructor(scene: THREE.Scene) {
-    void loadTexture("planets/strokes.jpg").then((strokes) => (this.uniforms.strokes.value = strokes));
-    this.panes = new THREE.Mesh(this.makeCells(), this.makeGlass());
-    this.panes.position.copy(SUN_AT);
-    this.panes.scale.setScalar(SPHERE_RADIUS);
-    this.panes.renderOrder = -1;
-    this.ray = new THREE.Mesh(
-      new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(18 * 3), 3)),
-      this.makeLight(),
-    );
-    this.ray.geometry.setAttribute(
-      "far",
-      new THREE.BufferAttribute(
-        Float32Array.from({ length: 18 }, (_, i) => (i % 3 ? 1 : 0)),
-        1,
-      ),
-    );
-    this.ray.frustumCulled = false;
-    this.ray.renderOrder = 6;
-    scene.add(this.panes, this.ray);
+  constructor(private readonly tiles: Pick<Tiles, "build" | "isClosed" | "clear" | "update">) {}
+
+  /** how many hexagons there are */
+  get count() {
+    return this.closed.size;
   }
   get share() {
-    return Math.min(1, this.grown / CELLS.length);
-  }
-  get isShown() {
-    return !!this.lens;
+    return this.closed.size / CELLS.length;
   }
   get isComplete() {
-    return this.grown >= CELLS.length;
+    return this.closed.size === CELLS.length;
   }
 
-  /** From now on a projector at this place adds hexagons, starting on its own side of the sun. */
+  /** From now on a projector adds hexagons. `lens` is read again all the time, so it can move. */
   start(lens: THREE.Vector3) {
-    this.lens = lens.clone();
-    const facing = vec().subVectors(lens, SUN_AT).normalize();
-    const turn = (cell: Cell) => cell.middle.angleTo(facing) + 0.3 * jitter(cell.middle);
-    this.order.splice(0, Infinity, ...[...CELLS].sort((a, b) => turn(a) - turn(b)));
-    this.grown = 0;
-    this.drawn = -1;
-    this.sort();
+    this.stop();
+    this.lens = lens;
   }
   stop() {
     this.lens = null;
+    this.begun.clear();
+    this.closed.clear();
+    this.tiles.clear();
   }
 
-  update(dt: number) {
-    const { uniforms, lens } = this;
-    uniforms.time.value += dt;
-    const isGrowing = !!lens && !this.isComplete;
-    if (isGrowing) this.grown = Math.min(CELLS.length, this.grown + PACE * dt);
-    uniforms.grown.value = this.grown;
-    uniforms.fresh.value += ((isGrowing ? 1 : 0) - uniforms.fresh.value) * Math.min(1, dt * 1.5);
-    uniforms.show.value = lens ? 1 : Math.max(0, uniforms.show.value - dt / FADE);
-    this.panes.visible = uniforms.show.value > 0 && this.grown > 0;
-    this.ray.visible = isGrowing;
-    if (isGrowing) this.point(lens);
-  }
-
-  /** Shines the ray at the hexagon that is growing. */
-  private point(lens: THREE.Vector3) {
-    const now = Math.floor(this.grown);
-    if (now === this.drawn) return;
-    this.drawn = now;
-    const { corners, middle } = this.order[Math.min(now, CELLS.length - 1)]!;
-    const position = this.ray.geometry.getAttribute("position");
-    const at = (corner: THREE.Vector3) =>
-      vec().lerpVectors(middle, corner, 0.94).multiplyScalar(SPHERE_RADIUS).add(SUN_AT);
-    for (let i = 0; i < 6; i++) {
-      const [a, b] = [corners[i % corners.length]!, corners[(i + 1) % corners.length]!].map(at);
-      position.setXYZ(i * 3, lens.x, lens.y, lens.z);
-      position.setXYZ(i * 3 + 1, a!.x, a!.y, a!.z);
-      position.setXYZ(i * 3 + 2, b!.x, b!.y, b!.z);
+  /** `guest` is where you are. */
+  update(dt: number, guest: THREE.Vector3) {
+    this.wait -= dt;
+    if (this.lens && this.wait <= 0) {
+      const cell = this.next(this.lens, guest);
+      if (cell) {
+        this.begun.add(cell);
+        this.tiles.build(cell);
+        this.wait = Math.max(0, this.wait + 1 / PACE);
+      }
     }
-    position.needsUpdate = true;
+    this.tiles.update(dt, this.lens);
+    for (const cell of this.begun) if (!this.closed.has(cell) && this.tiles.isClosed(cell)) this.closed.add(cell);
   }
-
-  /** Every cell is a fan of triangles around its middle. */
-  private makeCells() {
-    const geometry = new THREE.BufferGeometry();
-    const position: number[] = [];
-    const middles: number[] = [];
-    const inside: number[] = [];
-    const index: number[] = [];
-    for (const { middle, corners } of CELLS) {
-      const first = position.length / 3;
-      const east = vec(0.31, 0.89, 0.33)
-        .cross(middle)
-        .normalize()
-        .applyAxisAngle(middle, jitter(middle) * TAU);
-      const north = vec().crossVectors(middle, east);
-      const add = (p: THREE.Vector3, rim: number) => {
-        position.push(...p.toArray());
-        middles.push(...middle.toArray());
-        inside.push(p.dot(east), p.dot(north), rim);
-      };
-      add(middle, 0);
-      for (const corner of corners) add(corner, 1);
-      corners.forEach((_, i) => index.push(first, first + 1 + i, first + 1 + ((i + 1) % corners.length)));
+  /** The open cell that is nearest to the projector, so that the sphere is wound around the sun as the station goes around it. */
+  private next(lens: THREE.Vector3, guest: THREE.Vector3) {
+    // the last one stays open until you are out
+    if (this.begun.size === CELLS.length - 1 && guest.distanceTo(SUN_AT) < SOLID.to + BODY) return null;
+    const far = lens.distanceTo(SUN_AT);
+    const facing = vec().subVectors(lens, SUN_AT).normalize();
+    // beyond this angle the sun is in the way of the light
+    const reach = Math.acos(SUN_RADIUS / far) + Math.acos(SUN_RADIUS / SPHERE_RADIUS);
+    let best: Cell | null = null;
+    let least = Infinity;
+    for (const cell of CELLS) {
+      if (this.begun.has(cell)) continue;
+      const angle = cell.middle.angleTo(facing);
+      const turn = angle + 0.3 * jitter(cell.middle);
+      if (angle > reach || turn >= least) continue;
+      least = turn;
+      best = cell;
     }
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-    geometry.setAttribute("middle", new THREE.Float32BufferAttribute(middles, 3));
-    geometry.setAttribute("inside", new THREE.Float32BufferAttribute(inside, 3));
-    geometry.setAttribute("turn", new THREE.Float32BufferAttribute(new Float32Array(position.length / 3), 1));
-    geometry.setIndex(index);
-    geometry.boundingSphere = new THREE.Sphere(vec(), 1.1);
-    return geometry;
-  }
-  /** Tells every cell when it is its turn. */
-  private sort() {
-    const turns = new Map(this.order.map((cell, i) => [cell, i]));
-    const turn = this.panes.geometry.getAttribute("turn");
-    let at = 0;
-    for (const cell of CELLS) for (let i = 0; i <= cell.corners.length; i++) turn.setX(at++, turns.get(cell)!);
-    turn.needsUpdate = true;
+    return best;
   }
 
-  private makeGlass() {
-    return new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      forceSinglePass: false,
-      uniforms: this.uniforms,
-      vertexShader: `attribute vec3 middle, inside; attribute float turn; uniform float grown; varying vec3 v; varying float age, luck;
-        void main(){ v=inside; age=grown-turn; luck=fract(turn*.618);
-          float k=clamp(age,0.,1.), size=.95*(1.-exp(-5.5*k)*cos(8.*k)); if(k>=1.) size=.95;
-          vec4 at=viewMatrix*modelMatrix*vec4(mix(middle,position,size)*(1.+.05*(1.-k)*(1.-k)),1.);
-          gl_Position=age>0.?projectionMatrix*at:vec4(2.,2.,2.,1.); }`,
-      fragmentShader: `uniform sampler2D strokes; uniform float show, fresh; varying vec3 v; varying float age, luck;
-        void main(){ float s=texture2D(strokes,v.xy*1.7+luck*7.).g-.5;
-          float rim=smoothstep(.86,.89,v.z+.10*s), young=fresh*exp(-max(age-.6,0.)*.45);
-          float t=.42+1.2*s+.35*(luck-.5);
-          vec3 c=mix(vec3(.05,.33,.44),vec3(.12,.56,.62),smoothstep(.36,.42,t)); c=mix(c,vec3(.36,.82,.78),smoothstep(.66,.72,t));
-          c=mix(c,vec3(.72,1.,.92),rim); c=mix(c,vec3(.93,1.,.95),young);
-          gl_FragColor=vec4(c*c,mix(.40,.72,max(rim,young))*show);
-          #include <colorspace_fragment>
-        }`,
-    });
+  distanceTo(point: THREE.Vector3) {
+    if (!this.closed.size) return Infinity;
+    const far = point.distanceTo(SUN_AT);
+    return Math.max(far - SOLID.to, SOLID.from - far);
   }
-  private makeLight() {
-    return new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: this.uniforms,
-      vertexShader:
-        "attribute float far; varying float f; void main(){ f=far; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }",
-      fragmentShader: `uniform float time; varying float f;
-        void main(){ float run=smoothstep(.55,.8,fract(f*3.-time*2.4)); gl_FragColor=vec4(mix(vec3(.30,.80,.76),vec3(.72,1.,.92),run),(.26+.16*run)*(1.-.45*f));
-          #include <colorspace_fragment>
-        }`,
-    });
+  push(point: THREE.Vector3, before: THREE.Vector3) {
+    if (this.distanceTo(point) >= BODY) return null;
+    const out = vec().subVectors(point, SUN_AT).normalize();
+    if (!this.closed.has(cellAt(out))) return null;
+    // back to the side you came from
+    const isOutside = before.distanceTo(SUN_AT) > (SOLID.from + SOLID.to) / 2;
+    point.copy(SUN_AT).addScaledVector(out, isOutside ? SOLID.to + BODY : SOLID.from - BODY);
+    return isOutside ? out : out.negate();
   }
 }
+const cellAt = (direction: THREE.Vector3) =>
+  CELLS.reduce((a, b) => (a.middle.dot(direction) > b.middle.dot(direction) ? a : b));
 /** A number from 0 to 1 that belongs to a direction. */
-const jitter = ({ x, y, z }: THREE.Vector3) => {
+export const jitter = ({ x, y, z }: THREE.Vector3) => {
   const k = Math.abs(Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5);
   return k - Math.floor(k);
 };

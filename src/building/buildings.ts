@@ -12,8 +12,10 @@ import { vec } from "../math";
 import { Pipes } from "../pipes/pipes";
 import { pure } from "../resources";
 import { playAt } from "../sound";
+import { Hull } from "../world/hitbox";
+import { Orbit } from "../world/orbit";
 import type { Place, Planet, Spot } from "../world/planet";
-import type { DysonSphere } from "../world/sphere";
+import type { World } from "../world/world";
 import type { Building } from "./building";
 import { BuildEffects } from "./effects";
 import type { StructureModel } from "./models";
@@ -43,7 +45,7 @@ export class Buildings {
     private readonly scene: THREE.Scene,
     private readonly dust: Dust,
     private readonly models: Map<Structure, StructureModel>,
-    private readonly sphere: DysonSphere,
+    private readonly world: World,
   ) {
     this.effects = new BuildEffects(scene);
     this.pipes = new Pipes(
@@ -63,7 +65,8 @@ export class Buildings {
   on(spot: Spot) {
     return this.all.find((building) => building.spot === spot);
   }
-  has(structure: Structure, planet: Planet) {
+  /** Whether it is on this planet, or in orbit when that is where it belongs. */
+  has(structure: Structure, planet?: Planet) {
     return this.all.some((building) => building.structure === structure && building.place.planet === planet);
   }
   ageOf(building: Building) {
@@ -80,17 +83,25 @@ export class Buildings {
     this.scene.add(model);
 
     const building: Building = { structure, place, spot, model, solids: [], builtAt: this.time };
-    this.harden(building, structure.bodies ?? [{ x: 0, z: 0, ...solid }]);
+    if (place instanceof Orbit) this.launch(building, place);
+    else this.harden(building, structure.bodies ?? [{ x: 0, z: 0, ...solid }]);
     building.machine = this.makeMachine(building);
     this.all.push(building);
     this.pipes.connect(building, sourceOf(building));
     if (structure.id === "extractor")
-      spot?.smoke?.redirect(model.localToWorld(CHIMNEY.clone()).sub(place.planet.centre), CHIMNEY_SMOKE);
+      spot?.smoke?.redirect(model.localToWorld(CHIMNEY.clone()).sub(spot.planet.centre), CHIMNEY_SMOKE);
     this.effects.place(building);
     return building;
   }
+  private launch(building: Building, orbit: Orbit) {
+    const { scale, hitboxes } = building.structure;
+    building.hull = new Hull(orbit, scale, hitboxes ?? []);
+    this.world.orbits.add(orbit);
+    this.world.obstacles.add(building.hull);
+  }
   /** Gives a building something to bump into. */
   private harden({ structure: { scale }, place: { planet, up }, model, solids }: Building, bodies: Body[]) {
+    if (!planet) return;
     for (const { x, z, r, top } of bodies) {
       const at = vec(x, 0, z).multiplyScalar(scale).applyQuaternion(model.quaternion).add(model.position);
       const solid = { at: at.sub(planet.centre), up, scale, top, r };
@@ -110,13 +121,16 @@ export class Buildings {
       case "station":
         return new Station(model, this.dust, (bodies) => this.harden(building, bodies));
       case "solar":
-        return new SolarStation(model, this.sphere);
+        return new SolarStation(model, this.world.sphere);
     }
   }
 
   remove(building: Building) {
     this.all.splice(this.all.indexOf(building), 1);
-    building.place.planet.removeSolids(building.solids);
+    const { place, hull } = building;
+    place.planet?.removeSolids(building.solids);
+    if (place instanceof Orbit) this.world.orbits.delete(place);
+    if (hull) this.world.obstacles.delete(hull);
     building.machine?.remove?.();
     building.spot?.smoke?.reset();
     this.pipes.disconnect(building);
@@ -137,6 +151,11 @@ export class Buildings {
     for (const { model, place, machine } of this.all) {
       const far = place.position.distanceTo(eye);
       setLevel(model, far < 45 ? 0 : far < 160 ? 1 : 2);
+      if (place instanceof Orbit) {
+        model.position.copy(place.position);
+        model.quaternion.copy(place.turn);
+        model.updateMatrixWorld(true);
+      }
       machine?.update(dt, eye);
       for (const part of model.children) if (part.userData.spin) part.rotation.y += part.userData.spin * dt;
     }

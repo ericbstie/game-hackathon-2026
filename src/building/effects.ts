@@ -77,7 +77,6 @@ export class BuildEffects {
   private burst({ place, structure: { scale, lift } }: Building) {
     const map = (this.dab ??= brushDab(["#f3dcd2", "#cdb4c6", "#9d86a8", "#ffeedd"], 0.4));
     const group = new THREE.Group();
-    group.position.copy(place.position);
     group.quaternion.copy(place.turn);
     const ring = new THREE.Mesh(
       RING,
@@ -95,6 +94,7 @@ export class BuildEffects {
     this.run(
       1.1,
       (k) => {
+        group.position.copy(place.position);
         const out = 1 - (1 - k) ** 3;
         ring.scale.setScalar(size * (0.5 + out * 1.6));
         ring.material.opacity = (1 - k) ** 2;

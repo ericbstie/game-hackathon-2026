@@ -22,6 +22,12 @@ export async function loadStructure({ id, moving, spouts, scale }: Structure): P
     model.add(part.model);
   }
   if (id === "filter" || id === "station" || id === "solar") calmStrokes(model);
+  if (id === "solar") {
+    // it was made to stand on a rock, with the sun 30 degrees up
+    const tilted = new THREE.Group().add(...model.children);
+    tilted.rotation.x = Math.PI / 6;
+    model.add(tilted);
+  }
   for (const spout of spouts) {
     const { geometry, length } = spoutGeometry(spout);
     const mesh = stillMesh(geometry);

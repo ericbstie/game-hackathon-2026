@@ -62,12 +62,14 @@ export class Pipes {
   /** Makes the ports of a building work. `source` is what makes the resources that it sends out. */
   connect(building: Building, source?: Source) {
     const { model, structure, place } = building;
+    const { planet } = place;
+    if (!planet) return;
     model.updateMatrixWorld(true);
     const ports = structure.ports.map(({ at, out, role }): Node => ({
       kind: "port",
       role,
       building,
-      planet: place.planet,
+      planet,
       at: model.localToWorld(vec(...at)),
       out: vec(...out)
         .applyQuaternion(model.quaternion)

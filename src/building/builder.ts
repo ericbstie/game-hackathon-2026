@@ -22,8 +22,9 @@ const RANGE = 34;
 const HOLD = 0.7;
 /** how uneven the ground under something in the open may be, in metres */
 const LEVEL = 1.25;
-const TAKEN = "This planet already has one";
 const CENTRE = new THREE.Vector2();
+
+const taken = ({ place }: Structure) => (place === "orbit" ? "The sun" : "This planet") + " already has one";
 
 type Target = { building: Building } | { run: Run };
 const isSameTarget = (a: Target | null, b: Target | null) =>
@@ -65,7 +66,7 @@ export class Builder {
     models: Map<Structure, StructureModel>,
   ) {
     this.hud = new BuildHud(parent, (tool) => this.toggle(tool));
-    const refusal = (structure: Structure) => (this.isTaken(structure) ? TAKEN : undefined);
+    const refusal = (structure: Structure) => (this.isTaken(structure) ? taken(structure) : undefined);
     this.circle = new Circle(this.hud.element, [...models.keys()], pictureStructures(models), refusal, () =>
       this.choose(),
     );
@@ -193,7 +194,8 @@ export class Builder {
     return best;
   }
   private isTaken(structure: Structure) {
-    return !!structure.one && this.buildings.has(structure, this.world.nearest(this.camera.position));
+    const planet = structure.place === "orbit" ? undefined : this.world.nearest(this.camera.position);
+    return !!structure.one && this.buildings.has(structure, planet);
   }
   /** A place in the open, and why the structure can't stand there. */
   private inTheOpen(structure: Structure): { place: Place; problem?: string } | null {
@@ -218,13 +220,23 @@ export class Builder {
       up,
       turn: new THREE.Quaternion().setFromUnitVectors(Y, up),
     };
-    if (this.isTaken(structure)) return { place, problem: TAKEN };
+    if (this.isTaken(structure)) return { place, problem: taken(structure) };
     if (Math.max(...heights) - lowest > LEVEL) return { place, problem: "Too steep here" };
     const isClose = planet.solids.some((solid) => solid.at.distanceTo(local) < wide + solid.r[0]! * solid.scale + 0.6);
     return { place, problem: isClose ? "Too close to something" : undefined };
   }
+  private inOrbit(structure: Structure): { place: Place; problem?: string } | null {
+    const place = this.world.orbitAt(this.caster.ray, structure.near);
+    if (!place) return null;
+    const isClose = place.position.distanceTo(this.camera.position) < structure.near * 0.8;
+    return {
+      place,
+      problem: this.isTaken(structure) ? taken(structure) : isClose ? "Too close, move back" : undefined,
+    };
+  }
   /** Its front towards you, in steps, plus however far you turned it. */
-  private seatOn(place: Place, { scale, lift, front }: Structure, spot?: Spot): Seat {
+  private seatOn(place: Place, { scale, lift, front, place: kind }: Structure, spot?: Spot): Seat {
+    if (kind === "orbit") return { place, position: place.position.clone(), turn: place.turn.clone() };
     const to = vec().subVectors(this.camera.position, place.position).applyQuaternion(place.turn.clone().invert());
     const steps = Math.round((Math.atan2(to.x, to.z) - front) / TURN) + this.turns;
     return {
@@ -295,8 +307,8 @@ export class Builder {
     let refusal = `Needs ${structure.where}`;
     let place: Place | undefined;
     let spot: Spot | undefined;
-    if (structure.place === "open") {
-      const open = this.inTheOpen(structure);
+    if (structure.place === "open" || structure.place === "orbit") {
+      const open = structure.place === "open" ? this.inTheOpen(structure) : this.inOrbit(structure);
       if (open?.problem && this.buildings.all.some(isNew)) return "";
       place = open?.place;
       if (open?.problem) refusal = open.problem;
@@ -330,11 +342,14 @@ export class Builder {
     strength!.value = this.seat ? 1.2 + 0.15 * Math.sin(this.time * 5) : 1.9;
     slide(place ? this.seatOn(place, structure, spot) : this.inFrontOfYou(structure), place ? 20 : 26);
     this.state = this.seat ? "ok" : "no";
-    return say(this.seat ? "Click to build, scroll to turn" : refusal);
+    return say(
+      !this.seat ? refusal : structure.place === "orbit" ? "Click to build" : "Click to build, scroll to turn",
+    );
   }
   /** Nowhere to build: it follows the aim over the ground, far enough off that it never fills the view, or hangs in front of you. */
-  private inFrontOfYou({ scale }: Structure) {
+  private inFrontOfYou({ scale, place, near }: Structure) {
     const { ray } = this.caster;
+    if (place === "orbit") return { position: ray.at(near, vec()), turn: this.camera.quaternion };
     const hit = this.world.aimAt(ray);
     const metres = clamp(hit ? hit.point.distanceTo(ray.origin) : 9, 4 + scale * 2, 16);
     const under = this.world.under(ray.at(metres, vec()));

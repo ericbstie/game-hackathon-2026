@@ -1,12 +1,12 @@
 // Everything that can be built.
 import { MIXER_INLETS } from "../machines/mixer";
-import { SOLAR_BODIES } from "../machines/solar";
+import { SOLAR_HITBOXES } from "../machines/solar";
 import { DECK, DOCK } from "../machines/station";
-import { TAU } from "../math";
+import { TAU, type XYZ } from "../math";
 import type { Resource } from "../resources";
 import type { SpotKind } from "../world/ground";
+import type { Hitbox } from "../world/hitbox";
 
-type XYZ = [number, number, number];
 /** What a pipe entry does. Whatever goes in at a `through` can come out at another. */
 export type Role = "in" | "out" | "through";
 
@@ -33,8 +33,8 @@ export interface Body {
 export interface Structure {
   id: "extractor" | "drill" | "turbine" | "filter" | "mixer" | "store" | "station" | "solar";
   name: string;
-  /** the only kind of place it fits; `open` is any level ground */
-  place: SpotKind | "open";
+  /** the only kind of place it fits; `open` is any level ground, `orbit` anywhere around the sun */
+  place: SpotKind | "open" | "orbit";
   where: string;
   scale: number;
   /** how far above its place it stands, in model units */
@@ -54,14 +54,16 @@ export interface Structure {
   girth: number;
   /** what you bump into when the outline of the model won't do */
   bodies?: Body[];
+  /** the same for what is in orbit */
+  hitboxes?: Hitbox[];
   /** how much it heaves when something goes in or out */
   heave: number;
-  /** only for what stands in the open: how much level ground it needs, and how close by it can be put down, in metres */
+  /** only for what doesn't fit just one spot: how much level ground it needs, and how close by it can be put down, in metres */
   wide: number;
   near: number;
   /** seconds after building it that nothing is in the way of looking at it */
   fresh: number;
-  /** only one per planet */
+  /** only one per planet, or around the sun */
   one?: boolean;
 }
 
@@ -343,8 +345,10 @@ export const STRUCTURES = [
   structure({
     id: "solar",
     name: "Solar station",
-    place: "crater",
-    where: "the crater on Flint, the rock beside the sun",
+    place: "orbit",
+    where: "an orbit close to the sun",
+    one: true,
+    near: 24,
     scale: 4,
     front: 0,
     fresh: 6,
@@ -352,6 +356,6 @@ export const STRUCTURES = [
     heights: [0.2, 0.8, 1.6, 2.4],
     heave: 0,
     moving: { model: "projector", at: [0, 1.15, 0], spin: 0 },
-    bodies: SOLAR_BODIES,
+    hitboxes: SOLAR_HITBOXES,
   }),
 ];

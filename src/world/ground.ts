@@ -18,7 +18,7 @@ export interface PlanetFile {
   spots: { kind: SpotKind; position: [number, number, number]; up: [number, number, number]; scale: number }[];
 }
 /** The places in the world that something can be built on. */
-export type SpotKind = "volcano" | "outcrop" | "geyser" | "crater";
+export type SpotKind = "volcano" | "outcrop" | "geyser";
 
 // normal, then the directions of u and v
 const FACES = [

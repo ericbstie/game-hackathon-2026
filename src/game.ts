@@ -12,6 +12,7 @@ import { markForRemoval } from "./look/hologram";
 import { lightFrom, updateInk } from "./look/paint";
 import { Filter } from "./machines/filter";
 import { Mixer } from "./machines/mixer";
+import { SolarStation } from "./machines/solar";
 import { Station } from "./machines/station";
 import { Store } from "./machines/store";
 import { smoothstep, vec } from "./math";
@@ -55,7 +56,7 @@ export class Game {
   ) {
     this.dust = new Dust(scene);
     this.stardust = new Stardust(scene);
-    this.buildings = new Buildings(scene, this.dust, models, world.sphere);
+    this.buildings = new Buildings(scene, this.dust, models, world);
     this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, models);
     this.player = new Player(world);
     this.player.onLand = (strength) => {
@@ -77,7 +78,11 @@ export class Game {
       loadPipeKit(),
     ]);
     // only what has a place somewhere in the world
-    const places = new Set<string>(["open", ...world.planets.flatMap(({ spots }) => spots.map(({ kind }) => kind))]);
+    const places = new Set<string>([
+      "open",
+      "orbit",
+      ...world.planets.flatMap(({ spots }) => spots.map(({ kind }) => kind)),
+    ]);
     const structures = STRUCTURES.filter(({ place }) => places.has(place));
     const models = new Map(
       await Promise.all(structures.map(async (structure) => [structure, await loadStructure(structure)] as const)),
@@ -123,11 +128,13 @@ export class Game {
     this.time += dt;
     const { player, camera, builder } = this;
     const isMoving = this.isPlaying && !this.inventory.isOpen;
+    this.world.move(dt);
+    player.ride();
     if (isMoving) player.update(dt, this.keys);
     player.aim(camera, isStill);
     listenFrom(camera.position);
     this.world.update(this.time, camera.position);
-    this.world.sphere.update(dt);
+    this.world.sphere.update(dt, camera.position);
     const store = this.storeInReach();
     builder.key = store && !this.inventory.isOpen ? "<kbd>E</kbd> Open the tank" : "";
     builder.note = this.inventory.isOpen ? "" : this.describe(store);
@@ -182,7 +189,8 @@ export class Game {
     if (this.world.sun.isTooHotAt(this.player.position)) return "<b>Sun</b>Too hot to go any closer";
     const building = this.nearestAimed(60, ({ machine, structure: { heights, scale, girth }, place }) => {
       if (!machine?.words) return null;
-      if (!(machine instanceof Filter) && place.position.distanceTo(this.camera.position) > 34) return null;
+      const isLarge = machine instanceof Filter || machine instanceof SolarStation;
+      if (!isLarge && place.position.distanceTo(this.camera.position) > 34) return null;
       return { heights: heights.map((height) => height * scale), wide: girth * scale };
     });
     return building ? `<b>${building.structure.name}</b>${building.machine!.words}` : "";

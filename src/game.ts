@@ -109,6 +109,7 @@ export class Game {
       }
       if (id === "mixer") new Mixer(copy);
       if (id === "station") new Station(copy, this.dust, () => {});
+      if (id === "solar") new SolarStation(copy, this.world.sphere, () => {});
       copy.position.copy(at);
       copy.scale.setScalar(0.2);
       samples.add(copy);
@@ -120,6 +121,8 @@ export class Game {
     samples.add(pipe.mesh);
     this.scene.add(samples);
     this.world.update(0, this.camera.position);
+    // also what can't be seen yet, such as the Dyson sphere
+    this.screen.renderer.compile(this.scene, this.camera);
     this.draw();
     samples.removeFromParent();
   }

@@ -117,7 +117,7 @@ export class Builder {
     if (slot === this.slot) return;
     this.slot = slot;
     this.tool = TOOLS[slot ?? -1] ?? null;
-    this.isHolding = false;
+    this.stopRemoving();
     this.seat = null;
     this.pipeTool.stop();
     this.hud.setSlot(slot);
@@ -173,6 +173,7 @@ export class Builder {
   }
   /** One step back: what you picked, and then the tool. Returns false when your hands were empty. */
   back() {
+    this.stopRemoving();
     if (this.unselect()) return true;
     if (this.slot === null) return false;
     this.hold(null);
@@ -197,10 +198,10 @@ export class Builder {
     play("place");
   }
   private remove(target: Target) {
-    this.isHolding = false;
-    this.setTarget(null);
+    this.stopRemoving();
     if ("run" in target) this.buildings.pipes.remove(target.run);
     else this.buildings.remove(target.building);
+    this.pipeTool.forget();
     play("remove");
   }
 
@@ -414,6 +415,10 @@ export class Builder {
     const pipe = this.buildings.pipes.aimedAt(ray, RANGE);
     const isPipeFirst = pipe && (!building || pipe.far < building.place.position.distanceTo(ray.origin) + 1);
     return isPipeFirst ? { run: pipe.run } : building && { building };
+  }
+  private stopRemoving() {
+    this.isHolding = false;
+    this.setTarget(null);
   }
   private setTarget(target: Target | null) {
     if (isSameTarget(target, this.target)) return;

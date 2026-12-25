@@ -258,6 +258,12 @@ export class PipeTool {
     this.start = this.end = this.way = this.goal = this.soft = null;
     this.ghost.visible = false;
   }
+  /** Lets go of the pipe in hand when what it starts from is gone. */
+  forget() {
+    const { start } = this;
+    const { nodes, runs } = this.pipes.network;
+    if (start && !(isNode(start) ? nodes.has(start) : runs.has(start.on!.run))) this.stop();
+  }
   scroll(steps: number) {
     this.turns += steps;
   }

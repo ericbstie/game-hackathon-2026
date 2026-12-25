@@ -14,19 +14,29 @@ export class Layers {
   };
   static readonly head = `uniform float cuts[${LAYERS}]; uniform vec3 hues[${LAYERS}];
     int layerAt(float f){ int k=0; for(int i=0;i<${LAYERS - 1};i++) if(f>cuts[i]) k=i+1; return k; }
-    float seamAt(float f){ float d=9.; for(int i=0;i<${LAYERS - 1};i++) d=min(d,abs(f-cuts[i])); return d; }`;
+    float seamAt(float f){ float d=9.; for(int i=0;i<${LAYERS - 1};i++) d=min(d,abs(f-cuts[i])); return d; }
+    // what the thing in layer k looks like at q
+    vec3 hueAt(int k, vec3 q){ vec3 c=hues[k]; float a=n3(q*3.6+20.), b=n3(q*vec3(7.,7.,9.)+40.);
+      if(k==${RESOURCES.indexOf("magma")}){ // cracks of light, and crust that drifts on it
+        c=mix(c,vec3(1.,.60,.10),1.-smoothstep(.035,.075,abs(a-.5))); return mix(c,vec3(.075,.018,.040),smoothstep(.63,.655,a+.10*(b-.5))); }
+      if(k==${RESOURCES.indexOf("ore")}) return mix(c,vec3(.80,1.,.94),smoothstep(.76,.79,b)); // grains that sparkle
+      if(k==${RESOURCES.indexOf("obsidian")}) return mix(c,vec3(.52,.36,1.),(1.-smoothstep(.015,.035,abs(n3(q*vec3(3.,3.,1.6)+60.)-.5)))*step(.52,b)); // light on edges of glass
+      return mix(c,vec3(1.,.96,1.),.6*smoothstep(.56,.62,a)); }`;
 
   update(counts: Counts, dt: number) {
     const total = sum(counts);
-    if (!total) return;
     // everything gets a little of the room, so a thin one still shows; the rest is shared by amount
     const kinds = RESOURCES.filter((resource) => counts[resource]).length;
-    let edge = 0;
     RESOURCES.forEach((resource, i) => {
       const count = counts[resource];
       const share = count ? 0.4 / kinds + (0.6 * count) / total : 0;
       this.shares[i]! += (share - this.shares[i]!) * ease(4, dt);
-      edge += this.shares[i]!;
+    });
+    const whole = this.shares.reduce((a, b) => a + b);
+    if (!whole) return;
+    let edge = 0;
+    this.shares.forEach((share, i) => {
+      edge += share / whole;
       this.uniforms.cuts.value[i] = edge < 0.01 ? -9 : edge > 0.99 ? 9 : edge;
     });
   }

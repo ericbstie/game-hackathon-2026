@@ -13,6 +13,8 @@ export class Input {
   private isLocked = false;
   private canLock = false;
   private isMuted = false;
+  /** Esc is down: the browser would take a locked mouse away again */
+  private isEscaping = false;
   /** where the mouse is while you drag to look around, when it can't be locked */
   private drag: { x: number; y: number } | null = null;
   private scrolled = 0;
@@ -28,9 +30,15 @@ export class Input {
       if (game.isPlaying) this.lock();
     };
     document.addEventListener("keydown", (event) => this.keyDown(event));
-    document.addEventListener("keyup", ({ code }) => game.keys.delete(code));
+    document.addEventListener("keyup", ({ code }) => {
+      game.keys.delete(code);
+      if (code !== "Escape") return;
+      this.isEscaping = false;
+      if (this.isLoose) this.lock();
+    });
     addEventListener("blur", () => {
       game.keys.clear();
+      this.isEscaping = false;
       if (this.isLoose) this.pause();
     });
     addEventListener("contextmenu", (event) => event.preventDefault());
@@ -77,7 +85,7 @@ export class Input {
   }
   private lock() {
     // some browsers refuse, and then you look around by dragging
-    if (!this.isLocked) Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
+    if (!this.isLocked && !this.isEscaping) Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
   }
   private lockChanged() {
     const wasLocked = this.isLocked;
@@ -103,8 +111,10 @@ export class Input {
     const { game } = this;
     const { builder, inventory, keys } = game;
     const { code } = event;
+    if (code === "Escape") this.isEscaping = true;
     if (!game.isPlaying) return;
     if (BROWSER_KEYS.includes(code)) event.preventDefault();
+    if (code === "Tab" && inventory.isOpen) return inventory.tab(event.shiftKey);
     if (this.isLoose && code !== "Escape") this.lock();
     if (event.repeat) return;
     if (code === "Escape") {

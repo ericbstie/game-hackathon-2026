@@ -64,7 +64,7 @@ const liquid = (layers: Layers) => {
       float whole=vP.y+vP.w-${BOTTOM}, f=disc?1.:(vP.y-${BOTTOM})/max(whole,.01);
       f+=disc?0.:((.012+.02*chop+.025*mixing)*sin(a*4.+time*1.7)+(.02+.05*mixing)*(n3(vec3(ca*3.,sa*3.,time*.6))-.5))*smoothstep(0.,.2,1.-f);
       int k=layerAt(f); float seam=seamAt(f)*whole, shade=n3(q*vec3(2.1,2.1,3.1)+3.);
-      vec3 c=hues[k]*(1.-.17*smoothstep(.44,.39,shade)+.16*smoothstep(.60,.65,shade));
+      vec3 c=hueAt(k,q)*(1.-.17*smoothstep(.44,.39,shade)+.16*smoothstep(.60,.65,shade));
       if(!disc) c*=1.-.5*smoothstep(.016,.007,seam);
       vec3 foam=mix(c,vec3(1.,.98,.94),.62); float lace=n3(vec3(ca*4.,sa*4.,time*.5+vP.y*6.));
       if(disc) c=mix(c,foam,max(smoothstep(.70-.20*chop,.74-.20*chop,n3(q*3.6+time*.2)),smoothstep(.70,.73,r+.05*lace)));

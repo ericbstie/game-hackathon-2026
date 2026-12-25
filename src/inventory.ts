@@ -2,23 +2,17 @@
 // of its entries. From a storage tank you can also take things with you.
 import type * as THREE from "three";
 import { brushStrokes, loadModel, takePictures } from "./look/paint";
-import { magmaDrop, steamCloud } from "./look/stuff";
 import type { Tank } from "./machines/machine";
 import { Store } from "./machines/store";
 import { pictureOf } from "./building/hud";
 import { type Pockets, STACK } from "./pockets";
-import { CSS, nameOf, type Resource, sum } from "./resources";
+import { CSS, nameOf, type Resource, RESOURCES, sum } from "./resources";
 import { play } from "./sound";
 
 type Pictures = Record<Resource, string>;
 export async function loadPictures(): Promise<Pictures> {
-  const [obsidian, ore] = await Promise.all([loadModel("obsidian"), loadModel("crystal")]);
-  const objects: Record<Resource, THREE.Object3D> = {
-    obsidian: obsidian.model,
-    ore: ore.model,
-    magma: magmaDrop(),
-    steam: steamCloud(),
-  };
+  const entries = await Promise.all(RESOURCES.map(async (resource) => [resource, (await loadModel(resource)).model]));
+  const objects = Object.fromEntries(entries) as Record<Resource, THREE.Group>;
   return takePictures(objects, 168, { turn: 0.5, high: 0.3, near: 0.86 });
 }
 
@@ -78,6 +72,13 @@ export class Inventory {
     document.body.classList.remove("looking");
     play("shut");
     this.onClose();
+  }
+
+  /** Goes round the buttons, and never out to the browser's own, where the keys of the game would do nothing. */
+  tab(isBack: boolean) {
+    const buttons = [...this.element.querySelectorAll<HTMLElement>("button:enabled:not(.none)")];
+    const at = buttons.indexOf(document.activeElement as HTMLElement);
+    buttons.at(isBack ? Math.max(at, 0) - 1 : (at + 1) % buttons.length)?.focus();
   }
 
   private build(name: string, tank: Tank) {

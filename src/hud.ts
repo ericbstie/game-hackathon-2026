@@ -13,22 +13,22 @@ import { SUN_AT, SUN_RADIUS } from "./world/sun";
 const TIPS: [words: string, isDone: (game: Game) => boolean][] = [
   ["<kbd>1</kbd> takes out the builder tool, then click to choose", ({ builder }) => !!builder.pick],
   ["Find the glowing spot it fits on", ({ buildings }) => buildings.all.length > 0],
-  ["<kbd>1</kbd> Now put down a universe filter", (game) => filters(game).length > 0],
-  ["<kbd>3</kbd> Lay a pipe from the machine to the filter", ({ buildings }) => buildings.pipes.network.runs.size > 0],
+  ["Now put down a universe filter", (game) => filters(game).length > 0],
+  ["<kbd>2</kbd> Lay a pipe from the machine to the filter", ({ buildings }) => buildings.pipes.network.runs.size > 0],
   ["Keep going until the pipe reaches the filter", (game) => filters(game).some(({ machine }) => machine!.eaten)],
   ["<kbd>Space</kbd> hold to lift off", ({ player }) => player.did.fly],
   [
     "<kbd>W</kbd> flies where you look, <kbd>Shift</kbd> goes faster, let go to land",
     ({ player }) => player.did.travel && player.air > 4,
   ],
-  ["<kbd>1</kbd> Put down a mixing chamber and pipe two resources into it", ({ did }) => did.mix],
+  ["Put down a mixing chamber and pipe two resources into it", ({ did }) => did.mix],
   ["Pipe the mix into a storage tank and press <kbd>E</kbd> to look inside", ({ did }) => did.look],
   [
-    "<kbd>1</kbd> Put down a space station and pipe something into its dock",
+    "Put down a space station and pipe something into its dock",
     ({ buildings }) => buildings.all.some(({ machine }) => machine instanceof Station && machine.eaten),
   ],
   [
-    "<kbd>1</kbd> Fly to the sun with a solar station and put it in orbit",
+    "Fly to the sun with a solar station and put it in orbit",
     ({ buildings }) => buildings.all.some(({ machine }) => machine instanceof SolarStation),
   ],
 ];

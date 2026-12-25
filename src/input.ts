@@ -31,12 +31,12 @@ export class Input {
       if (this.isLoose) this.pause();
     });
     addEventListener("contextmenu", (event) => event.preventDefault());
-    document.addEventListener("pointerup", () => {
-      game.builder.release();
-      this.drag = null;
+    document.addEventListener("mouseup", ({ button }) => {
+      if (button === 2) game.builder.release();
+      else this.drag = null;
     });
     document.addEventListener("pointermove", (event) => this.move(event));
-    canvas.addEventListener("pointerdown", (event) => this.press(event));
+    canvas.addEventListener("mousedown", (event) => this.press(event));
     canvas.addEventListener("wheel", (event) => this.wheel(event), { passive: false });
     document.addEventListener("pointerlockchange", () => this.lockChanged());
     document.addEventListener("visibilitychange", () => {
@@ -116,25 +116,20 @@ export class Input {
       if (code === "KeyE") return;
     }
     keys.add(code);
-    if (code === "Digit1") builder.toggle("build");
-    else if (code === "Digit2") builder.toggle("remove");
-    else if (code === "Digit3") builder.toggle("pipe");
+    if (/^Digit[1-5]$/.test(code)) builder.toggle(Number(code.at(-1)) - 1);
     else if (code === "KeyX" || code === "KeyQ") builder.setTool(null);
     else if (code === "KeyE") game.openStore();
   }
 
-  private press(event: PointerEvent) {
+  private press({ button, clientX, clientY }: MouseEvent) {
     const { isPlaying, inventory, builder } = this.game;
     if (!isPlaying) return;
     if (inventory.isOpen) return inventory.close();
-    if (!this.isLocked) {
-      this.lock();
-      if (!this.canLock) this.canvas.setPointerCapture(event.pointerId);
-    }
-    if (event.button === 2) builder.unselect();
-    if (event.button !== 0) return;
+    this.lock();
+    if (button === 2) builder.pressRemove();
+    if (button !== 0) return;
     builder.press();
-    if (!this.canLock) this.drag = { x: event.clientX, y: event.clientY };
+    if (!this.canLock) this.drag = { x: clientX, y: clientY };
   }
   private move({ movementX, movementY, clientX, clientY }: PointerEvent) {
     const { isPlaying, inventory, builder, player } = this.game;

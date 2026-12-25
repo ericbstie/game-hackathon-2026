@@ -3,7 +3,8 @@ import { Builder } from "./building/builder";
 import type { Building } from "./building/building";
 import { Buildings } from "./building/buildings";
 import { Hand } from "./building/hand";
-import { loadStructure, type StructureModel } from "./building/models";
+import { loadStructure, pictureTools, type StructureModel } from "./building/models";
+import type { Tool } from "./building/hud";
 import { STRUCTURES, type Structure } from "./building/structures";
 import { Dust, Stardust } from "./effects";
 import { Hud } from "./hud";
@@ -52,12 +53,13 @@ export class Game {
     readonly inventory: Inventory,
     private readonly hand: Hand,
     models: Map<Structure, StructureModel>,
+    pictures: Record<Tool, string>,
     parent: HTMLElement,
   ) {
     this.dust = new Dust(scene);
     this.stardust = new Stardust(scene);
     this.buildings = new Buildings(scene, this.dust, models, world);
-    this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, models);
+    this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, models, pictures);
     this.player = new Player(world);
     this.player.onLand = (strength) => {
       const { position, up } = this.player;
@@ -87,7 +89,7 @@ export class Game {
     const models = new Map(
       await Promise.all(structures.map(async (structure) => [structure, await loadStructure(structure)] as const)),
     );
-    return new Game(screen, scene, world, inventory, hand, models, parent);
+    return new Game(screen, scene, world, inventory, hand, models, await pictureTools(), parent);
   }
 
   get camera() {

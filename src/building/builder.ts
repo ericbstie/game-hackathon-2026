@@ -11,7 +11,7 @@ import type { Building } from "./building";
 import type { Buildings, Seat } from "./buildings";
 import { Circle } from "./circle";
 import type { Hand } from "./hand";
-import { BuildHud, type State, type Tool } from "./hud";
+import { BuildHud, type State, type Tool, TOOLS } from "./hud";
 import { Marks } from "./marks";
 import { pictureStructures, type StructureModel } from "./models";
 import type { Clicks } from "./mouse";
@@ -21,6 +21,8 @@ import type { Structure } from "./structures";
 const RANGE = 34;
 /** seconds to hold the button to remove something */
 const HOLD = 0.7;
+/** how long it says so when you let go too soon */
+const REMINDER = 1.2;
 /** how uneven the ground under something in the open may be, in metres */
 const LEVEL = 1.25;
 const CENTRE = new THREE.Vector2();
@@ -36,10 +38,12 @@ export class Builder {
   tool: Tool | null = null;
   pick: Structure | null = null;
   readonly circle: Circle;
+  readonly hud: BuildHud;
   /** what the game wants to say about what you look at with nothing picked, and what a key would do to it (both HTML) */
   note = "";
   key = "";
-  private readonly hud: BuildHud;
+  /** which slot you hold */
+  private slot: number | null = null;
   private readonly pipeTool: PipeTool;
   private readonly marks: Marks;
   private readonly material = hologram();
@@ -49,10 +53,12 @@ export class Builder {
   private shown: THREE.Object3D | null = null;
   /** where a click would build */
   private seat: Seat | null = null;
+  /** what you would remove */
   private target: Target | null = null;
   private unmark = () => {};
   private isHolding = false;
   private held = 0;
+  private reminder = 0;
   private turns = 0;
   private state: State = "";
   private time = 0;
@@ -65,8 +71,9 @@ export class Builder {
     private readonly buildings: Buildings,
     private readonly hand: Hand,
     models: Map<Structure, StructureModel>,
+    pictures: Record<Tool, string>,
   ) {
-    this.hud = new BuildHud(parent);
+    this.hud = new BuildHud(parent, pictures);
     const refusal = (structure: Structure) => (this.isTaken(structure) ? taken(structure) : undefined);
     this.circle = new Circle(this.hud.element, [...models.keys()], pictureStructures(models), refusal);
     this.pipeTool = new PipeTool(scene, buildings.pipes, (ray, near, far) => this.footing(ray, near, far));
@@ -88,30 +95,34 @@ export class Builder {
   }
   /** What the mouse would do now. */
   private get clicks(): Clicks {
-    if (this.circle.isOpen) return { left: "Select", right: "Close" };
-    if (this.tool === "remove") return { left: "Remove" };
-    if (this.tool === "pipe" && !this.pipeTool.isLaying) return { left: "Start" };
-    if (this.tool === "build" && !this.pick) return { left: "Select" };
-    const canTurn = this.tool === "pipe" || this.pick?.place !== "orbit";
-    return { left: "Place", right: "Unselect", wheel: canTurn ? "Rotate" : undefined };
+    if (this.circle.isOpen) return { left: "Select", escape: "Close" };
+    const right = this.target ? "Remove" : undefined;
+    const isPipe = this.tool === "pipe";
+    if (isPipe ? !this.pipeTool.isLaying : !this.pick)
+      return { left: isPipe ? "Start" : "Select", right, escape: "Put away" };
+    const wheel = isPipe || this.pick?.place !== "orbit" ? "Rotate" : undefined;
+    return { left: "Place", right, wheel, escape: "Unselect" };
   }
 
   // ---------- input ----------
-  toggle(tool: Tool) {
-    this.setTool(this.tool === tool ? null : tool);
+  /** Takes what is in a slot, or puts it away again. */
+  toggle(slot: number) {
+    this.hold(this.slot === slot ? null : slot);
   }
   setTool(tool: Tool | null) {
+    this.hold(tool && TOOLS.indexOf(tool));
+  }
+  private hold(slot: number | null) {
     this.circle.close();
-    if (tool === this.tool) return;
-    this.tool = tool;
+    if (slot === this.slot) return;
+    this.slot = slot;
+    this.tool = TOOLS[slot ?? -1] ?? null;
     this.isHolding = false;
     this.seat = null;
     this.pipeTool.stop();
-    this.hud.setTool(tool);
-    if (tool) {
-      this.hand.raise();
-      play("equip");
-    }
+    this.hud.setSlot(slot);
+    if (this.tool) this.hand.raise();
+    play(this.tool ? "equip" : slot === null ? "close" : "tick");
   }
   /** Takes what is pointed at on the circle. */
   private choose() {
@@ -136,16 +147,22 @@ export class Builder {
     } else if (this.tool === "pipe") {
       if (this.pipeTool.click()) this.hand.kick = 0.7;
       else this.hud.refuse();
-    } else if (this.tool === "remove") {
-      this.isHolding = true;
-      if (this.target) play("charge");
     }
   }
+  /** Starts to remove what you aim at. It goes when you hold on for long enough. */
+  pressRemove() {
+    this.isHolding = !!this.tool;
+    this.markTarget();
+  }
   release() {
+    if (this.isHolding && this.target) this.reminder = REMINDER;
     this.isHolding = false;
+    this.held = 0;
+    this.hud.showHold(0);
+    this.markTarget();
   }
   /** Lets go of what you picked, and keeps the tool out. Returns false when there was nothing. */
-  unselect() {
+  private unselect() {
     if (this.circle.isOpen) this.closeCircle();
     else if (this.tool === "pipe") return this.pipeTool.cancel();
     else if (this.tool === "build" && this.pick) {
@@ -157,14 +174,13 @@ export class Builder {
   /** One step back: what you picked, and then the tool. Returns false when your hands were empty. */
   back() {
     if (this.unselect()) return true;
-    if (!this.tool) return false;
-    this.setTool(null);
-    play("close");
+    if (this.slot === null) return false;
+    this.hold(null);
     return true;
   }
   /** Turns what is about to be placed. */
   scroll(steps: number) {
-    if (!this.clicks.wheel) return;
+    if (!this.tool || !this.clicks.wheel) return;
     if (this.tool === "pipe") this.pipeTool.scroll(steps);
     else this.turns += steps;
     play("tick");
@@ -181,8 +197,8 @@ export class Builder {
     play("place");
   }
   private remove(target: Target) {
-    this.unmark();
-    this.target = null;
+    this.isHolding = false;
+    this.setTarget(null);
     if ("run" in target) this.buildings.pipes.remove(target.run);
     else this.buildings.remove(target.building);
     play("remove");
@@ -277,7 +293,10 @@ export class Builder {
     for (const ghost of this.ghosts.values()) ghost.visible = false;
     let words = "";
     this.state = "";
-    if (this.tool === "build" && this.pick && !this.circle.isOpen) words = this.aimBuild(this.pick, dt);
+    this.setTarget(this.tool && !this.circle.isOpen ? this.removable() : null);
+    const isRemoving = this.isHolding && !!this.target;
+    const removal = this.updateRemoval(dt);
+    if (this.tool === "build" && this.pick && !this.circle.isOpen && !isRemoving) words = this.aimBuild(this.pick, dt);
     else {
       this.seat = null;
       this.shown = null;
@@ -288,10 +307,11 @@ export class Builder {
       this.state = this.pipeTool.state;
     }
     this.pipeTool.update(dt, this.camera.position, this.tool === "pipe");
-    if (this.tool === "remove") words = this.aimRemove(dt);
-    else this.setTarget(null);
 
-    if (this.note && (!this.isBusy || (this.tool === "build" && this.state === "no"))) {
+    if (removal) {
+      words = removal;
+      this.state = "";
+    } else if (this.note && (!this.isBusy || (this.tool === "build" && this.state === "no"))) {
       words = this.note;
       this.state = "";
     } else if (this.key && this.tool === "build") words += `<br>${this.key}`;
@@ -383,7 +403,8 @@ export class Builder {
     return { position: under.point, turn: new THREE.Quaternion().setFromUnitVectors(Y, up) };
   }
 
-  private aimRemove(dt: number) {
+  /** What you built that you aim at. */
+  private removable(): Target | null {
     const { ray } = this.caster;
     const building = this.aimedAt(
       this.buildings.all,
@@ -392,26 +413,35 @@ export class Builder {
     );
     const pipe = this.buildings.pipes.aimedAt(ray, RANGE);
     const isPipeFirst = pipe && (!building || pipe.far < building.place.position.distanceTo(ray.origin) + 1);
-    this.setTarget(isPipeFirst ? { run: pipe.run } : building && { building });
-    const { target } = this;
-    this.held = this.isHolding && target ? this.held + dt / HOLD : 0;
-    this.hud.showHold(this.held);
-    if (!target) return "Look at something you built";
-    if (this.held >= 1) {
-      this.held = 0;
-      this.hud.showHold(0);
-      this.remove(target);
-      return "";
-    }
-    return `<b>${"run" in target ? "Pipe" : target.building.structure.name}</b>Hold to remove`;
+    return isPipeFirst ? { run: pipe.run } : building && { building };
   }
   private setTarget(target: Target | null) {
     if (isSameTarget(target, this.target)) return;
-    this.unmark();
-    this.unmark = target ? markForRemoval("run" in target ? target.run.live.mesh : target.building.model) : () => {};
     this.target = target;
-    this.held = 0;
+    this.held = this.reminder = 0;
     this.hud.showHold(0);
-    if (target && this.isHolding) play("charge");
+    this.markTarget();
+  }
+  /** Paints what you are removing for as long as you hold the button. */
+  private markTarget() {
+    const { target } = this;
+    this.unmark();
+    this.unmark = () => {};
+    if (!target || !this.isHolding) return;
+    this.unmark = markForRemoval("run" in target ? target.run.live.mesh : target.building.model);
+    play("charge");
+  }
+  /** Removes it once you held the button for long enough, and returns what to say until then. */
+  private updateRemoval(dt: number) {
+    const { target } = this;
+    this.reminder -= dt;
+    if (!target || (!this.isHolding && this.reminder <= 0)) return "";
+    if (this.isHolding) this.held += dt / HOLD;
+    if (this.held >= 1) {
+      this.remove(target);
+      return "";
+    }
+    this.hud.showHold(this.held);
+    return `<b>${"run" in target ? "Pipe" : target.building.structure.name}</b>Hold to remove`;
   }
 }

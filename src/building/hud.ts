@@ -1,38 +1,46 @@
 // The dot you aim with, the words under it, the bar with tools, and what the mouse does.
 import { MouseHint } from "./mouse";
 
-export const TOOLS = ["build", "remove", "pipe"] as const;
+/** What is in the first slots, always. */
+export const TOOLS = ["build", "pipe"] as const;
 export type Tool = (typeof TOOLS)[number];
 /** Whether a click would work: `no` is red, `ok` is teal. */
 export type State = "" | "ok" | "no";
 
-const ICONS: Record<Tool, string> = {
-  build: '<path d="M4 9h11l2-2h3v8h-3l-2-2h-3l1 7H9l-1-7H4z" fill="currentColor"/>',
-  remove: '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>',
-  pipe: '<path d="M3.5 17.5H9a3.5 3.5 0 0 0 3.5-3.5v-4A3.5 3.5 0 0 1 16 6.5h4.5" fill="none" stroke="currentColor" stroke-width="4.4"/><path d="M4.6 13.6v7.8M19.4 2.6v7.8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
-};
+/** the empty slots after the tools */
+const FREE = 3;
+const ENDLESS =
+  '<svg viewBox="0 0 26 14"><path d="M13 7C10 3 8 2 6 2.2 3.5 2.4 2 4.5 2 7c.1 2.8 2 5 4.5 4.900C9 11.7 11 9.5 13 7c2-2.700 4-5 6.500-4.900C22 2.2 24 4.300 24 7c0 2.700-1.800 4.900-4.300 5C17.500 12 15.500 10.500 13 7z"/></svg>';
 
 export class BuildHud {
   readonly element = document.createElement("div");
   readonly mouse: MouseHint;
   private readonly words: HTMLElement;
   private readonly hold: SVGCircleElement;
-  private readonly tools: HTMLElement[];
+  private readonly slots: HTMLElement[];
   private shown = "";
+  private readonly filled: string[] = [];
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, pictures: Record<Tool, string>) {
+    const slot = (inside = "") => `<li>${inside}</li>`;
     this.element.className = "build";
     this.element.innerHTML = `<div class="dot"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="17" pathLength="100"/></svg><i></i></div>
       <div class="hint"></div>
-      <div class="bar">${TOOLS.map((tool, i) => `<div><kbd>${i + 1}</kbd><svg viewBox="0 0 24 24">${ICONS[tool]}</svg><span>${tool[0]!.toUpperCase()}${tool.slice(1)}</span></div>`).join("")}</div>`;
+      <div class="bar"><ol>${slot(`<img src="${pictures.build}" alt=""><span>Build</span>`)}${slot(`<img src="${pictures.pipe}" alt=""><span>Pipe</span><b>${ENDLESS}</b>`)}</ol>
+      <ol start="${TOOLS.length + 1}">${slot().repeat(FREE)}</ol></div>`;
     parent.append(this.element);
     this.words = this.element.querySelector(".hint")!;
     this.hold = this.element.querySelector("circle")!;
-    this.tools = [...this.element.querySelectorAll<HTMLElement>(".bar div")];
+    this.slots = [...this.element.querySelectorAll("li")];
     this.mouse = new MouseHint(this.element);
   }
-  setTool(tool: Tool | null) {
-    this.tools.forEach((element, i) => element.classList.toggle("on", TOOLS[i] === tool));
+  setSlot(slot: number | null) {
+    this.slots.forEach((element, i) => element.classList.toggle("on", i === slot));
+  }
+  /** Shows something in one of the free slots, or nothing. */
+  fill(slot: number, item: { picture: string; name: string; count: number } | null) {
+    const inside = item ? `<img src="${item.picture}" alt=""><span>${item.name}</span><b>${item.count}</b>` : "";
+    if (inside !== (this.filled[slot] ?? "")) this.slots[slot]!.innerHTML = this.filled[slot] = inside;
   }
   /** `words` is HTML. */
   say(words: string, state: State) {

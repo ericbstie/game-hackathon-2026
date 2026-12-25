@@ -41,7 +41,7 @@
 .hint {
   position: absolute;
   left: 50%;
-  bottom: calc(max(14px, 2.4vh) + 92px);
+  bottom: calc(max(14px, 2.4vh) + 98px);
   transform: translateX(-50%);
   text-align: center;
   white-space: nowrap;
@@ -129,43 +129,83 @@
   bottom: max(14px, 2.4vh);
   transform: translateX(-50%);
   display: flex;
-  gap: 10px;
 }
-.bar div {
+.bar ol {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* the hairline between the tools and what you carry */
+.bar ol + ol {
+  margin-left: 16px;
+  padding-left: 16px;
+  background: linear-gradient(var(--brass) 0 0) left / 1px 70% no-repeat;
+  counter-reset: slot 2;
+}
+.bar li {
+  counter-increment: slot;
   position: relative;
   width: 78px;
-  height: 72px;
-  border: 2px solid #c39a5a88;
+  height: 78px;
+  border: 2px solid #c39a5a4d;
   border-radius: 16px;
-  background: #1d1430d9;
+  background: #1d1430a6;
   font: 700 14px/1 var(--text);
   display: grid;
   justify-items: center;
-  align-content: center;
-  gap: 4px;
+  align-content: end;
+  gap: 1px;
+  padding-bottom: 7px;
+}
+.bar li:has(img) {
+  border-color: #c39a5a88;
+  background: #1d1430d9;
+}
+.bar li::before {
+  content: counter(slot);
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  opacity: 0.6;
+}
+.bar img {
+  width: 50px;
+  height: 50px;
+}
+.bar b {
+  position: absolute;
+  right: 7px;
+  top: 5px;
+  font: 900 18px/1 var(--title);
+  text-shadow:
+    0 0 4px var(--night),
+    0 0 4px var(--night);
 }
 .bar svg {
-  width: 30px;
-  height: 30px;
-}
-.bar kbd {
-  position: absolute;
-  left: 7px;
-  top: 5px;
-  font: 700 14px/1 var(--text);
-  opacity: 0.6;
+  display: block;
+  width: 24px;
+  margin-top: 2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
 }
 .bar .on {
   background: var(--ink);
   color: var(--night);
   border-color: #fff;
 }
+.bar .on b {
+  text-shadow: none;
+}
 
 .mouse {
   position: absolute;
   left: max(14px, 2.4vh);
   bottom: max(14px, 2.4vh);
-  width: min(250px, 30vw);
+  width: min(250px, 20vw);
+  overflow: visible;
   fill: none;
   stroke: var(--ink);
   stroke-width: 3;
@@ -173,11 +213,14 @@
   stroke-linejoin: round;
   filter: drop-shadow(0 1px 2px var(--night)) drop-shadow(0 0 5px var(--night));
 }
+/* next to the bar there is no room for it */
+@media (max-width: 1080px) {
+  .mouse {
+    bottom: calc(max(14px, 2.4vh) + 98px);
+  }
+}
 .mouse .body {
   fill: #1d1430d9;
-}
-.mouse g {
-  transition: opacity 0.12s;
 }
 .mouse .idle {
   opacity: 0.5;
@@ -192,4 +235,14 @@
 }
 .mouse text {
   font: 700 19px/1 var(--text);
+}
+.mouse .key {
+  stroke: none;
+}
+.mouse rect {
+  fill: var(--ink);
+}
+.mouse .key text:first-of-type {
+  font-size: 15px;
+  fill: var(--night);
 }

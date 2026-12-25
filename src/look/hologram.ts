@@ -18,6 +18,8 @@ export function hologram() {
   });
 }
 export const FITS = "#f4fbff";
+/** the same in front of the sun, where white would not show */
+export const FITS_SUN = "#1fb4c4";
 export const SNAPPED = "#a5fff2";
 export const REFUSED = "#ff2418";
 export const REMOVING = "#ff7a2a";

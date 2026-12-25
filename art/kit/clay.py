@@ -13,7 +13,9 @@ def clay(model, meshes, path, turns=(0, 40, 90, 180), tall=760):
     whole = trimesh.util.concatenate(meshes)
     owner = np.concatenate([np.full(len(mesh.faces), i) for i, mesh in enumerate(meshes)])
     colours = np.array([RAMPS[part.paint][2] for part in model.parts])
-    rays, corners = RayMeshIntersector(whole), whole.vertex_normals[whole.faces]
+    rays, corners = RayMeshIntersector(whole), whole.vertex_normals[whole.faces].copy()
+    crisp = np.array([part.crisp for part in model.parts])[owner]
+    corners[crisp] = whole.face_normals[crisp][:, None]
     low, high = whole.bounds
     middle, height = (low + high) / 2, (high[1] - low[1]) * 1.04
     width = np.hypot(high[0] - low[0], high[2] - low[2])

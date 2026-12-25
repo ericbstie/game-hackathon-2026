@@ -64,6 +64,8 @@ const PACE = 3;
 export class DysonSphere implements Obstacle {
   /** where the light of the projector comes from, while there is one */
   private lens: THREE.Vector3 | null = null;
+  /** the middle of the hexagon that was begun last, until all are there */
+  newest: THREE.Vector3 | null = null;
   private readonly begun = new Set<Cell>();
   private readonly closed = new Set<Cell>();
   private wait = 0;
@@ -87,7 +89,7 @@ export class DysonSphere implements Obstacle {
     this.lens = lens;
   }
   stop() {
-    this.lens = null;
+    this.lens = this.newest = null;
     this.begun.clear();
     this.closed.clear();
     this.tiles.clear();
@@ -101,11 +103,13 @@ export class DysonSphere implements Obstacle {
       if (cell) {
         this.begun.add(cell);
         this.tiles.build(cell);
+        this.newest = cell.middle.clone().multiplyScalar(SPHERE_RADIUS).add(SUN_AT);
         this.wait = Math.max(0, this.wait + 1 / PACE);
       }
     }
     this.tiles.update(dt, this.lens);
     for (const cell of this.begun) if (!this.closed.has(cell) && this.tiles.isClosed(cell)) this.closed.add(cell);
+    if (this.isComplete) this.newest = null;
   }
   /** The open cell that is nearest to the projector, so that the sphere is wound around the sun as the station goes around it. */
   private next(lens: THREE.Vector3, guest: THREE.Vector3) {

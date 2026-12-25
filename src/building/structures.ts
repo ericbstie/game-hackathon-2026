@@ -1,6 +1,6 @@
 // Everything that can be built.
 import { MIXER_INLETS } from "../machines/mixer";
-import { SOLAR_HITBOXES } from "../machines/solar";
+import { PROJECTOR, SOLAR_HITBOXES } from "../machines/solar";
 import { DECK, DOCK } from "../machines/station";
 import { TAU, type XYZ } from "../math";
 import type { Resource } from "../resources";
@@ -348,14 +348,14 @@ export const STRUCTURES = [
     place: "orbit",
     where: "an orbit close to the sun",
     one: true,
-    near: 24,
+    near: 45,
     scale: 4,
     front: 0,
     fresh: 6,
-    girth: 1,
-    heights: [0.2, 0.8, 1.6, 2.4],
+    girth: 2.5,
+    heights: [-2, 0, 2],
     heave: 0,
-    moving: { model: "projector", at: [0, 1.15, 0], spin: 0 },
+    moving: { model: "projector", at: PROJECTOR, spin: 0 },
     hitboxes: SOLAR_HITBOXES,
   }),
 ];

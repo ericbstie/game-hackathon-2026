@@ -124,6 +124,15 @@ export class Hold {
     this.push += push;
     this.chop = Math.min(1, this.chop + 0.5);
   }
+  /** Takes out a lump, of what there is most. */
+  take(push: number) {
+    const [most] = [...this.stacks.values()].sort((a, b) => b.count - a.count);
+    if (!most) return null;
+    this.count--;
+    if (!--most.count) this.stacks.delete(most.key);
+    this.push += push;
+    return blend(most.parts);
+  }
   shake(strength: number) {
     this.push += Math.random() < 0.5 ? -strength : strength;
     this.chop = Math.min(1, this.chop + strength * 0.3);

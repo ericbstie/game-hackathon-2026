@@ -2,6 +2,7 @@
 // and an outline to bump into. src/assets.ts reads it.
 import { deflateSync } from "node:zlib";
 import { MeshoptSimplifier as simplifier } from "meshoptimizer";
+import { Triangle, Vector3 } from "three";
 
 interface Painted {
   position: number[];
@@ -11,26 +12,48 @@ interface Painted {
   levels: number[] | null;
 }
 
-/** The same triangles, but fewer. Tries the prettiest way first, and settles for one that gets close to `wanted`. */
-function simplify(index: Uint32Array, position: Float32Array, extra: Float32Array, triangles: number) {
-  const wanted = Math.max(24, Math.round(triangles)) * 3;
-  if (wanted >= index.length) return index;
+type Find = (index: Uint32Array) => number;
+
+/** Finds out which part of some triangles, by surface, runs from one piece of the texture into another and gets streaks. */
+function streaks(all: number[], position: Float32Array): Find {
+  const piece = Int32Array.from({ length: position.length / 3 }, (_, i) => i);
+  const find = (i: number): number => (piece[i] === i ? i : (piece[i] = find(piece[i]!)));
+  for (let i = 1; i < all.length; i++) if (i % 3) piece[find(all[i]!)] = find(all[i - 1]!);
+  const point = (i: number) => new Vector3().fromArray(position, i * 3);
+  return (index) => {
+    let [wrong, total] = [0, 0];
+    for (let t = 0; t < index.length; t += 3) {
+      const [a, b, c] = [index[t]!, index[t + 1]!, index[t + 2]!];
+      const area = new Triangle(point(a), point(b), point(c)).getArea();
+      total += area;
+      if (find(a) !== find(b) || find(b) !== find(c)) wrong += area;
+    }
+    return wrong / total;
+  };
+}
+
+/** The same triangles, but fewer. Tries the prettiest way first, and settles for one that gets close to `wanted`. Keeps
+ * more of them if there would be streaks. */
+function simplify(index: Uint32Array, position: Float32Array, extra: Float32Array, streaky: Find, triangles: number) {
   const loose = [0.2, 0.2, 0.2, 0.2, 0.2];
-  const ways = [
-    () => simplifier.simplifyWithAttributes(index, position, 3, extra, 5, [0.4, 0.4, 0.4, 0.6, 0.6], null, wanted, 1),
-    () => simplifier.simplifyWithAttributes(index, position, 3, extra, 5, loose, null, wanted, 1, ["Permissive"]),
-    () => simplifier.simplify(index, position, 3, wanted, 1, ["Prune"]),
-    () => simplifier.simplifySloppy(index, position, 3, null, wanted, 1),
-    () => simplifier.simplifySloppy(index, position, 3, null, wanted * 2, 1),
-  ];
-  const miss = (found: Uint32Array) => (found.length ? Math.abs(Math.log(found.length / wanted)) : 99);
-  let best = index;
-  for (const way of ways) {
-    const [found] = way();
-    if (miss(found) < miss(best)) best = found;
-    if (miss(best) < 0.3) break;
+  for (let wanted = Math.max(24, Math.round(triangles)) * 3; ; wanted = Math.round(wanted / 2.4) * 3) {
+    if (wanted >= index.length) return index;
+    const ways = [
+      () => simplifier.simplifyWithAttributes(index, position, 3, extra, 5, [0.4, 0.4, 0.4, 0.6, 0.6], null, wanted, 1),
+      () => simplifier.simplifyWithAttributes(index, position, 3, extra, 5, loose, null, wanted, 1, ["Permissive"]),
+      () => simplifier.simplify(index, position, 3, wanted, 1, ["Prune"]),
+      () => simplifier.simplifySloppy(index, position, 3, null, wanted, 1),
+      () => simplifier.simplifySloppy(index, position, 3, null, wanted * 2, 1),
+    ];
+    const miss = (found: Uint32Array) => (found.length ? Math.abs(Math.log(found.length / wanted)) : 99);
+    let best = index;
+    for (const way of ways) {
+      const [found] = way();
+      if (miss(found) < miss(best)) best = found;
+      if (miss(best) < 0.3) break;
+    }
+    if (streaky(best) < 0.002) return best;
   }
-  return best;
 }
 
 /** How wide it is at each height, leaving out what sticks out on one side only. */
@@ -67,6 +90,7 @@ async function pack(name: string) {
   for (let i = 0; i < count; i++)
     extra.set([...model.normal.slice(i * 3, i * 3 + 3), ...model.uv.slice(i * 2, i * 2 + 2)], i * 5);
   const all = model.groups.flatMap(({ index }) => index);
+  const streaky = streaks(all, position);
 
   const chunks: ArrayBufferView[] = [];
   const add = (data: ArrayBufferView) => {
@@ -76,7 +100,7 @@ async function pack(name: string) {
   const parts = model.groups.map((group) => {
     const index = Uint32Array.from(group.index);
     const levels = (model.levels ?? [Infinity]).map((triangles) =>
-      simplify(index, position, extra, (triangles * index.length) / all.length),
+      simplify(index, position, extra, streaky, (triangles * index.length) / all.length),
     );
     // only the points that are used, in the order in which they are first needed
     const order: number[] = [];

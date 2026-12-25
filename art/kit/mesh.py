@@ -19,13 +19,14 @@ BLOCK = 8
 def triangulate(shape, low, high, detail, triangles):
     """Looks for the surface on a coarse grid first, then only fills in the blocks around it."""
     low, high = np.asarray(low, float), np.asarray(high, float)
-    count = np.ceil((high - low) / COARSE).astype(int) + 1
-    axes = [low[i] + COARSE * np.arange(count[i]) for i in range(3)]
+    coarse = max(COARSE, (high - low).max() / 160)
+    count = np.ceil((high - low) / coarse).astype(int) + 1
+    axes = [low[i] + coarse * np.arange(count[i]) for i in range(3)]
     points = np.stack(np.meshgrid(*axes, indexing="ij"), -1).astype(F)
-    near = np.argwhere(shape(points.reshape(-1, 3)).reshape(count) < COARSE * 1.2)
+    near = np.argwhere(shape(points.reshape(-1, 3)).reshape(count) < coarse * 1.2)
     if not len(near):
         raise ValueError("nothing there: is the shape inside `low` and `high`?")
-    low, high = low + near.min(0) * COARSE - COARSE, low + near.max(0) * COARSE + COARSE
+    low, high = low + near.min(0) * coarse - coarse, low + near.max(0) * coarse + coarse
 
     blocks = np.ceil((high - low) / (detail * BLOCK)).astype(int)
     middles = [low[i] + detail * BLOCK * (np.arange(blocks[i]) + 0.5) for i in range(3)]

@@ -121,7 +121,7 @@ export class Buildings {
       case "station":
         return new Station(model, this.dust, (bodies) => this.harden(building, bodies));
       case "solar":
-        return new SolarStation(model, this.world.sphere);
+        return new SolarStation(model, this.world.sphere, (...solid) => building.hull?.add(...solid));
     }
   }
 

@@ -22,3 +22,15 @@ test("a tube is round all along", () => {
   expect(hull.distanceTo(vec(3, 2, 0))).toBeCloseTo(2);
   expect(hull.distanceTo(vec(0, 7, 0))).toBeCloseTo(2);
 });
+
+test("a part that turns takes what you bump into with it", () => {
+  const hull = new Hull({ position: vec(10, 0, 0), turn: quarter }, 2, []);
+  const part = { position: vec(0, 1, 0), turn: new THREE.Quaternion() };
+  hull.add([{ at: [0, 0, 3], half: [1, 1, 1] }], part);
+  expect(hull.distanceTo(vec(19, 2, 0))).toBeCloseTo(1);
+  part.turn.copy(quarter);
+  expect(hull.distanceTo(vec(10, 2, -9))).toBeCloseTo(1);
+  const point = vec(10, 2, -8.2);
+  expect(hull.push(point)!.z).toBeCloseTo(-1);
+  expect(point.z).toBeCloseTo(-8 - BODY);
+});

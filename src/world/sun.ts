@@ -1,7 +1,7 @@
 // The sun: a real ball of fire that you can fly to. It lights everything, from wherever it stands as you see it.
 import * as THREE from "three";
 import { loadTexture } from "../assets";
-import { NOISE } from "../look/paint";
+import { FIRE, NOISE } from "../look/paint";
 import { smoothstep, vec } from "../math";
 
 /** the way to the sun from the planet where you start, which lies in the middle of everything */
@@ -12,11 +12,6 @@ export const SUN_RADIUS = 95;
 const HOT = { closest: 5, from: 18 };
 /** how far its light reaches around it, in times its own size */
 const HALO = 2.1;
-
-/** Four flat colours with ragged borders between them. */
-const FIRE = /* glsl */ `
-vec3 fire(float t){ vec3 c=mix(vec3(.93,.30,.13),vec3(1.,.55,.16),smoothstep(.20,.24,t));
-  c=mix(c,vec3(1.,.80,.33),smoothstep(.46,.50,t)); c=mix(c,vec3(1.,.95,.78),smoothstep(.76,.80,t)); return c*c; }`;
 
 export class Sun {
   private readonly light = new THREE.DirectionalLight("#ffe6c2", 2.6);

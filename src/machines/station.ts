@@ -7,7 +7,8 @@ import { clamp, TAU, vec } from "../math";
 import { enliven, type LivePipe, spoutGeometry, stillMesh } from "../pipes/paint";
 import type { Stuff } from "../resources";
 import { playAt } from "../sound";
-import { Hold, holdWindow } from "./hold";
+import { addArm, addWindows, Arm, CARRIER, Engines, HOLD, PORT, type Reach, ROOM } from "./carrier";
+import { Hold } from "./hold";
 import { FULL, type Machine, TAKES } from "./machine";
 
 // all in model units (4 m), as in art/models/station.py
@@ -16,22 +17,17 @@ export const DOCK = { x: -1.36, z: -0.25 };
 const DECK_TOP = 0.25;
 const SCALE = 4;
 
-/** The carrier, as in art/models/carrier.py: its size, the height of its middle, half its width and height and how much of its
- * corners is cut off, and where its ways in are. */
-const CARRIER = 2.9 / SCALE;
-const MIDDLE = 1.1 * CARRIER;
-const HOLD = { wide: 0.76 * CARRIER, high: 0.66 * CARRIER, corner: 0.27 * CARRIER };
-const PORT = { x: 0.91 * CARRIER, z: -0.66 * CARRIER };
+/** The carrier, in the units of the station. */
+const SIZE = CARRIER / SCALE;
+const MIDDLE = HOLD.middle * SIZE;
 /** where it parks, so that the way in on its left is right in front of the arm */
-const PARKED = vec(DECK.x, DECK_TOP, DOCK.z - PORT.z);
+const PARKED = vec(DECK.x, DECK_TOP, DOCK.z - PORT[2] * SIZE);
 
-/** The arm, in metres: where it starts and how far it reaches when it holds on to the carrier, and how far it slides back. */
-const ARM = {
+const ARM: Reach = {
   from: DOCK.x * SCALE + 0.7,
-  to: (PARKED.x - PORT.x) * SCALE,
+  to: (PARKED.x - PORT[0] * SIZE) * SCALE,
   y: (DECK_TOP + MIDDLE) * SCALE,
   z: DOCK.z * SCALE,
-  thick: 0.6,
   slide: 1.9,
 };
 /** The pipe up the back of the dock that leads to it, from its top to its foot. */
@@ -45,8 +41,7 @@ const RISER = {
   ] as [number, number, number, number][],
 };
 
-/** lumps that fit in the carrier, and how many wait at the dock while it isn't there */
-const ROOM = 60;
+/** how many lumps wait at the dock while the carrier isn't there */
 const QUEUE = 6;
 /** metres a second, and seconds between two lumps */
 const SPEED = 6.5;
@@ -61,54 +56,38 @@ const HIGH = 90;
 
 /** What you bump into when the carrier is there: its hull, in slices along its length. */
 const HULL: Body[] = [-1, -0.55, 0, 0.55, 1.05].map((z) => {
-  const top = DECK_TOP + MIDDLE + HOLD.high;
-  const wide = HOLD.wide - (Math.abs(z) < 1 ? 0 : 0.12 * CARRIER);
+  const top = HOLD.middle + HOLD.high;
+  const ground = DECK_TOP / SIZE;
+  const wide = HOLD.wide - (Math.abs(z) < 1 ? 0 : 0.12);
   const r = Array.from({ length: 24 }, (_, k) => {
-    const high = Math.abs(((k + 0.5) / 24) * top - DECK_TOP - MIDDLE);
-    return high > HOLD.high ? 0 : Math.min(wide, wide + HOLD.high - HOLD.corner - high);
+    const high = Math.abs(((k + 0.5) / 24) * (ground + top) - ground - HOLD.middle);
+    return high > HOLD.high ? 0 : Math.min(wide, wide + HOLD.high - HOLD.corner - high) * SIZE;
   });
-  return { x: PARKED.x, z: PARKED.z + z * CARRIER, r, top };
+  return { x: PARKED.x, z: PARKED.z + z * SIZE, r, top: DECK_TOP + top * SIZE };
 });
 
 /** Adds the arm and the parked carrier to the painted station, holding on to each other. */
 export function fitStation(model: THREE.Object3D, carrier: THREE.Object3D) {
-  for (const side of [1, -1]) {
-    // the window of a storage tank, on either side
-    const pane = holdWindow(0.72);
-    pane.position.set(0, 0.2, 0.18);
-    pane.rotation.y = (side * TAU) / 4;
-    carrier.add(pane);
-  }
+  addWindows(carrier);
   carrier.position.copy(PARKED);
-  carrier.scale.setScalar(CARRIER);
+  carrier.scale.setScalar(SIZE);
   model.add(carrier);
-  const { from, to, y, z, thick } = ARM;
-  const spouts = {
-    riser: spoutGeometry(RISER),
-    arm: spoutGeometry({
-      path: [
-        [from, y, z, thick],
-        [(from + to) / 2, y, z, thick],
-        [to, y, z, thick],
-      ],
-      out: [1, 0, 0],
-    }),
-  };
-  for (const [name, { geometry, length }] of Object.entries(spouts)) {
-    const mesh = stillMesh(geometry);
-    mesh.name = name;
-    mesh.scale.setScalar(1 / SCALE);
-    mesh.userData.length = length;
-    model.add(mesh);
-  }
+  const { geometry, length } = spoutGeometry(RISER);
+  const riser = stillMesh(geometry);
+  riser.name = "riser";
+  riser.scale.setScalar(1 / SCALE);
+  riser.userData.length = length;
+  model.add(riser);
+  addArm(model, ARM, SCALE);
 }
 
 export class Station implements Machine {
   eaten = 0;
   private readonly carrier: THREE.Object3D;
+  private readonly engines: Engines;
   private readonly hold: Hold;
   private readonly riser: { live: LivePipe; length: number };
-  private readonly arm: { live: LivePipe; length: number };
+  private readonly arm: Arm;
   /** what waits at the dock, and what is on its way up the back and through the arm: how far, in metres */
   private waiting: Stuff[] = [];
   private climbing: { stuff: Stuff; s: number }[] = [];
@@ -125,10 +104,10 @@ export class Station implements Machine {
   ) {
     this.carrier = model.getObjectByName("carrier")!;
     this.carrier.visible = false;
+    this.engines = new Engines(this.carrier);
     this.hold = new Hold(this.carrier, ROOM);
     this.riser = enliven(model.getObjectByName("riser") as THREE.Mesh);
-    this.arm = enliven(model.getObjectByName("arm") as THREE.Mesh);
-    this.slide(0);
+    this.arm = new Arm(model, ARM, SCALE);
   }
 
   wants(coming: number) {
@@ -151,7 +130,7 @@ export class Station implements Machine {
     this.time += dt;
     this.comeDown(dt);
     const reached = clamp((this.time - WAIT - DOWN - REST) / REACH, 0, 1);
-    if (!this.isDocked) this.slide(reached);
+    if (!this.isDocked) this.arm.slide(reached);
     if (reached === 1 && !this.isDocked) {
       this.isDocked = true;
       playAt("join", this.at(ARM.to));
@@ -164,11 +143,6 @@ export class Station implements Machine {
   /** Somewhere along the arm, in the world. */
   private at(x: number) {
     return this.model.localToWorld(vec(x, ARM.y, ARM.z).divideScalar(SCALE));
-  }
-  /** `k` goes from 0, inside the dock, to 1, on the carrier. It shoots out and springs back a little. */
-  private slide(k: number) {
-    const out = k === 1 ? 1 : 1 - Math.exp(-6 * k) * Math.cos(9 * k);
-    this.arm.live.mesh.position.x = (Math.min(out, 1.015) - 1) * (ARM.slide / SCALE);
   }
 
   private comeDown(dt: number) {
@@ -185,12 +159,14 @@ export class Station implements Machine {
       const high = (HIGH * left ** 2.6) / SCALE;
       carrier.position.copy(PARKED).add(vec(0, high, -0.7 * high * left));
       carrier.rotation.set(-0.35 * left, 0.5 * left ** 2, 0.04 * Math.sin(this.time * 2.3) * left);
+      this.engines.burn(left ** 0.6, dt);
       if (Math.random() < dt * 40) this.blow(high * SCALE);
       return;
     }
     const age = this.time - WAIT - DOWN;
     if (!this.isLanded) {
       this.isLanded = true;
+      this.engines.burn(0, dt);
       this.harden(HULL);
       carrier.position.copy(PARKED);
       carrier.rotation.set(0, 0, 0);
@@ -198,10 +174,10 @@ export class Station implements Machine {
       for (let i = 0; i < 16; i++) this.blow(0, 1.6);
     }
     // it sinks through its legs, and comes back up
-    if (age > 1.2) carrier.scale.setScalar(CARRIER);
+    if (age > 1.2) carrier.scale.setScalar(SIZE);
     else {
       const tall = 1 - 0.13 * Math.exp(-4.5 * age) * Math.sin(13 * age);
-      carrier.scale.set(1 + (1 - tall) * 0.4, tall, 1 + (1 - tall) * 0.4).multiplyScalar(CARRIER);
+      carrier.scale.set(1 + (1 - tall) * 0.4, tall, 1 + (1 - tall) * 0.4).multiplyScalar(SIZE);
     }
   }
   /** Hot air from under the carrier, that spreads over the deck when it is close. */

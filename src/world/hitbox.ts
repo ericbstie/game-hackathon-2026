@@ -27,27 +27,40 @@ export interface Obstacle {
 /** how much room you take up around your eyes, in metres */
 export const BODY = 0.55;
 
-/** The hitboxes of something that moves through space: `frame` is where it is at any time. */
+/** Where something is and how it is turned. It is read again all the time, so it can move. */
+export interface Frame {
+  position: THREE.Vector3;
+  turn: THREE.Quaternion;
+}
+type Shape = (point: THREE.Vector3) => { far: number; out: THREE.Vector3 };
+
+/** The hitboxes of something that moves through space. */
 export class Hull implements Obstacle {
-  private readonly shapes: ((point: THREE.Vector3) => { far: number; out: THREE.Vector3 })[];
+  private readonly shapes: Shape[] = [];
 
   constructor(
-    private readonly frame: { position: THREE.Vector3; turn: THREE.Quaternion },
+    private readonly frame: Frame,
     private readonly scale: number,
     hitboxes: Hitbox[],
   ) {
-    this.shapes = hitboxes.map((hitbox) => ("half" in hitbox ? fromBox(hitbox) : fromTube(hitbox)));
+    this.add(hitboxes);
+  }
+  /** `part` is for what turns on its own: where that is on the whole. */
+  add(hitboxes: Hitbox[], part?: Frame) {
+    for (const hitbox of hitboxes) {
+      const shape = "half" in hitbox ? fromBox(hitbox) : fromTube(hitbox);
+      this.shapes.push(part ? within(part, shape) : shape);
+    }
   }
 
   private nearest(point: THREE.Vector3) {
-    const { position, turn } = this.frame;
-    const local = vec().subVectors(point, position).applyQuaternion(turn.clone().invert()).divideScalar(this.scale);
+    const local = into(this.frame, point).divideScalar(this.scale);
     let best = { far: Infinity, out: vec() };
     for (const shape of this.shapes) {
       const found = shape(local);
       if (found.far < best.far) best = found;
     }
-    return { far: best.far * this.scale, out: best.out.applyQuaternion(turn) };
+    return { far: best.far * this.scale, out: best.out.applyQuaternion(this.frame.turn) };
   }
   distanceTo(point: THREE.Vector3) {
     return this.nearest(point).far;
@@ -60,7 +73,15 @@ export class Hull implements Obstacle {
   }
 }
 
-function fromBox({ at, half, turn = [0, 0, 0, 1] }: Box) {
+const into = ({ position, turn }: Frame, point: THREE.Vector3) =>
+  vec().subVectors(point, position).applyQuaternion(turn.clone().invert());
+const within =
+  (part: Frame, shape: Shape): Shape =>
+  (point) => {
+    const { far, out } = shape(into(part, point));
+    return { far, out: out.applyQuaternion(part.turn) };
+  };
+function fromBox({ at, half, turn = [0, 0, 0, 1] }: Box): Shape {
   const middle = vec(...at);
   const size = vec(...half);
   const turned = new THREE.Quaternion(...turn);
@@ -80,7 +101,7 @@ function fromBox({ at, half, turn = [0, 0, 0, 1] }: Box) {
     return { far, out: out.applyQuaternion(turned) };
   };
 }
-function fromTube({ from, to, r }: Tube) {
+function fromTube({ from, to, r }: Tube): Shape {
   const start = vec(...from);
   const along = vec(...to).sub(start);
   const long = Math.max(along.lengthSq(), 1e-9);

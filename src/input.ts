@@ -8,10 +8,13 @@ const BROWSER_KEYS = ["Space", "ArrowUp", "ArrowDown", "Tab", "Quote", "Slash"];
 const NOTCH = 45;
 /** how long Chrome refuses to lock the mouse again after Esc, and a little more, in milliseconds */
 const COOLDOWN = 1300;
+/** a mouse let go of this soon wasn't let go of by you, in milliseconds */
+const TOO_SOON = 200;
 
 export class Input {
   private isLocked = false;
   private canLock = false;
+  private lockedAt = 0;
   private isMuted = false;
   /** Esc is down: the browser would take a locked mouse away again */
   private isEscaping = false;
@@ -92,11 +95,13 @@ export class Input {
     this.isLocked = document.pointerLockElement === this.canvas;
     if (this.isLocked) {
       this.canLock = true;
+      this.lockedAt = performance.now();
       this.canvas.style.cursor = "none";
     } else if (wasLocked && this.game.isPlaying && !this.game.inventory.isOpen) {
       // the browser keeps Esc to itself while the mouse is locked, so this is how you notice it
-      if (document.hasFocus()) this.escape();
-      else this.pause();
+      if (!document.hasFocus()) this.pause();
+      // a busy Chrome sometimes locks the mouse after Esc and takes it away again at once
+      else if (performance.now() - this.lockedAt > TOO_SOON) this.escape();
     }
   }
   /** One step back, and a pause when there is nothing left to step back from. */

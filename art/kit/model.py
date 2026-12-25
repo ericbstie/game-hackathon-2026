@@ -22,6 +22,8 @@ class Part:
     """how much more room it gets on the texture, for what you look at up close"""
     calm: bool = False
     """gentler swings of colour, for large white surfaces"""
+    crisp: bool = False
+    """flat sides stay flat right up to their edges, for what is built from plates"""
 
     @property
     def glows(self):
@@ -31,16 +33,17 @@ class Part:
 class Model:
     """`low` and `high` are the corners of a box that everything fits in. `pixels` is the size it is painted at, and
     `ships` the size of the texture in the game. `levels` are how many triangles it has close by, further off and far
-    away (None: as they are, for what is always close by)."""
+    away (None: as they are, for what is always close by). `crisp` is what its parts are unless they say otherwise."""
 
-    def __init__(self, low, high, pixels=2048, ships=1024, levels=(9000, 2200, 500)):
+    def __init__(self, low, high, pixels=2048, ships=1024, levels=(9000, 2200, 500), crisp=False):
+        self.crisp = crisp
         self.low, self.high, self.pixels, self.ships, self.levels = low, high, pixels, ships, levels
         self.parts: list[Part] = []
         self.regions: dict[str, list] = {}
         self.marks: list = []
 
     def part(self, name, shape, paint, triangles=560, detail=0.008, **more):
-        self.parts.append(Part(name, shape, paint, triangles, detail, **more))
+        self.parts.append(Part(name, shape, paint, triangles, detail, **{"crisp": self.crisp, **more}))
         return shape
 
     def region(self, part, where, paint):

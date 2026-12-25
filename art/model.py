@@ -40,9 +40,9 @@ def main(name, only_clay):
     if only_clay:
         return
     say(f"{drop_hidden(meshes)} hidden triangles dropped")
-    points, faces, uv, owner = unwrap(model.parts, meshes)
+    points, faces, uv, owner, crisp = unwrap(model.parts, meshes)
     say("unwrapped")
-    painter = Painter(model, points, faces, uv, owner)
+    painter = Painter(model, points, faces, uv, owner, crisp)
     pictures = painter.paint()
     say(f"painted with {sum(len(layer[0]) for layer in painter.layers)} strokes")
     save(f"{name}_base", pictures["base"], model.ships, 82)

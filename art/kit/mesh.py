@@ -40,7 +40,9 @@ def triangulate(shape, low, high, detail, triangles):
 
     points, faces, _, _ = marching_cubes(field, 0, spacing=(detail,) * 3)
     points, faces = points + low, faces[:, ::-1]
-    if len(faces) > triangles:
+    for _ in range(6):  # on large flat sides it gives up early, but goes on when asked again
+        if len(faces) <= triangles * 1.1:
+            break
         points, faces = fast_simplification.simplify(
             points.astype(F), faces.astype(np.int32), target_count=int(triangles), agg=3
         )
@@ -103,8 +105,28 @@ def build(name):
     return [done[i] for i in range(len(parts))]
 
 
+def crease(mesh, degrees=28):
+    """Gives a point one copy for each side of an edge, so that the light doesn't bend around it. Also returns the normals."""
+    mesh.update_faces(mesh.nondegenerate_faces())
+    faces, normals = mesh.faces, mesh.face_normals
+    around = mesh.vertex_faces[faces]  # for every corner of every triangle, the triangles that meet there
+    near = (normals[around] * normals[:, None, None]).sum(-1) > np.cos(np.radians(degrees))
+    weight = np.where((around >= 0) & near, mesh.area_faces[around], 0)
+    corners = unit((normals[around] * weight[..., None]).sum(2)).reshape(-1, 3)
+    keys = np.column_stack([faces.ravel(), np.round(corners * 24).astype(int)])
+    _, first, place = np.unique(keys, axis=0, return_index=True, return_inverse=True)
+    split = trimesh.Trimesh(mesh.vertices[faces.ravel()[first]], place.reshape(-1, 3), process=False)
+    return split, corners[first]
+
+
 def unwrap(parts, meshes):
-    """One mesh with a place on the texture for every point: points, triangles, uv, and which part each point is of."""
+    """One mesh with a place on the texture for every point: points, triangles, uv, which part each point is of, and the
+    normals of crisp parts."""
+    creased = [
+        crease(mesh) if part.crisp else (mesh, np.full((len(mesh.vertices), 3), np.nan))
+        for part, mesh in zip(parts, meshes)
+    ]
+    meshes = [mesh for mesh, _ in creased]
     atlas = xatlas.Atlas()
     for part, mesh in zip(parts, meshes):
         atlas.add_mesh(mesh.vertices.astype("f4") * part.sharp, mesh.faces.astype("u4"))
@@ -112,15 +134,16 @@ def unwrap(parts, meshes):
     chart.max_iterations, chart.normal_deviation_weight, chart.max_cost = 2, 1.6, 3.0
     pack.resolution, pack.padding, pack.bruteForce, pack.create_image = 2048, 5, False, False
     atlas.generate(chart, pack)
-    points, faces, uvs, owner, start = [], [], [], [], 0
+    points, faces, uvs, owner, normals, start = [], [], [], [], [], 0
     for i, mesh in enumerate(meshes):
         original, face, uv = atlas[i]
         points.append(mesh.vertices.astype("f4")[original])
         faces.append(face.astype("i4") + start)
         uvs.append(uv.astype("f4"))
         owner.append(np.full(len(original), i, "i4"))
+        normals.append(creased[i][1][original].astype("f4"))
         start += len(original)
-    return np.vstack(points), np.vstack(faces), np.vstack(uvs), np.concatenate(owner)
+    return np.vstack(points), np.vstack(faces), np.vstack(uvs), np.concatenate(owner), np.vstack(normals)
 
 
 __all__ = ["build", "drop_hidden", "load", "unit", "unwrap"]

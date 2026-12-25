@@ -16,10 +16,11 @@ export const DOCK = { x: -1.36, z: -0.25 };
 const DECK_TOP = 0.25;
 const SCALE = 4;
 
-/** The carrier, as in art/models/carrier.py: its size, the height and thickness of its hold, and where its ways in are. */
+/** The carrier, as in art/models/carrier.py: its size, the height of its middle, half its width and height and how much of its
+ * corners is cut off, and where its ways in are. */
 const CARRIER = 2.9 / SCALE;
 const MIDDLE = 1.1 * CARRIER;
-const RADIUS = 0.74 * CARRIER;
+const HOLD = { wide: 0.76 * CARRIER, high: 0.66 * CARRIER, corner: 0.27 * CARRIER };
 const PORT = { x: 0.91 * CARRIER, z: -0.66 * CARRIER };
 /** where it parks, so that the way in on its left is right in front of the arm */
 const PARKED = vec(DECK.x, DECK_TOP, DOCK.z - PORT.z);
@@ -59,12 +60,12 @@ const REACH = 0.7;
 const HIGH = 90;
 
 /** What you bump into when the carrier is there: its hull, in slices along its length. */
-const HULL: Body[] = [-1.15, -0.55, 0.05, 0.65, 1.0].map((z) => {
-  const top = DECK_TOP + MIDDLE + RADIUS;
-  const thick = z < -1 || z > 0.9 ? 0.6 * CARRIER : RADIUS;
+const HULL: Body[] = [-1, -0.55, 0, 0.55, 1.05].map((z) => {
+  const top = DECK_TOP + MIDDLE + HOLD.high;
+  const wide = HOLD.wide - (Math.abs(z) < 1 ? 0 : 0.12 * CARRIER);
   const r = Array.from({ length: 24 }, (_, k) => {
-    const high = ((k + 0.5) / 24) * top - DECK_TOP - MIDDLE;
-    return Math.sqrt(Math.max(0, thick ** 2 - high ** 2));
+    const high = Math.abs(((k + 0.5) / 24) * top - DECK_TOP - MIDDLE);
+    return high > HOLD.high ? 0 : Math.min(wide, wide + HOLD.high - HOLD.corner - high);
   });
   return { x: PARKED.x, z: PARKED.z + z * CARRIER, r, top };
 });
@@ -72,8 +73,8 @@ const HULL: Body[] = [-1.15, -0.55, 0.05, 0.65, 1.0].map((z) => {
 /** Adds the arm and the parked carrier to the painted station, holding on to each other. */
 export function fitStation(model: THREE.Object3D, carrier: THREE.Object3D) {
   for (const side of [1, -1]) {
-    // the same window as on a storage tank, on either side
-    const pane = holdWindow();
+    // the window of a storage tank, on either side
+    const pane = holdWindow(0.72);
     pane.position.set(0, 0.2, 0.18);
     pane.rotation.y = (side * TAU) / 4;
     carrier.add(pane);

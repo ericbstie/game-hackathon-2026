@@ -24,7 +24,7 @@ def slope_of(shape, p, step=0.0025):
 
 
 class Painter:
-    def __init__(self, model, points, faces, uv, owner):
+    def __init__(self, model, points, faces, uv, owner, crisp=None):
         self.model, self.parts = model, model.parts
         self.points, self.faces, self.uv, self.owner = points, faces, uv, owner
         self.random = np.random.default_rng(7)
@@ -43,6 +43,8 @@ class Painter:
         around = unit(around)
         wrong = (around * self.normals).sum(1) < 0.35
         self.normals[wrong] = around[wrong]
+        if crisp is not None:
+            self.normals = np.where(np.isnan(crisp), self.normals, crisp).astype(F)
         self.shine = np.array([SHINE.get(part.paint, 0) for part in self.parts], F)
         self.layers = []
 

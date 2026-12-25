@@ -147,6 +147,32 @@ def box(centre, half, round=0.01, turn=None):
     return shape
 
 
+def plates(*sides, round=0.012):
+    """A block with flat sides and crisp edges. Each side is a point on it and the way it faces."""
+    sides = [(np.asarray(at, F), unit(np.asarray(way, F))) for at, way in sides]
+
+    def shape(p):
+        out = (p - sides[0][0]) @ sides[0][1]
+        for at, way in sides[1:]:
+            out = smooth_max(out, (p - at) @ way, round)
+        return out
+
+    return shape
+
+
+def beam(start, end, wide, tall=None, round=0.012, up=(0, 1, 0)):
+    """A straight bar with four sides from one point to another; `wide` and `tall` are half of how thick it is."""
+    start, end = np.asarray(start, F), np.asarray(end, F)
+    half = (wide, wide if tall is None else tall, np.linalg.norm(end - start) / 2)
+    return box((start + end) / 2, half, round, facing(end - start, up))
+
+
+def hexagon(x, y, size, on_top=False):
+    """How far outside a six-sided shape, `size` from its middle to a side. Its sides face x, or y with `on_top`."""
+    x, y = (np.abs(y), np.abs(x)) if on_top else (np.abs(x), np.abs(y))
+    return np.maximum(x, x * 0.5 + y * np.sqrt(3) / 2) - size
+
+
 def cylinder(centre, radius, half, round=0.012, axis=Y):
     def shape(p):
         q = _from(p, centre, None)

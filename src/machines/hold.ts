@@ -54,27 +54,28 @@ const layers = () => {
   return { material, uniforms };
 };
 
-function paneGeometry() {
+function paneGeometry(flat?: number) {
   const geometry = new THREE.PlaneGeometry(2 * HALF_WIDTH + 0.06, 2 * HALF_HEIGHT + 0.06, 24, 8);
   const { position, normal } = geometry.attributes;
   for (let i = 0; i < position!.count; i++) {
     const y = position!.getY(i) + MIDDLE;
-    const z = Math.sqrt(ROUND ** 2 - (y - AXIS) ** 2);
+    const z = flat ?? Math.sqrt(ROUND ** 2 - (y - AXIS) ** 2);
     position!.setXYZ(i, position!.getX(i), y, z);
-    normal!.setXYZ(i, 0, (y - AXIS) / ROUND, z / ROUND);
+    if (flat === undefined) normal!.setXYZ(i, 0, (y - AXIS) / ROUND, z / ROUND);
   }
   return geometry;
 }
 
-/** The window, with something behind it for its picture on the build circle. */
-export function holdWindow() {
+/** The window, with something behind it for its picture on the build circle. It is as round as the storage tank, unless you say
+ * how far out it lies flat. */
+export function holdWindow(flat?: number) {
   const { material, uniforms } = layers();
   uniforms.level.value = 0.72;
   PURE.forEach((colour, i) => {
     uniforms.cuts.value[i] = [0.4, 0.7, 9][i]!;
     uniforms.hues.value[i]!.copy(colour);
   });
-  const pane = asExtra(new THREE.Mesh(paneGeometry(), material), "liquid");
+  const pane = asExtra(new THREE.Mesh(paneGeometry(flat), material), "liquid");
   pane.name = "window";
   pane.receiveShadow = true;
   return pane;

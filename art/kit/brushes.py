@@ -7,7 +7,7 @@ import numpy as np
 F = np.float32
 
 
-def _make_brushes(count=14, width=128, height=40, seed=1):
+def make_brushes(count=14, width=128, height=40, seed=1):
     """Pictures of single strokes: how much paint there is, and how light its streaks are."""
     random = np.random.default_rng(seed)
     x = np.linspace(-1, 1, width)[None]
@@ -34,7 +34,7 @@ def _make_brushes(count=14, width=128, height=40, seed=1):
     return np.array(out, F)
 
 
-BRUSHES = _make_brushes()
+BRUSHES = make_brushes()
 """The first `BRISTLES` are bristle brushes. The last three are a clean line, a round dab and a soft round glow."""
 BRISTLES = len(BRUSHES) - 3
 LINE, DAB, SOFT = BRISTLES, BRISTLES + 1, BRISTLES + 2

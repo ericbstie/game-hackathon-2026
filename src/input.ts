@@ -131,6 +131,8 @@ export class Input {
       this.isMuted = !this.isMuted;
       return mute(this.isMuted);
     }
+    // to try out what comes later without playing up to it
+    if (code === "KeyU") return game.story.skip();
     if (inventory.isOpen) {
       if (/^(Key[A-Z]|Digit\d|Arrow\w+|Space)$/.test(code)) inventory.close();
       if (code === "KeyE") return;

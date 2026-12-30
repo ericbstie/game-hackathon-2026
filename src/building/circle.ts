@@ -4,8 +4,11 @@ import { TAU } from "../math";
 import { priceOf, urlOf } from "../pictures";
 import { CSS, entriesOf, shortOf, sum } from "../resources";
 import { play } from "../sound";
+import type { Story } from "../story";
 import type { Structure } from "./structures";
 
+/** where art/ui.py puts what it paints */
+const PAINT = "assets/ui/";
 const OUTER = 182;
 const INNER = 82;
 const PICTURE = { far: 132, size: 92 };
@@ -17,7 +20,10 @@ const EDGE = 90;
 
 export class Circle {
   private readonly element = document.createElement("div");
-  private readonly segments: SVGGElement[];
+  private readonly svg: SVGElement;
+  /** what is on it now, and the part for each */
+  private structures: Structure[] = [];
+  private segments: SVGGElement[] = [];
   private readonly name: HTMLElement;
   private readonly price: HTMLElement;
   private readonly note: HTMLElement;
@@ -30,11 +36,12 @@ export class Circle {
 
   constructor(
     parent: HTMLElement,
-    private readonly structures: Structure[],
-    pictures: Record<Structure["id"], string>,
+    private readonly all: Structure[],
+    private readonly pictures: Record<Structure["id"], string>,
     /** Why a structure can't be built now. */
     private readonly refusal: (structure: Structure) => string | undefined,
     private readonly bag: Bag,
+    private readonly story: Story,
   ) {
     this.element.className = "circle";
     this.element.hidden = true;
@@ -43,19 +50,30 @@ export class Circle {
     this.name = this.element.querySelector("b")!;
     this.price = this.element.querySelector("p")!;
     this.note = this.element.querySelector("span")!;
-    const svg = this.element.querySelector("svg")!;
+    this.svg = this.element.querySelector("svg")!;
+    this.draw();
+  }
+  private draw() {
+    const structures = this.all.filter(({ id }) => this.story.offers.has(id));
+    if (structures.length === this.structures.length) return;
+    this.structures = structures;
     this.segments = structures.map((structure, i) => {
       const segment = document.createElementNS("http://www.w3.org/2000/svg", "g");
-      segment.innerHTML = this.drawSegment(i, pictures[structure.id], structure);
-      svg.append(segment);
+      segment.innerHTML = this.drawSegment(i, this.pictures[structure.id], structure);
       return segment;
     });
+    const spokes = structures.map((_, i) => {
+      const turn = ((i + 0.5) / structures.length) * 360;
+      return `<image href="${PAINT}spoke.webp" x="-9" y="-186.500" width="18" height="109" transform="rotate(${turn})"/>`;
+    });
+    this.svg.innerHTML = `<image href="${PAINT}wheel.webp" x="-200" y="-200" width="400" height="400"/><g></g>${spokes.join("")}`;
+    this.svg.querySelector("g")!.append(...this.segments);
   }
   private drawSegment(i: number, picture: string, { cost }: Structure) {
     const step = TAU / this.structures.length;
     const at = (r: number, a: number) => `${(Math.sin(a) * r).toFixed(1)},${(-Math.cos(a) * r).toFixed(1)}`;
-    const from = (i - 0.5) * step + 0.035;
-    const to = (i + 0.5) * step - 0.035;
+    const from = (i - 0.5) * step;
+    const to = (i + 0.5) * step;
     const { far } = PICTURE;
     const size = entriesOf(cost).length ? PICTURE.size * 0.86 : PICTURE.size;
     const [x, y] = [Math.sin(i * step) * far, -Math.cos(i * step) * far];
@@ -65,8 +83,9 @@ export class Circle {
       const left = (n - entries.length / 2) * PRICE.wide;
       return `<circle cx="${left + 11}" r="11" fill="${CSS[resource]}"/><image class="coin" href="${urlOf(resource)}" x="${left - 1}" y="-12" width="24" height="24"/><text x="${left + 25}" y="7">${count}</text>`;
     });
-    return `<path d="M${at(OUTER, from)} A${OUTER} ${OUTER} 0 0 1 ${at(OUTER, to)} L${at(INNER, to - 0.03)} A${INNER} ${INNER} 0 0 0 ${at(INNER, from + 0.03)} Z"/>
-      <image href="${picture}" x="${x - size / 2}" y="${y - up}" width="${size}" height="${size}"/>
+    return `<clipPath id="part${i}"><path d="M${at(OUTER, from)} A${OUTER} ${OUTER} 0 0 1 ${at(OUTER, to)} L${at(INNER, to)} A${INNER} ${INNER} 0 0 0 ${at(INNER, from)} Z"/></clipPath>
+      <image class="lit" href="${PAINT}wheel-on.webp" x="-200" y="-200" width="400" height="400" clip-path="url(#part${i})"/>
+      <image class="thing" href="${picture}" x="${x - size / 2}" y="${y - up}" width="${size}" height="${size}"/>
       <g transform="translate(${x} ${y + PRICE.down}) scale(${entries.length > 1 ? 0.72 : 1})">${prices.join("")}</g>`;
   }
 
@@ -80,6 +99,7 @@ export class Circle {
     this.x = this.y = 0;
     this.hovered = -1;
     this.element.hidden = false;
+    this.draw();
     this.show();
     play("open");
   }
@@ -103,6 +123,7 @@ export class Circle {
   private hover(i: number) {
     if (i === this.hovered) return;
     this.hovered = i;
+    this.story.fresh.delete(this.structures[i]!.id);
     this.show();
     play("tick");
   }
@@ -118,6 +139,7 @@ export class Circle {
       segment.classList.toggle("on", i === this.hovered);
       segment.classList.toggle("spent", isShort || !!this.refusal(structure));
       segment.classList.toggle("short", isShort);
+      segment.classList.toggle("fresh", this.story.fresh.has(structure.id));
     });
     const { chosen } = this;
     this.name.textContent = chosen?.name ?? "Build";

@@ -13,6 +13,19 @@
   --glow: #ffb35c;
   --title: "Londrina Solid", Impact, sans-serif;
   --text: "Alegreya Sans", system-ui, sans-serif;
+  /* painted by art/ui.py */
+  --panel: url("../assets/ui/panel.webp");
+  --glass: url("../assets/ui/glass.webp");
+  --pipe: url("../assets/ui/pipe.webp");
+  --liquid: url("../assets/ui/liquid.webp");
+  --wave: url("../assets/ui/wave.webp");
+  --dab1: url("../assets/ui/dab1.webp");
+  --dab2: url("../assets/ui/dab2.webp");
+  --dab3: url("../assets/ui/dab3.webp");
+  --dab4: url("../assets/ui/dab4.webp");
+  --swipe: url("../assets/ui/swipe.webp");
+  --key: url("../assets/ui/key.webp");
+  --patch: url("../assets/ui/patch.webp");
 }
 * {
   box-sizing: border-box;
@@ -40,21 +53,15 @@ canvas {
   display: none !important;
 }
 kbd {
+  --paint: var(--ink);
+  --dab: var(--key);
   display: inline-block;
   font: 700 15px/1 var(--text);
   color: var(--night);
-  background: var(--ink);
-  border-radius: 6px;
-  padding: 5px 8px;
-  margin: 0 3px;
+  padding: 5px 7px;
+  margin: 0 8px 0 4px;
   font-variant-numeric: lining-nums;
   text-shadow: none;
-}
-.bar kbd {
-  color: inherit;
-  background: none;
-  padding: 0;
-  margin: 0;
 }
 body:not(.playing) #hud {
   visibility: hidden;
@@ -69,9 +76,8 @@ body:not(.playing) #hud {
   left: 50%;
   top: max(20px, 3.2vh);
   transform: translateX(-50%);
-  padding: 8px 16px;
-  background: #1d1430c8;
-  border-radius: 12px;
+  --paint: var(--night);
+  padding: 9px 18px;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -110,11 +116,10 @@ body:not(.playing) #hud {
 progress {
   appearance: none;
   width: min(280px, 70vw);
-  height: 8px;
+  height: 34px;
   border: 0;
-  border-radius: 4px;
-  overflow: hidden;
-  background: #ffffff1f;
+  background: #3a2a58;
+  mask: var(--swipe) center / 100% 100%;
 }
 progress::-webkit-progress-bar {
   background: none;
@@ -130,7 +135,7 @@ progress::-moz-progress-bar {
   overflow: auto;
   justify-content: start;
   padding: 24px max(24px, 6vw);
-  background: linear-gradient(90deg, #1d1430e8, #1d143088 42%, #1d143000 72%);
+  background: var(--panel) -140px center / 920px 112% no-repeat;
 }
 h1 {
   margin: 0 0 26px;
@@ -153,16 +158,16 @@ dd {
 #play {
   justify-self: start;
   font: 900 26px/1 var(--title);
+  --paint: var(--glow);
   color: var(--night);
-  background: var(--glow);
+  background: none;
   border: 0;
-  border-radius: 14px;
   padding: 16px 30px;
   min-height: 44px;
   cursor: pointer;
 }
 #play:hover {
-  background: #ffc684;
+  --paint: #ffc684;
 }
 #play:focus-visible {
   outline: 3px solid var(--ink);
@@ -176,4 +181,56 @@ dd {
   #touch {
     display: block;
   }
+}
+
+/* a touch of a loaded brush in the colour --paint, behind whatever stands out or can be clicked */
+kbd,
+#play,
+#tip,
+.hint,
+.bar li,
+.bag :is(li, i:not(:empty)),
+.inventory .sieve button {
+  isolation: isolate;
+}
+kbd,
+#play,
+.bar li,
+.bag :is(li, i:not(:empty)),
+.inventory .sieve button {
+  position: relative;
+}
+:is(kbd, #play, #tip, .hint, .bar li, .bag :is(li, i:not(:empty)), .inventory .sieve button)::before {
+  content: "";
+  position: absolute;
+  inset: -3px -7px;
+  z-index: -1;
+  background:
+    var(--dab, var(--dab1)) center / 100% 100%,
+    var(--paint);
+  background-blend-mode: hard-light;
+  mask: var(--dab, var(--dab1)) center / 100% 100%;
+}
+kbd::before {
+  inset: -2px -3px;
+}
+/* light paint needs an edge on light ground */
+kbd,
+.bar li {
+  filter: drop-shadow(0 1px 2px var(--night));
+}
+#tip,
+.hint {
+  --dab: var(--swipe);
+}
+:is(#tip, .hint)::before {
+  inset: -7px -34px;
+}
+/* so that they are there when something opens for the first time */
+body::after {
+  content: var(--panel) var(--glass) var(--pipe) var(--liquid) var(--wave) var(--dab3);
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }

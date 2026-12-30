@@ -9,9 +9,9 @@ const costOf = (id: string) => STRUCTURES.find((structure) => structure.id === i
 test("what you start with buys a mixing chamber and two drills", () => {
   const bag = new Bag();
   for (const id of ["mixer", "drill", "drill"]) expect(bag.pay(costOf(id), at)).toBe(true);
-  expect(bag.counts.dense).toBe(1);
+  expect(bag.counts).toMatchObject(costOf("teleporter"));
   expect(bag.pay(costOf("drill"), at)).toBe(false);
-  expect(bag.counts.dense).toBe(1);
+  expect(bag.counts).toMatchObject(costOf("teleporter"));
 });
 
 test("tells what came and went", () => {

@@ -9,19 +9,56 @@ import { Vat } from "./machines/vat";
 import { vec } from "./math";
 import { type Hub, Network, type Node, type Run } from "./pipes/network";
 import { Traffic } from "./pipes/traffic";
-import type { Resource, Some } from "./resources";
+import type { Resource } from "./resources";
 
 const A_MINUTE = 60;
 /** the ore deposits of the first world */
 const PRISM = 5;
 const ofCinder = (kind: string) => cinder.spots.filter((spot) => spot.kind === kind).length;
-/** what comes out in a minute, with enough mixing chambers, when a drill on the first world takes this long for a lump */
-const income = (pairs: number, every: number): Some => ({
-  dense: (PRISM * A_MINUTE) / every / 2,
-  obsidian: (pairs * A_MINUTE) / DIGGING,
-});
-const secondsFor = (cost: Some, income: Some) =>
-  Math.max(...Object.entries(cost).map(([resource, count]) => (count / income[resource as Resource]!) * A_MINUTE));
+
+/** How long it takes someone new to place a building and its pipes, and as long again to find the next deposit. A guess. */
+const BUILDING = 60;
+type Step = { id: Structure["id"]; travel: number };
+const near = (id: Step["id"]): Step => ({ id, travel: 0 });
+const far = (id: Step["id"], travel = 1): Step => ({ id, travel });
+/** Someone who builds out Prism, then Cinder, and then goes on to the sun. */
+const PLAY: Step[] = [
+  ...[near("mixer"), near("drill"), near("drill"), near("teleporter")],
+  ...[far("drill"), far("drill"), near("mixer"), far("drill"), near("mixer")],
+  ...Array.from({ length: ofCinder("volcano") }, (_, i) => [
+    far("drill", i ? 1 : 2),
+    ...[near("extractor"), near("mixer"), near("teleporter")],
+  ]).flat(),
+  ...[near("filter"), near("station"), far("solar", 2)],
+];
+/** The longest time that this player has nothing to do but wait, in seconds. */
+function longestIdle() {
+  const bag = { dense: 0, obsidian: 0, ...START } as Record<Resource, number>;
+  const stand = { drill: 0, mixer: 0, teleporter: 0 } as Record<Step["id"], number>;
+  const pass = (seconds: number) => {
+    const pairs = Math.max(0, stand.teleporter - 1);
+    const drills = Math.min(stand.drill, PRISM);
+    const mixers = Math.min(stand.mixer, Math.ceil(PRISM / 2));
+    const most = Math.min(drills / DIGGING / 2, mixers / MIXING);
+    bag.dense += stand.teleporter ? most * seconds : 0;
+    bag.obsidian += (pairs * seconds) / DIGGING;
+  };
+  let longest = 0;
+  for (const { id, travel } of PLAY) {
+    pass(travel * BUILDING);
+    const cost = Object.entries(COSTS[id]) as [Resource, number][];
+    let idle = 0;
+    for (; cost.some(([resource, count]) => bag[resource] < count); idle++) {
+      if (idle > 60 * A_MINUTE) throw new Error(`never enough for the ${id}`);
+      pass(1);
+    }
+    longest = Math.max(longest, idle);
+    for (const [resource, count] of cost) bag[resource] -= count;
+    pass(BUILDING);
+    stand[id] = (stand[id] ?? 0) + 1;
+  }
+  return longest;
+}
 
 test("what you start with is exactly a mixing chamber, two drills and a teleporter", () => {
   const { mixer, drill, teleporter } = COSTS;
@@ -32,14 +69,8 @@ test("every volcano has a deposit, so that dense ore keeps coming from the first
   expect(ofCinder("volcano")).toBe(ofCinder("outcrop"));
 });
 
-test("whatever comes next takes a minute at most, once everything before it is there", () => {
-  const steps: [Structure["id"][], Some][] = [
-    [["store", "extractor"], income(0, DIGGING)],
-    [["fastdrill"], income(1, DIGGING)],
-    [["filter", "station", "solar"], income(ofCinder("volcano"), FAST_DIGGING)],
-  ];
-  for (const [ids, earned] of steps)
-    for (const id of ids) expect(secondsFor(COSTS[id], earned)).toBeLessThanOrEqual(A_MINUTE);
+test("someone who builds out every world never waits for a minute", () => {
+  expect(longestIdle()).toBeLessThan(A_MINUTE);
 });
 
 type Feed = [gives: Resource, every: number];
@@ -107,7 +138,7 @@ function makes(wanted: Resource, metres: number, ...feeds: Feed[]) {
 
 test("what keeps one mixing chamber busy, also over long pipes", () => {
   const full = A_MINUTE / MIXING;
-  const isAbout = (made: number, wanted: number) => expect(Math.abs(made - wanted)).toBeLessThan(1);
+  const isAbout = (made: number, wanted: number) => expect(Math.abs(made - wanted)).toBeLessThan(full / 20);
   for (const metres of [15, 120]) {
     isAbout(makes("dense", metres, DRILL), full / 2);
     isAbout(makes("dense", metres, DRILL, DRILL), full);

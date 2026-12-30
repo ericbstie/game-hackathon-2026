@@ -97,15 +97,25 @@
 .circle .on .thing {
   transform: scale(1.16);
 }
-.circle .fresh:not(.on) .lit {
+.circle .glow {
+  opacity: 0;
+  mix-blend-mode: screen;
+}
+.circle stop {
+  stop-color: var(--glow);
+}
+.circle stop:first-child {
+  stop-opacity: 0;
+}
+.circle .fresh:not(.on) .glow {
   animation: fresh-part 1.4s ease-in-out infinite alternate;
 }
 @keyframes fresh-part {
   from {
-    opacity: 0.12;
+    opacity: 0.2;
   }
   to {
-    opacity: 0.45;
+    opacity: 0.6;
   }
 }
 .circle .spent .thing {

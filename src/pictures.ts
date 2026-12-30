@@ -1,5 +1,6 @@
 // Pictures of the resources, for everything on screen that shows or asks for one.
-import * as THREE from "three";
+import type * as THREE from "three";
+import { loadLump } from "./look/glass";
 import { loadModel, takePictures } from "./look/paint";
 import { type Bag } from "./bag";
 import { CSS, entriesOf, type Resource, RESOURCES, type Some } from "./resources";
@@ -10,15 +11,8 @@ export async function loadPictures() {
   const objects = Object.fromEntries(entries) as Record<Resource, THREE.Group>;
   pictures = takePictures(objects, 168, { turn: 0.5, high: 0.3, near: 0.86 });
 }
-/** Until dense ore has a model of its own, it is ore in another colour. */
-async function modelOf(resource: Resource) {
-  if (resource !== "dense") return (await loadModel(resource)).model;
-  const { model } = await loadModel("ore");
-  model.traverse((o) => {
-    if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshToonMaterial) o.material.color.set("#5f8dff");
-  });
-  return model;
-}
+const modelOf = async (resource: Resource) =>
+  resource === "ore" || resource === "dense" ? loadLump(resource) : (await loadModel(resource)).model;
 
 /** The url of a picture. */
 export const urlOf = (resource: Resource) => pictures[resource];

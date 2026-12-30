@@ -74,18 +74,21 @@ export interface Pack {
   /** where the white tube is painted on the texture of the pipe kit: x0, y0, x1, y1 */
   tube?: [number, number, number, number];
   layers?: Layer[];
+  /** around each piece of glass, twelve of them: the way each faces and how far it is */
+  planes?: number[];
 }
 interface PackFile {
   parts: { name: string; v: number; lo: number[]; hi: number[]; lods: number[] }[];
   solid: Outline;
   tube?: [number, number, number, number];
   layers?: Layer[];
+  planes?: number[];
   data: string;
 }
 
 /** Only the shape of a model, for what is painted in some other way. */
 export const loadShape = (name: string) =>
-  once(`shape ${name}`, async (): Promise<Pick<Pack, "parts" | "solid" | "tube" | "layers">> => {
+  once(`shape ${name}`, async (): Promise<Pick<Pack, "parts" | "solid" | "tube" | "layers" | "planes">> => {
     const file = await loadJson<PackFile>(`models/${name}.json`);
     const buffer = await inflate(file.data);
     let at = 0;
@@ -132,7 +135,7 @@ export const loadShape = (name: string) =>
       }
       return { name, geometry: full };
     });
-    return { parts, solid: file.solid, tube: file.tube, layers: file.layers };
+    return { parts, solid: file.solid, tube: file.tube, layers: file.layers, planes: file.planes };
   });
 export const loadPack = (name: string) =>
   once(`pack ${name}`, async (): Promise<Pack> => {

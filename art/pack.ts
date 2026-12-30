@@ -14,6 +14,8 @@ interface Painted {
   lods: number[][] | null;
   /** what you can stand on, for slabs of rock */
   layers: { outline: [number, number][]; top: number; bottom: number }[] | null;
+  /** what is around each piece of glass */
+  planes: number[] | null;
 }
 
 type Find = (index: Uint32Array) => number;
@@ -129,8 +131,8 @@ async function pack(name: string) {
     return { name: group.name, v: order.length, lo, hi, lods: short.map((level) => level.length) };
   });
   const data = deflateSync(await new Blob(chunks as BlobPart[]).bytes(), { level: 9 });
-  const layers = model.layers ?? undefined;
-  const file = { parts, solid: outline(all, position), layers, data: Buffer.from(data).toString("base64") };
+  const { layers, planes } = model;
+  const file = { parts, solid: outline(all, position), layers, planes, data: Buffer.from(data).toString("base64") };
   await Bun.write(new URL(`../assets/models/${name}.json`, import.meta.url), JSON.stringify(file));
   console.log(
     name,

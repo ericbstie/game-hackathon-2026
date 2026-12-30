@@ -173,7 +173,14 @@ export const STRUCTURES = [
     ],
   }),
   structure({ id: "drill", name: "Ore drill", ...DRILL }),
-  structure({ id: "fastdrill", name: "Obsidian drill", ...DRILL, every: FAST_DIGGING, over: "drill" }),
+  structure({
+    ...DRILL,
+    id: "fastdrill",
+    name: "Obsidian drill",
+    every: FAST_DIGGING,
+    over: "drill",
+    moving: { model: "crown", at: [0, 0, 0], spin: 0.5 },
+  }),
   structure({
     id: "turbine",
     name: "Geyser turbine",

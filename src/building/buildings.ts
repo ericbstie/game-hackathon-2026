@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { setLevel } from "../assets";
 import type { Dust } from "../effects";
+import { Engine } from "../machines/engine";
 import { Filter } from "../machines/filter";
 import { isTank, type Machine, type Source } from "../machines/machine";
 import { Mixer } from "../machines/mixer";
@@ -116,6 +117,8 @@ export class Buildings {
   private makeMachine(building: Building): Machine | undefined {
     const { structure, model } = building;
     switch (structure.id) {
+      case "fastdrill":
+        return new Engine(model, this.dust);
       case "filter":
         return new Filter(model, this.dust);
       case "mixer":
@@ -175,5 +178,6 @@ export class Buildings {
 function sourceOf({ structure, machine }: Building): Source | undefined {
   if (isTank(machine)) return machine;
   const { gives, every } = structure;
-  return gives && { offers: () => [gives], every, draw() {} };
+  const draw = () => machine instanceof Engine && machine.stroke();
+  return gives && { offers: () => [gives], every, draw };
 }

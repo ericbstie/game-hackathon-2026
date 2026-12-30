@@ -99,7 +99,7 @@ export function paintMaterial({ map, normalMap, gloss }: Pack, edge = 0.55) {
 
 /** Obsidian: nearly black, until the light catches pale colours that lie in layers inside it, like in a black pearl. They
  * turn into each other as you walk around it. `at` is a place in it, `soft` and `normal` are the way it faces. */
-const PEARL = /* glsl */ `
+export const PEARL = /* glsl */ `
 vec3 pearl(float t){ const vec3 rose=vec3(.90,.42,.62), lilac=vec3(.46,.34,1.), mint=vec3(.26,.78,.66), night=vec3(.22,.20,.80);
   t=fract(t)*4.; vec3 c=mix(rose,lilac,smoothstep(.2,.7,t)); c=mix(c,mint,smoothstep(1.2,1.7,t)); c=mix(c,night,smoothstep(2.2,2.7,t));
   return mix(c,rose,smoothstep(3.3,3.8,t)); }

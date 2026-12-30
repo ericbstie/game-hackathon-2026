@@ -49,6 +49,13 @@ dir = "art"
 tools = { "pypi:uv" = "0.14.0" }
 run = "uv run glass.py"
 
+[tasks.art-whale]
+description = "Model the frozen whale of Cinder, and what you bump into on it"
+depends = ["install"]
+dir = "art"
+tools = { "pypi:uv" = "0.14.0" }
+run = "uv run whale.py"
+
 [tasks.art-sky]
 description = "Paint the universe around it"
 dir = "art"

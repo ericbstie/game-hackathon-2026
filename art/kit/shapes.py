@@ -54,6 +54,61 @@ def bend(p, amount, frequency, seed=0):
     return p + amount * np.stack([noise(p, frequency, seed + i) for i in range(3)], 1)
 
 
+@nb.njit(fastmath=True, cache=True)
+def _middle(i, j, k, seed):
+    """Where the middle of the piece in this cell is."""
+    x, y, z = _random(i, j, k, seed), _random(i, j, k, seed + 1), _random(i, j, k, seed + 2)
+    return i + 0.5 + 0.5 * x, j + 0.5 + 0.5 * y, k + 0.5 + 0.5 * z
+
+
+@nb.njit(fastmath=True, cache=True)
+def _piece(x, y, z, seed, cracks):
+    i, j, k = int(np.floor(x)), int(np.floor(y)), int(np.floor(z))
+    best, own, mx, my, mz, lean = 1e9, 0.0, 0.0, 0.0, 0.0, 0.0
+    for a in range(i - 1, i + 2):
+        for b in range(j - 1, j + 2):
+            for c in range(k - 1, k + 2):
+                u, v, w = _middle(a, b, c, seed)
+                d = (u - x) ** 2 + (v - y) ** 2 + (w - z) ** 2
+                if d < best:
+                    best, own, mx, my, mz = d, _random(a, b, c, seed + 5), u, v, w
+                    lean = (x - u) * _random(a, b, c, seed + 6) + (y - v) * _random(a, b, c, seed + 7)
+                    lean += (z - w) * _random(a, b, c, seed + 8)
+    near = 1e9
+    if cracks:
+        for a in range(i - 2, i + 3):
+            for b in range(j - 2, j + 3):
+                for c in range(k - 2, k + 3):
+                    u, v, w = _middle(a, b, c, seed)
+                    ex, ey, ez = u - mx, v - my, w - mz
+                    apart = np.sqrt(ex * ex + ey * ey + ez * ez)
+                    if apart > 1e-5:
+                        to = (u + mx - 2 * x) * ex + (v + my - 2 * y) * ey + (w + mz - 2 * z) * ez
+                        near = min(near, to / 2 / apart)
+    return near, own, lean
+
+
+@nb.njit(parallel=True, fastmath=True, cache=True)
+def _pieces(p, size, seed, cracks):
+    edge, own, tilt = np.empty(len(p), np.float32), np.empty(len(p), np.float32), np.empty(len(p), np.float32)
+    for q in nb.prange(len(p)):
+        near, mine, lean = _piece(p[q, 0] / size, p[q, 1] / size, p[q, 2] / size, seed, cracks)
+        edge[q], own[q], tilt[q] = near * size, mine, lean * size
+    return edge, own, tilt
+
+
+def pieces(p, size, seed=0, cracks=True):
+    """Broken into pieces about this large. How far it is to the nearest crack, a number from -1 to 1 for every piece, and
+    how much you are on the high side of it if every piece leans its own way."""
+    return _pieces(p.astype(F), size, seed, cracks)
+
+
+def chipped(p, size, deep, seed=0):
+    """Add this to a distance for flat chips with ledges between them, the way glass and basalt break."""
+    _, own, tilt = pieces(p, size, seed, cracks=False)
+    return tilt * deep + own * size * deep * 0.25
+
+
 # ---------- putting shapes together ----------
 def smooth_min(*distances, by=0.03):
     out = distances[0]

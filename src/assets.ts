@@ -76,6 +76,8 @@ export interface Pack {
   layers?: Layer[];
   /** around each piece of glass, twelve of them: the way each faces and how far it is */
   planes?: number[];
+  /** what gives light in it: where, how strong, and how far away half of it is left */
+  lamps?: [number, number, number, number, number][];
 }
 interface PackFile {
   parts: { name: string; v: number; lo: number[]; hi: number[]; lods: number[] }[];
@@ -83,16 +85,19 @@ interface PackFile {
   tube?: [number, number, number, number];
   layers?: Layer[];
   planes?: number[];
+  /** Whether every point knows how far the edges around it are: three outer ones, and three inner ones. */
+  edges?: boolean;
+  lamps?: Pack["lamps"];
   data: string;
 }
 
 /** Only the shape of a model, for what is painted in some other way. */
 export const loadShape = (name: string) =>
-  once(`shape ${name}`, async (): Promise<Pick<Pack, "parts" | "solid" | "tube" | "layers" | "planes">> => {
+  once(`shape ${name}`, async (): Promise<Pick<Pack, "parts" | "solid" | "tube" | "layers" | "planes" | "lamps">> => {
     const file = await loadJson<PackFile>(`models/${name}.json`);
     const buffer = await inflate(file.data);
     let at = 0;
-    const take = <T extends Uint16Array | Int8Array>(
+    const take = <T extends Uint16Array | Int8Array | Uint8Array>(
       Kind: { new (b: ArrayBuffer, at: number, n: number): T; BYTES_PER_ELEMENT: number },
       count: number,
     ) => {
@@ -106,6 +111,7 @@ export const loadShape = (name: string) =>
       const uv = take(Uint16Array, v * 2);
       const indices = lods.map((n) => take(Uint16Array, n));
       const packedNormals = take(Int8Array, v * 3);
+      const packedEdges = file.edges && take(Uint8Array, v * 6);
       const positions = new Float32Array(v * 3);
       const normals = new Int8Array(v * 4);
       for (let i = 0; i < v; i++) {
@@ -117,8 +123,16 @@ export const loadShape = (name: string) =>
       const position = new THREE.BufferAttribute(positions, 3);
       const normal = new THREE.BufferAttribute(normals, 4, true);
       const uvs = new THREE.BufferAttribute(uv, 2, true);
+      const edges = [0, 3].map((first) => {
+        const three = new Uint8Array(packedEdges ? v * 4 : 0);
+        if (packedEdges)
+          for (let i = 0; i < v * 3; i++)
+            three[i + Math.floor(i / 3)] = packedEdges[Math.floor(i / 3) * 6 + first + (i % 3)]!;
+        return new THREE.BufferAttribute(three, 4, true);
+      });
       const levels = indices.map((index) => {
         const geometry = new THREE.BufferGeometry();
+        if (packedEdges) geometry.setAttribute("outer", edges[0]!).setAttribute("inner", edges[1]!);
         geometry.setAttribute("position", position);
         geometry.setAttribute("normal", normal);
         geometry.setAttribute("uv", uvs);
@@ -135,7 +149,8 @@ export const loadShape = (name: string) =>
       }
       return { name, geometry: full };
     });
-    return { parts, solid: file.solid, tube: file.tube, layers: file.layers, planes: file.planes };
+    const { solid, tube, layers, planes, lamps } = file;
+    return { parts, solid, tube, layers, planes, lamps };
   });
 export const loadPack = (name: string) =>
   once(`pack ${name}`, async (): Promise<Pack> => {

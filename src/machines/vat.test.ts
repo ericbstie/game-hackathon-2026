@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
+import { MIXER_ROOM } from "../balance";
 import { FULL, TAKES } from "./machine";
 import type { Resource, Some } from "../resources";
-import { ROOM, Vat } from "./vat";
+import { Vat } from "./vat";
 
 const fill = (counts: Some, ...out: Resource[]) => {
   const vat = new Vat(new Set(out));
@@ -35,11 +36,11 @@ test("makes only what may leave", () => {
 });
 
 test("never fills up with one half, so the other can still come in", () => {
-  const vat = fill({ ore: ROOM / 2 });
+  const vat = fill({ ore: MIXER_ROOM / 2 });
   expect(vat.wants("ore", [])).toBe(FULL);
   expect(vat.wants("magma", [])).toBe(TAKES);
-  expect(fill({ ore: ROOM / 2 - 1 }).wants("ore", ["ore"])).toBe(FULL);
-  expect(fill({ obsidian: ROOM }).wants("magma", [])).toBe(FULL);
+  expect(fill({ ore: MIXER_ROOM / 2 - 1 }).wants("ore", ["ore"])).toBe(FULL);
+  expect(fill({ obsidian: MIXER_ROOM }).wants("magma", [])).toBe(FULL);
 });
 
 test("sends out what the filter asks for, and otherwise the bottom first and only what it can't mix", () => {

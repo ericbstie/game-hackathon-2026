@@ -1,14 +1,12 @@
 // What is in a mixing chamber, and what becomes of it.
+import { MIXER_ROOM, MIXING } from "../balance";
 import { missingFor, noCounts, passes, RECIPES, type Resource, RESOURCES, type Sieve, sum } from "../resources";
 import { FULL, TAKES } from "./machine";
 
-export const ROOM = 12;
 /** the most it takes of something that it can mix, so that there is always room for the other half */
-const HALF = ROOM / 2;
+const HALF = MIXER_ROOM / 2;
 /** how many of those stay behind when there is nothing to mix them with, unless you ask for exactly that */
 const KEEP = 3;
-/** seconds to make one */
-const TIME = 1.2;
 const isIngredient = (resource: Resource) => RECIPES.some(({ from }) => from.includes(resource));
 
 export class Vat {
@@ -31,8 +29,8 @@ export class Vat {
   }
   wants(resource: Resource, coming: Resource[]) {
     const same = this.counts[resource] + coming.filter((other) => other === resource).length;
-    const most = isIngredient(resource) ? HALF : ROOM;
-    return this.total + coming.length < ROOM && same < most ? TAKES : FULL;
+    const most = isIngredient(resource) ? HALF : MIXER_ROOM;
+    return this.total + coming.length < MIXER_ROOM && same < most ? TAKES : FULL;
   }
   /** What could leave, from the bottom up. */
   offers() {
@@ -45,7 +43,7 @@ export class Vat {
   /** Returns what it has just made, if it has. */
   mix(dt: number) {
     const { recipe } = this;
-    this.progress = recipe ? this.progress + dt / TIME : 0;
+    this.progress = recipe ? this.progress + dt / MIXING : 0;
     if (!recipe || this.progress < 1) return;
     this.progress = 0;
     for (const resource of recipe.from) this.counts[resource]--;

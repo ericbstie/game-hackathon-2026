@@ -1,6 +1,7 @@
 // The mixing chamber: what its three pipes pour in lies in layers behind glass. Where two of them meet they turn into something
 // new, one lump at a time, and that sinks.
 import * as THREE from "three";
+import { MIXER_ROOM } from "../balance";
 import { asExtra, NOISE } from "../look/paint";
 import { GLINT, wetMaterial } from "../look/wet";
 import { clamp, ease, lerp, TAU, vec } from "../math";
@@ -9,13 +10,15 @@ import { COLOURS, nameOf, noCounts, type Resource } from "../resources";
 import { playAt } from "../sound";
 import { Layers } from "./layers";
 import type { Tank } from "./machine";
-import { ROOM, Vat } from "./vat";
+import { Vat } from "./vat";
 
 /** The sides that its input pipes come up on. */
 export const MIXER_INLETS = [100, 180, 260].map((degrees) => (degrees / 360) * TAU);
 
 // the inside of the glass, as modelled in art/models/mixer.py
 const BOTTOM = 0.885;
+/** how many lumps bring it up to its top; it can hold more than that */
+const BRIM = 12;
 const TOP = 2.17;
 const bowl = (y: number) => 0.715 + 0.13 * (1 - ((y - 1.54) / 0.66) ** 2);
 /** where the pipes pour in: how high, and how far from the middle */
@@ -160,7 +163,7 @@ interface Drop {
 export class Mixer implements Tank {
   eaten = 0;
   readonly sieves = { in: new Set<Resource>(), out: new Set<Resource>() };
-  readonly space = ROOM;
+  readonly space = MIXER_ROOM;
   isOpen = false;
   hasSent = false;
   private readonly vat = new Vat(this.sieves.out);
@@ -200,6 +203,10 @@ export class Mixer implements Tank {
   get counts() {
     return this.vat.counts;
   }
+  /** What is in the pipes on its side, or falling in. */
+  get arriving() {
+    return [...this.rising.map(({ resource }) => resource), ...this.drops.flatMap(({ lump }) => lump ?? [])];
+  }
   get making() {
     return this.vat.recipe;
   }
@@ -220,8 +227,7 @@ export class Mixer implements Tank {
     this.chop = Math.min(1, this.chop + 0.06);
   }
   wants(resource: Resource, coming: Resource[]) {
-    const falling = this.drops.flatMap(({ lump }) => lump ?? []);
-    return this.vat.wants(resource, [...this.rising.map((lump) => lump.resource), ...falling, ...coming]);
+    return this.vat.wants(resource, [...this.arriving, ...coming]);
   }
   take(resource: Resource, input: number) {
     this.eaten++;
@@ -232,9 +238,9 @@ export class Mixer implements Tank {
     if (!this.eaten) return "Connect ore";
     if (!total) return "Empty";
     if (this.making) return `Making ${nameOf(this.making.makes).toLowerCase()}`;
-    if (total >= ROOM) return this.hasSent ? "Full. What is in it has nowhere to go" : "Full. Connect its output";
+    if (total >= MIXER_ROOM) return this.hasSent ? "Full. What is in it has nowhere to go" : "Full. Connect its output";
     if (missing) return `Waiting for ${missing === "ore" && this.counts.ore ? "more ore" : missing}`;
-    return `${total} of ${ROOM}`;
+    return `${total} of ${MIXER_ROOM}`;
   }
   shake(strength: number) {
     const a = Math.random() * TAU;
@@ -276,7 +282,7 @@ export class Mixer implements Tank {
     this.chop *= Math.exp(-dt * 0.75);
     const { total } = this.vat;
     const isEmpty = !total;
-    const wanted = isEmpty ? BOTTOM : BOTTOM + 0.1 + 1.02 * Math.min(1, total / ROOM) ** 0.85;
+    const wanted = isEmpty ? BOTTOM : BOTTOM + 0.1 + 1.02 * Math.min(1, total / BRIM) ** 0.85;
     this.level += (wanted - this.level) * ease(3.2, dt);
     this.spin = lerp(
       this.spin,

@@ -1,4 +1,5 @@
 // Everything that can be built.
+import { COSTS } from "../balance";
 import { MIXER_INLETS } from "../machines/mixer";
 import { PROJECTOR, SOLAR_HITBOXES } from "../machines/solar";
 import { DECK, DOCK } from "../machines/station";
@@ -74,7 +75,7 @@ type Options = Omit<
   Structure,
   "cost" | "ports" | "spouts" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift"
 > &
-  Partial<Pick<Structure, "cost" | "ports" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift">> & {
+  Partial<Pick<Structure, "ports" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift">> & {
     spouts?: (Omit<Spout, "role"> & { role?: Role })[];
   };
 function structure({ spouts = [], ...options }: Options): Structure {
@@ -85,7 +86,7 @@ function structure({ spouts = [], ...options }: Options): Structure {
     return { at: [x / options.scale, y / options.scale, z / options.scale] as XYZ, out, role };
   });
   return {
-    cost: {},
+    cost: COSTS[options.id],
     ports,
     heights: [0.4, lift + 0.6],
     girth: 1.15,
@@ -139,7 +140,6 @@ export const STRUCTURES = [
   structure({
     id: "drill",
     name: "Ore drill",
-    cost: { dense: 2 },
     place: "outcrop",
     where: "an ore deposit",
     scale: 1.6,
@@ -219,7 +219,6 @@ export const STRUCTURES = [
   structure({
     id: "mixer",
     name: "Mixing chamber",
-    cost: { dense: 15 },
     place: "open",
     where: "open, level ground",
     scale: 2.4,

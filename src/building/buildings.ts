@@ -1,6 +1,7 @@
 // Everything that stands on the planets, and what happens when something is built or removed.
 import * as THREE from "three";
 import { setLevel } from "../assets";
+import { DIGGING } from "../balance";
 import type { Dust } from "../effects";
 import { Filter } from "../machines/filter";
 import { isTank, type Machine, type Source } from "../machines/machine";
@@ -22,8 +23,6 @@ import { BuildEffects } from "./effects";
 import type { StructureModel } from "./models";
 import type { Body, Structure } from "./structures";
 
-/** seconds between two lumps of a machine that digs something up */
-const DIGGING = 2.4;
 /** the top of the chimney of the extractor, in model units, and how thick its smoke is */
 const CHIMNEY = vec(-0.19, 2.1, -0.19);
 const CHIMNEY_SMOKE = 3.6;

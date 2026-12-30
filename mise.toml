@@ -29,6 +29,19 @@ dir = "art"
 tools = { "pypi:uv" = "0.14.0" }
 run = "uv run planet.py"
 
+[tasks.art-slabs]
+description = "Model the slabs of the marble world"
+depends = ["install"]
+dir = "art"
+tools = { "pypi:uv" = "0.14.0" }
+run = "uv run slabs.py"
+
+[tasks.art-marble]
+description = "Paint the marble that the slabs are made of"
+dir = "art"
+tools = { "pypi:uv" = "0.14.0" }
+run = "uv run marble.py"
+
 [tasks.art-sky]
 description = "Paint the universe around it"
 dir = "art"

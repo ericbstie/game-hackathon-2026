@@ -20,10 +20,10 @@ def metres(d, centre, radius):
     return np.arccos(np.clip(d @ centre, -1, 1)) * radius
 
 
-def level(d, height, places, radius, near, far):
-    """The height, made level around these places, so that a machine can stand there."""
+def level(d, height, places, radius):
+    """The height, made level up to `near` metres around these places, so that a machine can stand there."""
     out = height(d)
-    for centre in places:
+    for centre, near, far in places:
         flat = 1 - smooth(near, far, metres(d, centre, radius))
         out = out * (1 - flat) + height(centre[None])[0] * flat
     return out.astype(F)

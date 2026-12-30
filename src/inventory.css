@@ -206,6 +206,11 @@
   font-size: 32px;
   font-variant-numeric: tabular-nums;
 }
+/* the frame lies over the bottom of the lowest one */
+.inventory .layers button:not(.none, :has(~ button:not(.none))) {
+  min-height: 62px;
+  padding-bottom: 14px;
+}
 /* a wave on top of each layer, a little lighter */
 .inventory .layers button::before {
   content: "";

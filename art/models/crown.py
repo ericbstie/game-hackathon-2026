@@ -62,4 +62,4 @@ for k in range(COUNT):
         angle = k * 2 * np.pi / COUNT + sweep - 0.25 * thick / out
         edge.append((0.9 * np.sin(angle), float(y), 0.9 * np.cos(angle)))
     x, _, z = edge[len(edge) // 2]
-    model.line("blades", edge, tuple(-unit(vec(x, 0, z))), 0.011, "#c9b4ff")
+    model.line("blades", edge, tuple(-unit(vec(x, 0, z))), 0.011, "#e6d8ee")

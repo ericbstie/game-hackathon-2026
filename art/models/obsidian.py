@@ -1,46 +1,54 @@
-"""A lump of obsidian, as you carry it: volcanic glass that broke into blades."""
+"""A lump of obsidian, as you carry it. Volcanic glass breaks in scoops, like a shell: each has rings around the spot
+where it was struck, and where two scoops meet the edge is as sharp as a razor."""
 
 from kit import *
 
-model = Model((-0.85, -0.65, -0.8), (0.85, 1.15, 0.8), pixels=1024, ships=512, levels=(2000, 800, 300), crisp=True)
+model = Model((-1.15, -1.0, -0.85), (1.05, 1.2, 0.85), pixels=1024, ships=512, levels=(2600, 900, 320), crisp=True)
 
 
-def blade(seed, foot, way, long, wide):
-    """A splinter with a sharp tip: flat sides at odd angles, and a slanted break."""
-    random = np.random.default_rng(seed)
-    turn = facing(way, (0, 0, 1))
-    sides = 5
-    angles = (np.arange(sides) + random.uniform(-0.28, 0.28, sides)) * 2 * np.pi / sides
-    out = wide * random.uniform(0.75, 1.15, sides)
-    lean = random.uniform(0.16, 0.42, sides)
-    tip = random.uniform(0.32, 0.62, 3)
+def scoop(way, deep, wide, struck, rings=0.0032):
+    """Takes a hollow out of the side that faces `way`. `struck` is where the rings start, `wide` how round it is."""
+    way = unit(vec(*way))
+    middle = way * (deep + wide)
+    struck = vec(*struck)
 
     def shape(p):
-        x, y, z = ((p - vec(*foot)) @ turn).T
-        d = np.maximum(-z - 0.25, z - long)
-        for a, far, slope in zip(angles, out, lean):
-            d = np.maximum(d, (np.cos(a) * x + np.sin(a) * y + slope * (z / long) * wide - far) * 0.97)
-        for k, steep in enumerate(tip):
-            a = angles[0] + k * 2.2
-            d = np.maximum(d, ((np.cos(a) * x + np.sin(a) * y) + (z - long) * steep) * 0.88)
-        return d
+        far = length(p - struck)
+        ripple = rings * np.sin(far * 38 + 1.5 * noise(p, 2.2, 5)) * np.clip(far * 2.2, 0.15, 1)
+        return length(p - middle) - wide + ripple
 
     return shape
 
 
-blades = union(
-    blade(1, (0, -0.25, 0), (0.08, 1, 0.05), 1.36, 0.31),
-    blade(2, (0.16, -0.30, 0.10), (0.62, 1, 0.22), 1.06, 0.27),
-    blade(3, (-0.18, -0.28, 0.06), (-0.66, 1, 0.24), 0.98, 0.27),
-    blade(6, (0.06, -0.30, 0.20), (0.22, 0.75, 0.80), 0.80, 0.24),
-    blade(9, (-0.10, -0.32, 0.22), (-0.75, 0.42, 0.85), 0.62, 0.21),
-    blade(5, (0.0, -0.28, -0.18), (0.10, 1, -0.75), 0.94, 0.26),
-)
+def core(p):
+    """An axe head: thick at the foot, thin along its edge, and pointed."""
+    x, y, z = p.T
+    up, down = np.clip((y + 0.2) / 1.32, 0, None), np.clip((-0.2 - y) / 0.8, 0, None)
+    return (np.hypot((x + 0.16 * y) / 0.74, z / 0.56) - 1 + up**1.35 + down**2.6) * 0.38
 
 
-def broken_off(p):
-    """Where it came loose from the ground."""
-    return np.maximum(blades(p), -0.42 - p[:, Y] + 0.12 * p[:, X])
+SCOOPS = [
+    scoop((-0.32, 0.36, 1.0), 0.235, 1.30, (-0.35, 0.95, 0.2)),
+    scoop((0.95, 0.42, 0.66), 0.300, 0.95, (0.25, 0.95, 0.1)),
+    scoop((0.42, -0.50, 1.0), 0.330, 0.75, (0.66, -0.20, 0.3)),
+    scoop((-1.0, -0.06, 0.50), 0.400, 0.85, (-0.45, 0.50, 0.1)),
+    scoop((-0.50, -0.90, 0.75), 0.480, 0.65, (-0.60, -0.35, 0.3)),
+    scoop((0.72, 1.0, -0.05), 0.560, 0.95, (0.60, 0.40, 0.0)),
+    scoop((-0.95, 0.85, 0.05), 0.590, 0.90, (-0.60, 0.40, 0.0)),
+    scoop((0.25, 0.30, -1.0), 0.230, 1.20, (0.30, 0.90, -0.1)),
+    scoop((-0.75, -0.15, -0.9), 0.320, 0.85, (-0.55, 0.35, -0.2)),
+    scoop((0.9, -0.5, -0.5), 0.430, 0.65, (0.60, 0.05, -0.2)),
+    scoop((0.1, -1.0, -0.1), 0.700, 0.90, (0.45, -0.70, 0.0)),
+]
 
 
-model.part("blades", broken_off, "obsidian", 1100, 0.010)
+def lump(p):
+    """Leaning over, so that it fills a square picture."""
+    p = p @ turned((0, 0, 1), 24) / vec(1.2, 0.98, 1.1)
+    out = core(p)
+    for hollow in SCOOPS:
+        out = np.maximum(out, -hollow(p))
+    return out
+
+
+model.part("lump", lump, "obsidian", 2600, 0.010)

@@ -1,6 +1,7 @@
 // Everything that stands on the planets, and what happens when something is built or removed.
 import * as THREE from "three";
 import { setLevel } from "../assets";
+import { DIGGING } from "../balance";
 import type { Dust } from "../effects";
 import { Filter } from "../machines/filter";
 import { isTank, type Machine, type Source } from "../machines/machine";
@@ -8,8 +9,10 @@ import { Mixer } from "../machines/mixer";
 import { SolarStation } from "../machines/solar";
 import { Station } from "../machines/station";
 import { Store } from "../machines/store";
+import { Teleporter } from "../machines/teleporter";
 import { vec } from "../math";
 import { Pipes } from "../pipes/pipes";
+import type { Resource } from "../resources";
 import { playAt } from "../sound";
 import { Hull } from "../world/hitbox";
 import { Orbit } from "../world/orbit";
@@ -20,8 +23,6 @@ import { BuildEffects } from "./effects";
 import type { StructureModel } from "./models";
 import type { Body, Structure } from "./structures";
 
-/** seconds between two lumps of a machine that digs something up */
-const DIGGING = 2.4;
 /** the top of the chimney of the extractor, in model units, and how thick its smoke is */
 const CHIMNEY = vec(-0.19, 2.1, -0.19);
 const CHIMNEY_SMOKE = 3.6;
@@ -37,6 +38,8 @@ export interface Seat {
 export class Buildings {
   readonly all: Building[] = [];
   readonly pipes: Pipes;
+  /** something was sent to you */
+  onTeleport = (_: Resource) => {};
   private readonly effects: BuildEffects;
   private time = 0;
 
@@ -116,6 +119,8 @@ export class Buildings {
         return new Mixer(model);
       case "store":
         return new Store(model);
+      case "teleporter":
+        return new Teleporter((resource) => this.onTeleport(resource));
       case "station":
         return new Station(model, this.dust, (bodies) => this.harden(building, bodies));
       case "solar":

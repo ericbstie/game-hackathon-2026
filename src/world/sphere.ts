@@ -1,5 +1,6 @@
 // The Dyson sphere: hexagons of light around the sun, which the solar station projects one by one.
 import * as THREE from "three";
+import { PACE } from "../balance";
 import { vec } from "../math";
 import { BODY, type Obstacle } from "./hitbox";
 import { SUN_AT, SUN_RADIUS } from "./sun";
@@ -58,8 +59,6 @@ export const SPHERE_RADIUS = 120;
 export const CELLS = honeycomb(6);
 /** Closed hexagons are solid from here to here, in metres from the middle of the sun, seams included. */
 const SOLID = { from: 118.6, to: 120.6 };
-/** hexagons a second */
-const PACE = 3;
 
 export class DysonSphere implements Obstacle {
   /** where the light of the projector comes from, while there is one */

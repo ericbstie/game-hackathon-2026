@@ -98,10 +98,10 @@
   stroke: #fff3d6;
   stroke-width: 5;
 }
-.circle .on image {
+.circle .on image:not(.coin) {
   transform: scale(1.16);
 }
-.circle .spent image {
+.circle .spent image:not(.coin) {
   opacity: 0.35;
 }
 .circle div {
@@ -116,11 +116,30 @@
 .circle b {
   font: 900 clamp(19px, 3.4vmin, 27px) / 1.05 var(--title);
 }
-.circle span {
+.circle span:not(.price) {
   font-size: 14px;
   opacity: 0.8;
   margin-top: 6px;
-  padding: 0 6px;
+  padding: 0 12px;
+  text-wrap: balance;
+}
+.circle p {
+  margin: 4px 0 -2px;
+  font-size: 24px;
+}
+.circle text {
+  font: 900 21px/1 var(--title);
+  fill: var(--ink);
+  transition: fill 0.08s;
+}
+.circle .short text {
+  fill: #ff8b7c;
+}
+.circle .on text {
+  fill: var(--night);
+}
+.circle .on.short text {
+  fill: #b3261a;
 }
 
 .bar {
@@ -129,39 +148,25 @@
   bottom: max(14px, 2.4vh);
   transform: translateX(-50%);
   display: flex;
-}
-.bar ol {
-  display: flex;
   gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-/* the hairline between the tools and what you carry */
-.bar ol + ol {
-  margin-left: 16px;
-  padding-left: 16px;
-  background: linear-gradient(var(--brass) 0 0) left / 1px 70% no-repeat;
-  counter-reset: slot 2;
 }
 .bar li {
   counter-increment: slot;
   position: relative;
   width: 78px;
   height: 78px;
-  border: 2px solid #c39a5a4d;
+  border: 2px solid #c39a5a88;
   border-radius: 16px;
-  background: #1d1430a6;
+  background: #1d1430d9;
   font: 700 14px/1 var(--text);
   display: grid;
   justify-items: center;
   align-content: end;
   gap: 1px;
   padding-bottom: 7px;
-}
-.bar li:has(img) {
-  border-color: #c39a5a88;
-  background: #1d1430d9;
 }
 .bar li::before {
   content: counter(slot);
@@ -174,17 +179,10 @@
   width: 50px;
   height: 50px;
 }
-.stuff {
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--stuff) 45%, white), var(--stuff) 60%, #0000);
-}
 .bar b {
   position: absolute;
   right: 7px;
   top: 5px;
-  font: 900 18px/1 var(--title);
-  text-shadow:
-    0 0 4px var(--night),
-    0 0 4px var(--night);
 }
 .bar svg {
   display: block;
@@ -199,9 +197,6 @@
   color: var(--night);
   border-color: #fff;
 }
-.bar .on b {
-  text-shadow: none;
-}
 
 .mouse {
   position: absolute;
@@ -215,12 +210,6 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   filter: drop-shadow(0 1px 2px var(--night)) drop-shadow(0 0 5px var(--night));
-}
-/* next to the bar there is no room for it */
-@media (max-width: 1080px) {
-  .mouse {
-    bottom: calc(max(14px, 2.4vh) + 98px);
-  }
 }
 .mouse .body {
   fill: #1d1430d9;

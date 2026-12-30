@@ -19,8 +19,8 @@ export interface StructureModel {
 }
 
 /** The painted model of a structure with its moving part, its pipe entries and what you see behind its glass. */
-export async function loadStructure({ id, moving, spouts, scale }: Structure): Promise<StructureModel> {
-  const [{ model, solid }, part] = await Promise.all([loadModel(id), moving && loadModel(moving.model)]);
+export async function loadStructure({ id, model: standIn, moving, spouts, scale }: Structure): Promise<StructureModel> {
+  const [{ model, solid }, part] = await Promise.all([loadModel(standIn ?? id), moving && loadModel(moving.model)]);
   if (moving && part) {
     part.model.position.set(...moving.at);
     part.model.userData.spin = moving.spin;

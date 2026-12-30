@@ -6,38 +6,49 @@ import { Filter } from "./machines/filter";
 import { Mixer } from "./machines/mixer";
 import { SolarStation } from "./machines/solar";
 import { Station } from "./machines/station";
+import { Teleporter } from "./machines/teleporter";
 import type { Planet } from "./world/planet";
 import { SPHERE_RADIUS } from "./world/sphere";
 import { SUN_AT, SUN_RADIUS } from "./world/sun";
 
+const machines = <T>({ buildings }: Game, kind: new (...rest: never[]) => T) =>
+  buildings.all.flatMap(({ machine }) => (machine instanceof kind ? [machine] : []));
+const drills = ({ buildings }: Game) => buildings.all.filter(({ structure }) => structure.gives).length;
+
 /** One at a time, until each is done. */
 const TIPS: [words: string, isDone: (game: Game) => boolean][] = [
   ["<kbd>1</kbd> takes out the builder tool, then click to choose", ({ builder }) => !!builder.pick],
-  ["Find the glowing spot it fits on", ({ buildings }) => buildings.all.length > 0],
-  ["Now put down a universe filter", (game) => filters(game).length > 0],
-  ["<kbd>2</kbd> Lay a pipe from the machine to the filter", ({ buildings }) => buildings.pipes.network.runs.size > 0],
-  ["Keep going until the pipe reaches the filter", (game) => filters(game).some(({ machine }) => machine!.eaten)],
+  ["Put an ore drill on a glowing deposit", (game) => drills(game) > 0],
+  ["Put down a mixing chamber", (game) => machines(game, Mixer).length > 0],
+  [
+    "<kbd>2</kbd> Lay a pipe from the drill to the mixing chamber",
+    (game) => machines(game, Mixer).some(({ eaten }) => eaten),
+  ],
+  [
+    "Two ore make one dense ore. Pipe it into a teleporter",
+    (game) => machines(game, Teleporter).some(({ eaten }) => eaten),
+  ],
+  ["Everything it gets is yours to build with. Put a drill on another deposit", (game) => drills(game) > 1],
   ["<kbd>Space</kbd> hold to lift off", ({ player }) => player.did.fly],
   [
     "<kbd>W</kbd> flies where you look, <kbd>Shift</kbd> goes faster, let go to land",
     ({ player }) => player.did.travel && player.air > 4,
   ],
-  ["Put down a mixing chamber and pipe ore and magma into it", ({ did }) => did.mix],
   [
-    "Press <kbd>E</kbd> at the mixing chamber and let only obsidian out",
-    ({ buildings }) => buildings.all.some(({ machine }) => machine instanceof Mixer && machine.sieves.out.size),
+    "Save up for a magma extractor. It goes on a volcano",
+    ({ buildings }) => buildings.all.some(({ structure }) => structure.id === "extractor"),
   ],
-  ["Pipe the obsidian into a storage tank and press <kbd>E</kbd> to look inside", ({ did }) => did.look],
+  ["Ore and magma make obsidian. Pipe it into a teleporter", ({ bag }) => bag.counts.obsidian > 0],
+  [
+    "Put down a universe filter and pipe something into it",
+    (game) => machines(game, Filter).some(({ eaten }) => eaten),
+  ],
   [
     "Put down a space station and pipe something into its dock",
-    ({ buildings }) => buildings.all.some(({ machine }) => machine instanceof Station && machine.eaten),
+    (game) => machines(game, Station).some(({ eaten }) => eaten),
   ],
-  [
-    "Fly to the sun with a solar station and put it in orbit",
-    ({ buildings }) => buildings.all.some(({ machine }) => machine instanceof SolarStation),
-  ],
+  ["Fly to the sun with a solar station and put it in orbit", (game) => machines(game, SolarStation).length > 0],
 ];
-const filters = ({ buildings }: Game) => buildings.all.filter(({ machine }) => machine instanceof Filter);
 
 export class Hud {
   private readonly tip = document.querySelector<HTMLElement>("#tip")!;

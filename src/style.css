@@ -3,6 +3,7 @@
 @import "@fontsource/londrina-solid/900.css";
 @import "./building/hud.css";
 @import "./inventory.css";
+@import "./overlay.css";
 
 :root {
   color-scheme: dark;

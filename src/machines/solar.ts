@@ -1,6 +1,7 @@
 // The solar station: it goes around the sun and projects the Dyson sphere around it. A carrier comes alongside, and what is in
 // it is pumped out while the sphere grows. Nothing is delivered to it yet, so the sphere never waits for that.
 import * as THREE from "three";
+import { HEXAGONS } from "../balance";
 import { clamp, ease, TAU, vec, type XYZ, Y } from "../math";
 import { COLOURS, type Resource } from "../resources";
 import { playAt } from "../sound";
@@ -38,10 +39,9 @@ const REST = 0.4;
 const REACH = 0.7;
 /** where the carrier comes from, in metres from where it parks */
 const FROM = vec(95, 40, -60);
-/** seconds the projector takes to turn to the sun, metres a second in the arm, and the hexagons that one lump is good for */
+/** seconds the projector takes to turn to the sun, and metres a second in the arm */
 const TURN = 1.8;
 const SPEED = 5;
-const EACH = 6;
 
 const turned = (axis: THREE.Vector3, angle: number) => new THREE.Quaternion().setFromAxisAngle(axis, angle);
 const box = (at: XYZ, half: XYZ, turn = new THREE.Quaternion()): Hitbox => ({ at, half, turn: turn.toArray() });
@@ -250,7 +250,7 @@ export class SolarStation implements Machine {
   /** Lumps go from the carrier through the arm for as long as the sphere grows. The first one wakes the projector. */
   private pump(dt: number) {
     if (!this.isDocked) return;
-    if (this.pumped * EACH <= this.sphere.count && !this.sphere.isComplete) {
+    if (this.pumped * HEXAGONS <= this.sphere.count && !this.sphere.isComplete) {
       const resource = this.hold.take(0.4);
       if (resource) this.lumps.push({ resource, s: this.arm.length });
       this.pumped++;

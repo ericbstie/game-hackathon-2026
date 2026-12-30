@@ -2,7 +2,7 @@
 import * as THREE from "three";
 
 /** In the order they settle, from the bottom up. */
-export const CSS = { obsidian: "#6238c4", magma: "#ff8436", ore: "#35ded4", steam: "#c9b8f0" };
+export const CSS = { obsidian: "#6238c4", dense: "#2f6fe4", magma: "#ff8436", ore: "#35ded4", steam: "#c9b8f0" };
 export type Resource = keyof typeof CSS;
 export const RESOURCES = Object.keys(CSS) as Resource[];
 export const COLOURS = Object.fromEntries(
@@ -12,17 +12,34 @@ export type Counts = Record<Resource, number>;
 export const noCounts = () => Object.fromEntries(RESOURCES.map((resource) => [resource, 0])) as Counts;
 export const sum = (counts: Counts) => RESOURCES.reduce((total, resource) => total + counts[resource], 0);
 
-export const nameOf = (resource: Resource) => resource[0]!.toUpperCase() + resource.slice(1);
+export const nameOf = (resource: Resource) =>
+  resource === "dense" ? "Dense ore" : resource[0]!.toUpperCase() + resource.slice(1);
 
-/** One of each makes one of something else. */
+/** Some of a few resources, such as a price. */
+export type Some = Partial<Counts>;
+export const entriesOf = (some: Some) =>
+  RESOURCES.flatMap((resource) => (some[resource] ? [[resource, some[resource]] as const] : []));
+/** What is still missing from `counts` to have all of `some`. */
+export const shortOf = (counts: Counts, some: Some): Some =>
+  Object.fromEntries(
+    entriesOf(some)
+      .map(([resource, count]) => [resource, count - counts[resource]] as const)
+      .filter(([, short]) => short > 0),
+  );
+
+/** Two lumps make one of something else. */
 export interface Recipe {
   from: [Resource, Resource];
   makes: Resource;
 }
-export const RECIPES: Recipe[] = [{ from: ["ore", "magma"], makes: "obsidian" }];
-/** What can be made of what is there. */
-export const recipeFor = (counts: Counts) =>
-  RECIPES.find(({ from }) => from.every((resource) => counts[resource] >= 1));
+/** The first ones go first. */
+export const RECIPES: Recipe[] = [
+  { from: ["ore", "magma"], makes: "obsidian" },
+  { from: ["ore", "ore"], makes: "dense" },
+];
+/** What a recipe still needs, one entry for each lump. */
+export const missingFor = ({ from: [a, b] }: Recipe, counts: Counts) =>
+  [a, b].filter((resource, i) => counts[resource] < (i && a === b ? 2 : 1));
 
 /** The filter of an entry: what may pass. Nothing chosen means that everything may. */
 export type Sieve = Set<Resource>;

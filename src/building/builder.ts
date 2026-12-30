@@ -152,6 +152,7 @@ export class Builder {
     this.circle.close();
     if (tool === this.tool) return;
     this.tool = tool;
+    this.pick = null;
     this.stopRemoving();
     this.seat = null;
     this.pipeTool.stop();

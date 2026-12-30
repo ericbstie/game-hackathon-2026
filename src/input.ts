@@ -11,11 +11,16 @@ const NOTCH = 45;
 const COOLDOWN = 1300;
 /** a mouse let go of this soon wasn't let go of by you, in milliseconds */
 const TOO_SOON = 200;
+/** a step back this soon after the last one is still the same press of Esc, in milliseconds */
+const SAME_PRESS = 100;
+/** a page around the game that takes the keyboard this soon after Esc does so because of it, in milliseconds */
+const TAKEN = 1000;
 
 export class Input {
   private isLocked = false;
   private canLock = false;
   private lockedAt = 0;
+  private steppedAt = -Infinity;
   private isMuted = false;
   /** Esc is down: the browser would take a locked mouse away again */
   private isEscaping = false;
@@ -43,7 +48,7 @@ export class Input {
     addEventListener("blur", () => {
       game.keys.clear();
       this.isEscaping = false;
-      if (this.isLoose) this.pause();
+      if (game.isPlaying && !game.inventory.isOpen) this.leave();
     });
     addEventListener("contextmenu", (event) => event.preventDefault());
     document.addEventListener("mouseup", ({ button }) => {
@@ -56,7 +61,6 @@ export class Input {
     document.addEventListener("pointerlockchange", () => this.lockChanged());
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden || !game.isPlaying) return;
-      document.exitPointerLock();
       this.pause();
     });
   }
@@ -75,12 +79,20 @@ export class Input {
   private pause() {
     const { inventory, keys, builder } = this.game;
     this.setPlaying(false);
+    document.exitPointerLock();
     inventory.close();
     keys.clear();
     builder.release();
     builder.closeCircle();
     this.playButton.textContent = "Keep playing";
     this.playButton.focus({ preventScroll: true });
+  }
+  /** The keys go somewhere else now. */
+  private leave() {
+    if (performance.now() - this.steppedAt > TAKEN) return this.pause();
+    // a page around the game may listen to Esc too, and then the game takes the keyboard back
+    setTimeout(() => focus());
+    setTimeout(() => document.hasFocus() || this.pause(), SAME_PRESS);
   }
   private setPlaying(isPlaying: boolean) {
     this.game.isPlaying = isPlaying;
@@ -98,9 +110,11 @@ export class Input {
       this.canLock = true;
       this.lockedAt = performance.now();
       this.canvas.style.cursor = "none";
+      // it was on its way when you opened something that needs the mouse
+      if (this.game.inventory.isOpen) document.exitPointerLock();
     } else if (wasLocked && this.game.isPlaying && !this.game.inventory.isOpen) {
       // the browser keeps Esc to itself while the mouse is locked, so this is how you notice it
-      if (!document.hasFocus()) this.pause();
+      if (!document.hasFocus()) this.leave();
       // a busy Chrome sometimes locks the mouse after Esc and takes it away again at once
       else if (performance.now() - this.lockedAt > TOO_SOON) this.escape();
     }
@@ -108,8 +122,11 @@ export class Input {
   /** One step back, and a pause when there is nothing left to step back from. */
   private escape() {
     const { inventory, builder } = this.game;
+    const now = performance.now();
+    if (now - this.steppedAt < SAME_PRESS) return;
+    this.steppedAt = now;
     if (inventory.isOpen) inventory.close();
-    else if (!builder.back()) return this.pause();
+    else if (!builder.back()) this.pause();
     setTimeout(() => this.isLoose && this.lock(), COOLDOWN);
   }
 

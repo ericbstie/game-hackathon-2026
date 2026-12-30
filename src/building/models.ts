@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Outline } from "../assets";
 import { loadModel, takePictures } from "../look/paint";
+import { fitEngine } from "../machines/engine";
 import { fitMixer } from "../machines/mixer";
 import { fitSolar } from "../machines/solar";
 import { fitStation } from "../machines/station";
@@ -35,6 +36,7 @@ export async function loadStructure({ id, moving, spouts, scale }: Structure): P
     Object.assign(mesh.userData, { length, inlet: spout.inlet });
     model.add(mesh);
   }
+  if (id === "fastdrill") fitEngine(model, (await loadModel("cap")).model);
   if (id === "mixer") fitMixer(model);
   if (id === "store") fitStore(model);
   if (id === "teleporter") fitTeleporter(model, (await loadModel("halo")).model);

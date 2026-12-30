@@ -21,7 +21,9 @@ export class Layers {
         c=mix(c,vec3(1.,.60,.10),1.-smoothstep(.035,.075,abs(a-.5))); return mix(c,vec3(.075,.018,.040),smoothstep(.63,.655,a+.10*(b-.5))); }
       if(k==${RESOURCES.indexOf("ore")}){ // splinters of glass, each in a colour of the rainbow
         vec3 split=.5+.5*cos(6.2832*(floor((a*2.6+b*.8)*11.)/11.+vec3(0.,.33,.67))); return mix(mix(c*.86,split,.62*smoothstep(.40,.46,b)),vec3(1.),smoothstep(.66,.69,b)); }
-      if(k==${RESOURCES.indexOf("dense")}) return mix(mix(c,c*.45,smoothstep(.50,.53,a)),vec3(.50,.82,1.),(1.-smoothstep(.012,.030,abs(n3(q*vec3(2.6,2.6,2.)+80.)-.5)))*step(.45,b)); // blocks with lit edges
+      if(k==${RESOURCES.indexOf("dense")}){ // blocks with lit edges, and streaks of light over some of them
+        float deep=smoothstep(.50,.53,a), gloss=abs(fract(dot(q,vec3(.9,.7,.5))*1.1)-.5); c=mix(mix(c,c*.6,deep),vec3(.45,.86,1.),.75*deep*(1.-smoothstep(.05,.065,gloss)));
+        return mix(c,vec3(.82,.96,1.),max(smoothstep(.69,.70,b),step(.47,b)*(1.-smoothstep(.012,.026,abs(n3(q*vec3(2.6,2.6,2.)+80.)-.5))))); }
       if(k==${RESOURCES.indexOf("obsidian")}) return mix(c,vec3(.52,.36,1.),(1.-smoothstep(.015,.035,abs(n3(q*vec3(3.,3.,1.6)+60.)-.5)))*step(.52,b)); // light on edges of glass
       return mix(c,vec3(1.,.96,1.),.6*smoothstep(.56,.62,a)); }`;
 

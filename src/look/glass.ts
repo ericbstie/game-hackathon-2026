@@ -26,7 +26,7 @@ vec3 rainbow(float t){ vec3 c=clamp(1.5-abs(4.*t-vec3(1.,2.,3.)),0.,1.); c.r+=.4
 
 const FRAGMENT = (pieces: number) => /* glsl */ `
 uniform vec4 planes[${pieces * SIDES}]; uniform samplerCube sky; uniform sampler2D behind; uniform vec2 size;
-uniform mat4 modelMatrix, modelViewMatrix, projectionMatrix; uniform vec3 sun, body; uniform vec2 bend; uniform float rough, film;
+uniform mat4 modelMatrix, modelViewMatrix, projectionMatrix; uniform vec3 sun, body, core; uniform vec2 bend; uniform float rough, film, line;
 varying vec3 at, eye; varying vec2 which; ${NOISE} ${RAINBOW}
 
 // where a ray leaves the piece that it is in, and through which side
@@ -87,7 +87,10 @@ void main(){
     light+=colour*around(o,d);
   }
   light/=all; float grey=dot(light,vec3(.3,.55,.15)); light=max(mix(vec3(grey),light,2.1),0.);
-  light*=exp(-body*deep);
+  // what shines from inside is brightest up and to the left, with two streaks of light over the side in front
+  float lit=dot(n,vec3(-.24,.70,.60))+.55*dot(at,vec3(-.5,.8,.2)), band=dot(at,vec3(.80,.58,-.1))+.03*stroke;
+  light=light*exp(-body*deep)+core*(.12+1.35*smoothstep(-.35,.85,lit))+vec3(.04,.50,.22)*core.b*smoothstep(.45,1.05,lit);
+  light=mix(light,vec3(.80,.95,1.),step(.01,core.b)*step(.5,facing)*.8*(ring(band,.15,.075)+ring(band,.31,.03)));
   // every side has a film on it that lets another colour through from every angle, sometimes only faintly
   vec3 lean=vec3(h3(vec3(piece,face,1.)),h3(vec3(piece,face,2.)),h3(vec3(piece,face,3.)))*2.-1.+n*.5, u=v+.25*(m-n);
   float hue=dot(u,lean)*2.6+lean.x*3., much=mix(.3,1.,smoothstep(.25,.75,.5+.5*cos(6.2832*(dot(u,lean.yzx)*1.6+lean.y*3.))));
@@ -102,7 +105,7 @@ void main(){
   light=mix(light,swept.rgb*1.25,swept.a*.8*film); light=mix(light,vec3(1.2),smoothstep(.968,.984,s)*.85*film);
   float most=max(light.r,max(light.g,light.b)); light*=mix(1.,1.2/max(1.2,most),.65); // bright, but not burnt out
   // its edges: light where they face the sun, with a rainbow beside them that comes and goes
-  float near=edge(piece,face,at,beyond), sunny=smoothstep(-.1,.75,dot(normalize(n+beyond),normalize(sun*mat3(modelMatrix)))), wide=max(.0028+.004*patch_,.9*fwidth(near));
+  float near=edge(piece,face,at,beyond), sunny=smoothstep(-.1,.75,dot(normalize(n+beyond),normalize(sun*mat3(modelMatrix)))), wide=max(.0028+.004*patch_,line*fwidth(near));
   float fringe=.022+.06*patch_; light+=rainbow(clamp((near-wide)/fringe,0.,1.))*smoothstep(1.,.75,(near-wide)/fringe)*step(wide,near)*(.10+.55*smoothstep(.45,.75,patch_));
   light=mix(light,vec3(1.,.98,.92),smoothstep(wide,wide*.6,near)*mix(.30,1.,sunny));
   gl_FragColor=vec4(light,1.);
@@ -211,15 +214,17 @@ function castMesh(geometry: THREE.BufferGeometry, planes: number[]) {
   return mesh;
 }
 
-/** Stars that a brush put on some of the corners of a deposit. Each only shows from a few sides, so they come and go as you pass. */
+/** Stars that a brush put on some of the corners. */
 const GLINT = {
   vertex: /* glsl */ `
-attribute vec4 luck; varying vec2 at; varying vec3 own;
+attribute vec4 luck; uniform bool always; varying vec2 at; varying vec3 own;
 void main(){ vec3 eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz, lean=normalize(luck.xyz*2.-1.);
-  float bright=pow(max(0.,cos(dot(normalize(eye-position),lean)*4.5+luck.w*6.2832)),9.);
+  float bright=always?1.:pow(max(0.,cos(dot(normalize(eye-position),lean)*4.5+luck.w*6.2832)),9.);
   at=uv*2.-1.; own=vec3(luck.w,bright,luck.x);
   vec4 p=modelViewMatrix*vec4(position,1.); float wide=length(modelMatrix[0].xyz)*bright*(.10+.16*luck.y*luck.y);
-  wide=max(wide,-p.z*.012*bright); p.z+=wide+.05; p.xy+=at*wide; gl_Position=projectionMatrix*p; }`,
+  wide=max(wide,-p.z*.012*bright);
+  // in front of the glass around its corner
+  vec4 nearer=projectionMatrix*(p+vec4(0.,0.,wide+.05,0.)); p.xy+=at*wide; gl_Position=projectionMatrix*p; gl_Position.z=nearer.z/nearer.w*gl_Position.w; }`,
   fragment: /* glsl */ `
 varying vec2 at; varying vec3 own; ${NOISE} ${RAINBOW}
 void main(){ float turn=(own.x-.5)*.5; vec2 q=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*at;
@@ -233,16 +238,12 @@ void main(){ float turn=(own.x-.5)*.5; vec2 q=mat2(cos(turn),-sin(turn),sin(turn
   #include <colorspace_fragment>
   gl_FragColor=vec4(gl_FragColor.rgb*star+vec3(1.,.97,.9)*glow*own.y,star); }`,
 };
-function glints(geometry: THREE.BufferGeometry) {
-  // the top of every piece, and the corner of it that is furthest from there
-  const corners = [...pointsOf(geometry).values()].flatMap((points) => {
-    const top = points.reduce((a, b) => (b.y > a.y ? b : a));
-    const high = points.filter(({ y }) => y > top.y * 0.45);
-    return [top, high.reduce((a, b) => (b.distanceTo(top) > a.distanceTo(top) ? b : a))];
-  });
+/** Each only shows from a few sides, so they come and go as you pass, unless they shine `always`. */
+function glints(corners: THREE.Vector3[], always = false) {
   const [position, uv, luck, index] = [[], [], [], []] as number[][] as [number[], number[], number[], number[]];
   corners.forEach((p, i) => {
-    const own = [1, 2, 3, 4].map((k) => (Math.sin(i * 12.9 + k * 78.2) * 43758.5) % 1).map(Math.abs);
+    const random = (k: number) => Math.abs((Math.sin(i * 12.9 + k * 78.2) * 43758.5) % 1);
+    const own = always ? [0, 1.2 - i * 0.4, 0, 0.8 * i] : [1, 2, 3, 4].map(random);
     for (const [x, y] of [
       [0, 0],
       [1, 0],
@@ -263,6 +264,7 @@ function glints(geometry: THREE.BufferGeometry) {
   const material = new THREE.ShaderMaterial({
     vertexShader: GLINT.vertex,
     fragmentShader: GLINT.fragment,
+    uniforms: { always: { value: always } },
     transparent: true,
     depthWrite: false,
     blending: THREE.CustomBlending,
@@ -299,9 +301,11 @@ async function loadGlass(name: string, body: THREE.Vector3, uniforms: object) {
       sun: { value: SUN },
       planes: { value: planes },
       body: { value: body },
+      core: { value: new THREE.Vector3() },
       bend: { value: new THREE.Vector2(1.16, 1.6) },
       rough: { value: 1 },
       film: { value: 0.9 },
+      line: { value: 0.9 },
       ...uniforms,
     },
     transparent: true,
@@ -319,12 +323,21 @@ async function loadGlass(name: string, body: THREE.Vector3, uniforms: object) {
 
 /** A lump to carry, for a picture of it. */
 export const loadLump = async (name: "ore" | "dense") => {
-  const { model } = await loadGlass(name, name === "ore" ? CLEAR : new THREE.Vector3(2.3, 1.1, 0.1), {
+  const isOre = name === "ore";
+  const { model, mesh } = await loadGlass(name, isOre ? CLEAR : new THREE.Vector3(2.6, 0.9, 0), {
+    core: { value: isOre ? new THREE.Vector3() : new THREE.Vector3(0, 0.23, 0.8) },
     behind: { value: null },
     size: { value: new THREE.Vector2() },
     rough: { value: 0.2 },
     film: { value: 0.3 },
+    line: { value: isOre ? 0.9 : 2 },
   });
+  if (!isOre) {
+    const corners = [...pointsOf(mesh.geometry).values()].flat();
+    const furthest = (...way: [number, number, number]) =>
+      corners.reduce((a, b) => (b.dot(new THREE.Vector3(...way)) > a.dot(new THREE.Vector3(...way)) ? b : a));
+    model.add(glints([furthest(0.5, 0.35, 0.8), furthest(-0.8, 0.6, 0.2)], true));
+  }
   return model;
 };
 
@@ -334,10 +347,16 @@ export async function loadDeposit(foot: "marble" | "mound") {
   mesh.onBeforeRender = (renderer) => lookThrough(renderer as THREE.WebGLRenderer);
   model.add(
     castMesh(mesh.geometry, planes),
-    glints(mesh.geometry),
+    glints([...pointsOf(mesh.geometry).values()].flatMap(outermost)),
     foot === "marble" ? inked(rock!, await loadMarble(), inkMaterial()) : (await loadModel("outcrop")).model,
   );
   return { model, bodies: [{ x: 0, z: 0, ...solid }, ...loners(mesh.geometry)] };
+}
+/** The top of a piece, and the corner high up that is furthest from there. */
+function outermost(points: THREE.Vector3[]) {
+  const top = points.reduce((a, b) => (b.y > a.y ? b : a));
+  const high = points.filter(({ y }) => y > top.y * 0.45);
+  return [top, high.reduce((a, b) => (b.distanceTo(top) > a.distanceTo(top) ? b : a))];
 }
 /** The crystals that stand apart, each as something to bump into. */
 function loners(geometry: THREE.BufferGeometry) {

@@ -2,7 +2,7 @@
 import * as THREE from "three";
 
 /** In the order they settle, from the bottom up. */
-export const CSS = { obsidian: "#6238c4", dense: "#2f6fe4", magma: "#ff8436", ore: "#cfeef5", steam: "#c9b8f0" };
+export const CSS = { obsidian: "#6238c4", dense: "#3d95ff", magma: "#ff8436", ore: "#cfeef5", steam: "#c9b8f0" };
 export type Resource = keyof typeof CSS;
 export const RESOURCES = Object.keys(CSS) as Resource[];
 export const COLOURS = Object.fromEntries(

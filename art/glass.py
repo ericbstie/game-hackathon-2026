@@ -185,7 +185,10 @@ def dense():
         if abs(x) + abs(y) + abs(z) == 2
     ]
     planes = [[*(unit(way) + random.normal(0, 0.10, 3)), random.uniform(0.50, 0.60)] for way in ways]
-    yield placed(planes, np.zeros(3), (0.25, 1, 0.12)), np.zeros(3)
+    block = placed(planes, np.zeros(3), (0.25, 1, 0.12))
+    turn = 1.1  # so that many of its sides show in the picture
+    block[:, :3] @= [[np.cos(turn), 0, -np.sin(turn)], [0, 1, 0], [np.sin(turn), 0, np.cos(turn)]]
+    yield block, np.zeros(3)
 
 
 if __name__ == "__main__":

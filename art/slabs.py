@@ -264,7 +264,7 @@ def build(name, seed):
         key: np.vstack(value).ravel().round(5).tolist()
         for key, value in dict(position=position, normal=normal, uv=uv).items()
     }
-    model |= dict(groups=[dict(name="paint", index=[i for lod in lods for i in lod])], levels=None, lods=lods)
+    model |= dict(groups=[dict(name="paint", index=[i for lod in lods for i in lod], lods=lods)], levels=None)
     model["layers"] = [
         dict(outline=layer.outline.round(3).tolist(), top=round(layer.top, 3), bottom=round(layer.bottom, 3))
         for layer in layers

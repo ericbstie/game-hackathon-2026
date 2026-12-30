@@ -8,14 +8,16 @@ interface Painted {
   position: number[];
   normal: number[];
   uv: number[];
-  groups: { name: string; index: number[] }[];
+  /** `lods`: the triangles of each level of detail, in a model that makes its own */
+  groups: { name: string; index: number[]; lods?: number[][] }[];
   levels: number[] | null;
-  /** the triangles of each level of detail, in a model that makes its own */
-  lods: number[][] | null;
   /** what you can stand on, for slabs of rock */
   layers: { outline: [number, number][]; top: number; bottom: number }[] | null;
   /** what is around each piece of glass */
   planes: number[] | null;
+  /** six for each point: how far the edges around its triangle are, in the way of art/whale.py */
+  edges: number[] | null;
+  lamps: number[][] | null;
 }
 
 type Find = (index: Uint32Array) => number;
@@ -106,7 +108,7 @@ async function pack(name: string) {
   const parts = model.groups.map((group) => {
     const index = Uint32Array.from(group.index);
     const levels =
-      model.lods?.map((lod) => Uint32Array.from(lod)) ??
+      group.lods?.map((lod) => Uint32Array.from(lod)) ??
       (model.levels ?? [Infinity]).map((triangles) =>
         simplify(index, position, extra, streaky, (triangles * index.length) / all.length),
       );
@@ -128,11 +130,20 @@ async function pack(name: string) {
     add(Uint16Array.from(each(2, (i, k) => Math.min(Math.max(model.uv[i * 2 + k]!, 0), 1) * 65535)));
     short.forEach(add);
     add(Int8Array.from(each(3, (i, k) => model.normal[i * 3 + k]! * 127)));
+    if (model.edges) add(Uint8Array.from(each(6, (i, k) => model.edges![i * 6 + k]!)));
     return { name: group.name, v: order.length, lo, hi, lods: short.map((level) => level.length) };
   });
   const data = deflateSync(await new Blob(chunks as BlobPart[]).bytes(), { level: 9 });
-  const { layers, planes } = model;
-  const file = { parts, solid: outline(all, position), layers, planes, data: Buffer.from(data).toString("base64") };
+  const { layers, planes, lamps } = model;
+  const file = {
+    parts,
+    solid: outline(all, position),
+    layers,
+    planes,
+    edges: !!model.edges || undefined,
+    lamps,
+    data: Buffer.from(data).toString("base64"),
+  };
   await Bun.write(new URL(`../assets/models/${name}.json`, import.meta.url), JSON.stringify(file));
   console.log(
     name,

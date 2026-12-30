@@ -46,6 +46,11 @@ VOLCANOES = np.stack([pair.volcano for pair in PAIRS])
 HIGH, WIDE = (np.array([getattr(pair, key) for pair in PAIRS], F) for key in ("high", "wide"))
 EAST = unit(np.cross(VOLCANOES, (0, 0, 1))).astype(F)
 NORTH = np.cross(VOLCANOES, EAST)
+"""Below the frozen whale of art/whale.py, which leapt out of the first volcano: how far from it, and which way. You see
+the whale when you land, and also from the first world."""
+WHALE_APART, WHALE_WAY = 37, 2.44
+WHALE = np.cos(WHALE_WAY) * EAST[0] + np.sin(WHALE_WAY) * NORTH[0]
+WHALE = unit(np.cos(WHALE_APART / RADIUS) * VOLCANOES[0] + np.sin(WHALE_APART / RADIUS) * WHALE).astype(F)
 """Room for a space station and a universe filter."""
 FIELD = along(FRONT, -0.24, 16)
 """What is level: a place, how far around it, and where the slopes begin."""

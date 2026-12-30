@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Outline } from "../assets";
 import { loadModel, takePictures } from "../look/paint";
 import { fitEngine } from "../machines/engine";
+import { fitHarvester, loadCoil } from "../machines/harvester";
 import { fitMixer } from "../machines/mixer";
 import { fitSolar } from "../machines/solar";
 import { fitStation } from "../machines/station";
@@ -18,6 +19,8 @@ export type Id = Structure["id"];
 export interface StructureModel {
   model: THREE.Object3D;
   solid: Outline;
+  /** what is placed after it, of something in two parts */
+  second?: THREE.Object3D;
 }
 
 /** The painted model of a structure with its moving part, its pipe entries and what you see behind its glass. */
@@ -28,7 +31,8 @@ export async function loadStructure({ id, moving, spouts, scale }: Structure): P
     part.model.userData.spin = moving.spin;
     model.add(part.model);
   }
-  if (id === "filter" || id === "teleporter" || id === "station" || id === "solar") calmStrokes(model);
+  if (id === "filter" || id === "teleporter" || id === "station" || id === "solar" || id === "harvester")
+    calmStrokes(model);
   for (const spout of spouts) {
     const { geometry, length } = spoutGeometry(spout);
     const mesh = stillMesh(geometry);
@@ -45,7 +49,9 @@ export async function loadStructure({ id, moving, spouts, scale }: Structure): P
     const [carrier, lever] = await Promise.all([loadModel("carrier"), loadModel("lever")]);
     fitSolar(model, carrier.model, lever.model);
   }
-  return { model, solid };
+  if (id !== "harvester") return { model, solid };
+  await fitHarvester(model);
+  return { model, solid, second: await loadCoil() };
 }
 
 /** Broad flat surfaces turn blotchy under full brush strokes. */

@@ -1,15 +1,18 @@
 import * as THREE from "three";
-import { loadTexture, setLevel, type Outline } from "../assets";
+import { loadJson, loadTexture, setLevel, type Outline } from "../assets";
+import { type Bolt, makeBolt, updateBolts } from "../look/bolt";
 import { loadDeposit } from "../look/glass";
 import { groundMaterial, loadModel } from "../look/paint";
 import { loadMarble, loadSlab } from "../look/slab";
+import { fogMaterial, loadCloud } from "../look/storm";
 import { loadWhale } from "../look/whale";
 import { vec, Y } from "../math";
 import { atmosphere } from "./atmosphere";
-import { Carving } from "./carving";
+import { type BoltFile, Lightning } from "./bolt";
+import { Carving, type Copied } from "./carving";
 import { Ground, type PlanetFile, type SpotKind } from "./ground";
 import { layOut } from "./layout";
-import { Rocks } from "./rocks";
+import { type Rock, Rocks } from "./rocks";
 import { Smoke } from "./smoke";
 
 /** Something to bump into. Its place is measured from the middle of the planet; the outline is in model units. */
@@ -41,9 +44,18 @@ export interface Spot extends Place {
   smoke?: Smoke;
 }
 
+/** A straight piece of a bolt that a harvester fits around, by its number among the pieces. `way` is along it, upwards. */
+export interface Rod {
+  spot: Spot;
+  bolt: Bolt;
+  slot: number;
+  position: THREE.Vector3;
+  way: THREE.Vector3;
+}
+
 const SLABS = ["slab1", "slab2", "slab3", "slab4", "slab5", "slab6"];
 
-async function loadPaint(name: string) {
+async function loadPaint(name: string, rock?: string[]) {
   const path = `planets/${name}`;
   const [map, normalMap, emissiveMap, strokes] = await Promise.all([
     loadTexture(`${path}_base.jpg`, true),
@@ -62,7 +74,35 @@ async function loadPaint(name: string) {
       emissiveIntensity: 0.45,
     },
     strokes,
+    rock,
   );
+}
+
+/** The fog near a bolt is warm, up to this many metres from it. */
+const WARM = 17;
+/** The lightning and the clouds of Tempest, with everything that is solid about them. */
+async function loadStorm() {
+  const file = await loadJson<{ bolts: BoltFile[]; clouds: (Copied & { name: string })[] }>("planets/storm.json");
+  const bolts = file.bolts.map((bolt) => {
+    const rock = new Lightning(bolt);
+    const glass = makeBolt(rock.pieces);
+    const model = new THREE.Group();
+    model.add(glass.mesh);
+    return { rock, glass, model };
+  });
+  const clouds = await Promise.all(
+    file.clouds.map(async (cloud) => {
+      const [rock, copy] = await Promise.all([Carving.load(cloud.name, cloud), loadCloud(cloud.name)]);
+      const model = copy();
+      model.scale.setScalar(cloud.scale);
+      return { rock, model };
+    }),
+  );
+  const warmAt = (at: THREE.Vector3) => {
+    const far = Math.min(...bolts.map(({ rock }) => rock.position.distanceTo(at)));
+    return Math.max(0, 1 - far / WARM);
+  };
+  return { bolts, clouds, warmAt };
 }
 type Slate = Awaited<ReturnType<typeof laySlabs>>;
 async function laySlabs(ground: Ground) {
@@ -87,6 +127,7 @@ export class Planet {
   readonly group = new THREE.Group();
   readonly solids: Solid[] = [];
   readonly spots: Spot[] = [];
+  readonly rods: Rod[] = [];
   private readonly models: { model: THREE.Object3D; near: number; tall: number }[] = [];
   /** where someone starts, from its middle */
   readonly start: THREE.Vector3;
@@ -103,10 +144,10 @@ export class Planet {
     readonly centre: THREE.Vector3,
     paint: THREE.Material,
     slate?: Slate,
-    carving?: Carving,
+    rocks?: Rock[],
   ) {
     this.group.position.copy(centre);
-    this.rocks = slate?.slabs ?? new Rocks(carving && [carving]);
+    this.rocks = slate?.slabs ?? new Rocks(rocks);
     this.isSlate = !!slate;
     this.start = slate?.start ?? vec(0, 1, 0);
     this.pieces = ground.pieces().map(({ geometry, levels }) => {
@@ -125,24 +166,48 @@ export class Planet {
     this.group.add(atmosphere(file.radius, file.air, file.radius + file.heightMin - 1));
   }
 
-  static async load(name: string, centre: THREE.Vector3, { isSlate = false, hasWhale = false } = {}) {
+  static async load(name: string, centre: THREE.Vector3, { isSlate = false, hasWhale = false, hasStorm = false } = {}) {
     const ground = await Ground.load(name);
     const slate = isSlate ? await laySlabs(ground) : undefined;
     const whale = hasWhale ? { rock: await Carving.load("whale"), ...(await loadWhale()) } : undefined;
+    const storm = hasStorm ? await loadStorm() : undefined;
     const planet = new Planet(
       ground.file,
       ground,
       centre,
-      await (isSlate ? loadMarble() : loadPaint(name)),
+      await (isSlate ? loadMarble() : loadPaint(name, ground.file.rock)),
       slate,
-      whale?.rock,
+      whale ? [whale.rock] : storm && [...storm.bolts, ...storm.clouds].map(({ rock }) => rock),
     );
     for (const { model, slab } of slate?.laid ?? []) planet.show(model, slab.position, slab.turn, 45, slab.reach);
     if (whale) {
       planet.show(whale.model, whale.rock.position, whale.rock.turn, 90, whale.rock.reach);
       planet.moving.push(whale);
     }
+    if (storm) {
+      for (const { rock, model } of storm.bolts) planet.show(model, rock.position, rock.turn, 60, rock.reach);
+      for (const { rock, model } of storm.clouds) planet.show(model, rock.position, rock.turn, 130, rock.reach);
+      planet.moving.push({ update: updateBolts });
+      const paint = await fogMaterial();
+      for (const { geometry, levels } of await ground.fog(storm.warmAt)) {
+        const mesh = new THREE.Mesh(geometry, paint);
+        // after the glass of the bolts, and before the air
+        mesh.renderOrder = 2.5;
+        planet.group.add(mesh);
+        planet.pieces.push({ mesh, levels });
+      }
+    }
     await Promise.all([...ground.file.spots, ...(slate?.spots ?? [])].map((spot) => planet.addSpot(spot)));
+    for (const { rock, glass } of storm?.bolts ?? []) {
+      const foot = rock.position.clone().add(centre);
+      const spot = planet.spots.find(({ position }) => position.distanceTo(foot) < 3)!;
+      rock.pieces.forEach((piece, slot) => {
+        if (!piece.slot) return;
+        const [from, to] = [rock.at(piece.from), rock.at(piece.to)];
+        const position = from.clone().add(to).multiplyScalar(0.5).add(centre);
+        planet.rods.push({ spot, bolt: glass, slot, position, way: to.sub(from).normalize() });
+      });
+    }
     return planet;
   }
   /** Puts a model on it that is drawn in full from less than `near` metres, and reaches no further than `tall` metres. */
@@ -163,7 +228,7 @@ export class Planet {
       spot.smoke = new Smoke(kind, at, up);
       this.group.add(spot.smoke.group);
     }
-    if (kind === "volcano") return;
+    if (kind === "volcano" || kind === "bolt") return;
     const rock = this.isSlate ? "marble" : "mound";
     const { model, bodies } = await (kind === "outcrop" ? loadDeposit(rock) : loadGeyser());
     model.scale.setScalar(scale);

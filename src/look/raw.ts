@@ -52,8 +52,10 @@ const time = { value: 0 };
 const NONE = Array.from({ length: BEADS }, () => new THREE.Vector2(-99, 0));
 let paint: THREE.ShaderMaterial;
 let line: THREE.Material;
+/** Call before making any. */
 export async function loadRaw() {
   const sky = await loadCube("sky");
+  if (paint) return;
   line = inkMaterial();
   paint = new THREE.ShaderMaterial({
     vertexShader: VERTEX,

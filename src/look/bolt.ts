@@ -83,7 +83,7 @@ void main(){
   float s=clamp(dot(p+d*(b*dot(p,way)-dot(p,d))/max(1.-b*b,.02),way),-.3,size+.3), run=vRun.x+s;
   float room=r*.62, core=0., halo=0., near=0., lit=0.;
   for(int i=0;i<3;i++){ float tick, e=charge(run,float(i),tick); lit+=charge(vRun.x+dot(at-vFrom,way),float(i),tick); if(e<.015) continue;
-    float far=abs(off-dot(jag(run,tick,float(i)),cross_)*room), wide=max(.020+.042*e*min(r*2.,1.),pixel*1.3);
+    float far=abs(off-dot(jag(run,tick,float(i)),cross_)*room), wide=max(.012+.040*e*min(.4+r,1.),pixel*1.3);
     core+=smoothstep(wide*1.5,wide*.7,far)*min(1.,e*2.2); halo+=e*exp(-far/(.05+.13*r)); }
   float drawn=pulled(run), tick=floor(time*21.); lit+=drawn;
   if(drawn>.02) for(int i=0;i<2;i++){ float far=abs(off-dot(jag(run,tick,9.+float(i)),cross_)*room), wide=max(.045,pixel); core+=smoothstep(wide*1.5,wide*.7,far)*min(1.,drawn*1.6); halo+=drawn*exp(-far/(.08+.15*r)); }
@@ -112,7 +112,7 @@ void main(){
   c+=lemon(.24+.40*glow+.40*(stroke-.5)+.25*rim)*(glow*(.30+.55*rim+.6*line)+.03+.20*from+.12*rim);
   c+=lemon(.18+.62*full)*full*.80;
   // so thin that there is nothing to see inside
-  float twig=smoothstep(.20,.07,r); c=mix(c,lemon(.42+.35*glow+.3*(light-.5))*(.72+.4*glow),twig*.8);
+  float twig=smoothstep(.13,.05,r); c=mix(c,lemon(.42+.35*glow+.3*(light-.5))*(.72+.4*glow),twig*.8);
   c=mix(c,vec3(1.3,1.26,.98),min(core,1.)); gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`;

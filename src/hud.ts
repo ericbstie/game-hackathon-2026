@@ -1,5 +1,6 @@
 // The small words on screen: what to try next, and the name of a planet or the sun when you look at it from far away.
 import type * as THREE from "three";
+import type { Structure } from "./building/structures";
 import type { Game } from "./game";
 import { vec } from "./math";
 import { Filter } from "./machines/filter";
@@ -15,8 +16,8 @@ const machines = <T>({ buildings }: Game, kind: new (...rest: never[]) => T) =>
   buildings.all.flatMap(({ machine }) => (machine instanceof kind ? [machine] : []));
 const drills = ({ buildings }: Game) => buildings.all.filter(({ structure }) => structure.gives).length;
 
-/** One at a time, until each is done. */
-const TIPS: [words: string, isDone: (game: Game) => boolean][] = [
+/** One at a time, until each is done. One about a building waits until that is in the build menu. */
+const TIPS: [words: string, isDone: (game: Game) => boolean, about?: Structure["id"]][] = [
   ["<kbd>B</kbd> opens the build menu, then click to choose", ({ builder }) => !!builder.pick],
   ["Put an ore drill on a glowing deposit", (game) => drills(game) > 0],
   ["Put down a mixing chamber", (game) => machines(game, Mixer).length > 0],
@@ -40,12 +41,14 @@ const TIPS: [words: string, isDone: (game: Game) => boolean][] = [
   ],
   ["Ore and magma make obsidian. Pipe it into a teleporter", ({ bag }) => bag.counts.obsidian > 0],
   [
-    "Put down a universe filter and pipe something into it",
-    (game) => machines(game, Filter).some(({ eaten }) => eaten),
-  ],
-  [
     "Put down a space station and pipe something into its dock",
     (game) => machines(game, Station).some(({ eaten }) => eaten),
+    "station",
+  ],
+  [
+    "Put down a universe filter and pipe energy cubes into it",
+    (game) => machines(game, Filter).some(({ eaten }) => eaten),
+    "filter",
   ],
   ["Fly to the sun with a solar station and put it in orbit", (game) => machines(game, SolarStation).length > 0],
 ];
@@ -65,9 +68,10 @@ export class Hud {
     const step = this.step < 0 ? 0 : this.step;
     let next = step;
     while (TIPS[next]?.[1](game)) next++;
+    const about = TIPS[next]?.[2];
+    this.tip.hidden = !TIPS[next] || (!!about && !game.story.offers.has(about));
     if (next === this.step) return;
     this.step = next;
-    this.tip.hidden = !TIPS[next];
     this.tip.innerHTML = TIPS[next]?.[0] ?? "";
   }
   private showLabel({ centre, radius, name, note }: Sight, { camera, player }: Game) {

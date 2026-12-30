@@ -1,5 +1,5 @@
 // Everything that can be built.
-import { COSTS, DIGGING, FAST_DIGGING } from "../balance";
+import { CHARGING, COSTS, DIGGING, FAST_DIGGING } from "../balance";
 import { MIXER_INLETS } from "../machines/mixer";
 import { PROJECTOR, SOLAR_HITBOXES } from "../machines/solar";
 import { DECK, DOCK } from "../machines/station";
@@ -80,6 +80,8 @@ export interface Structure {
   near: number;
   /** seconds after building it that nothing is in the way of looking at it */
   fresh: number;
+  /** whether it comes with a second part, that goes around a bolt close by */
+  isWired?: boolean;
   /** only one per planet, or around the sun */
   one?: boolean;
 }
@@ -218,6 +220,42 @@ export const STRUCTURES = [
           [0, 1.3, -2.35, 0.6],
         ],
         out: [0, 0, -1],
+      },
+    ],
+  }),
+  structure({
+    id: "harvester",
+    name: "Energy harvester",
+    place: "open",
+    where: "a lightning bolt close by",
+    isWired: true,
+    scale: 2,
+    front: 0,
+    gives: "charge",
+    every: CHARGING,
+    wide: 2.6,
+    near: 6,
+    girth: 1,
+    heights: [0.4, 1.1, 1.8, 2.4],
+    heave: 0.012,
+    bodies: [
+      {
+        x: 0,
+        z: 0,
+        r: [1.1, 1.06, 1, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.95, 1, 0.94, 0.34, 0.2],
+        top: 2.9,
+      },
+      { x: 0, z: 0.75, r: [0.5, 0.5, 0.45], top: 1.05 },
+    ],
+    spouts: [
+      {
+        path: [
+          [0, 1.2, 1.9, 0.52],
+          [0, 1.2, 2.4, 0.57],
+          [0, 1.2, 3, 0.6],
+        ],
+        out: [0, 0, 1],
+        role: "out",
       },
     ],
   }),

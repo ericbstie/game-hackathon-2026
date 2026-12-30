@@ -1,12 +1,12 @@
 // The universe filter at work: what arrives lights up the holes in its blades, from the bottom to the tips, and it burns
 // that down again.
 import * as THREE from "three";
-import { DIGGING } from "../balance";
+import { FILTERING } from "../balance";
 import type { Dust } from "../effects";
 import { asExtra } from "../look/paint";
 import { ease, smoothstep, vec } from "../math";
 import { LIGHTS, type Resource } from "../resources";
-import { type Machine, TAKES } from "./machine";
+import { FULL, type Machine, TAKES } from "./machine";
 
 // the string of holes along the cutting edge of each blade, as modelled in art/models/filter.py
 const SLANT = Math.PI / 6;
@@ -36,9 +36,8 @@ const LOWEST = Math.min(...HOLES.map((hole) => hole.y));
 /** how far up its blade a hole is, from 0 to 1 */
 const heightOf = ({ y, top }: (typeof HOLES)[number]) => (y - LOWEST) / (top - 0.3 - LOWEST);
 
+/** energy cubes it holds */
 const ROOM = 12;
-/** the share of it that burns each second: three machines keep it full */
-const THIRST = 3 / DIGGING / ROOM;
 const GLOW = new THREE.Color("#5cf0dc");
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -106,8 +105,8 @@ export class Filter implements Machine {
     }
   }
 
-  wants() {
-    return TAKES;
+  wants(resource: Resource, coming: Resource[]) {
+    return resource === "cube" && this.tank + coming.length <= ROOM - 1 ? TAKES : FULL;
   }
   take(resource: Resource) {
     this.tank = Math.min(ROOM, this.tank + 1);
@@ -115,15 +114,14 @@ export class Filter implements Machine {
     this.pulses.push({ up: 0, colour: LIGHTS[resource] });
   }
   get words() {
-    if (this.tank < 0.3) return this.eaten ? "Empty. It needs resources" : "Needs resources";
+    if (!this.tank) return this.eaten ? "Empty. It needs energy cubes" : "Needs energy cubes";
     if (this.level > 0.93) return "Running at full strength";
     return `Running at ${Math.max(5, Math.round(this.level * 20) * 5)}%`;
   }
 
   update(dt: number, eye: THREE.Vector3) {
     this.time += dt;
-    this.tank -= this.tank * THIRST * dt;
-    if (this.tank < 0.05) this.tank = 0;
+    this.tank = Math.max(0, this.tank - dt / FILTERING);
     this.level += (Math.min(1, (this.tank / ROOM) * 1.06) - this.level) * ease(3, dt);
     for (const pulse of this.pulses) pulse.up += dt / 1.25;
     if (this.pulses[0] && this.pulses[0].up > 1.25) this.breathe(1, this.pulses.shift()!.colour);

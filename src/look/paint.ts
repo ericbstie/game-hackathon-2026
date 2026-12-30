@@ -136,12 +136,17 @@ export function pearlMaterial(pack: Pack) {
 }
 
 /** Paint for the ground. `strokes` is a tiling sheet of brush strokes, laid on from three sides, that shows close by. The
- * sheets of a planet are painted from straight above, so what is steep gets bands of rock of its own instead. */
-export function groundMaterial(parameters: THREE.MeshToonMaterialParameters, strokes: THREE.Texture) {
+ * sheets of a planet are painted from straight above, so what is steep gets bands of `rock` of its own instead. */
+export function groundMaterial(
+  parameters: THREE.MeshToonMaterialParameters,
+  strokes: THREE.Texture,
+  rock = ["#191229", "#302240", "#4d354d", "#7c5259"],
+) {
   const material = new THREE.MeshToonMaterial(parameters);
   material.onBeforeCompile = (shader) => {
     groundPaint(shader);
     shader.uniforms.strokes = { value: strokes };
+    shader.uniforms.rock = { value: rock.map((colour) => new THREE.Color(colour)) };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 at;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nat=position;");
@@ -149,7 +154,7 @@ export function groundMaterial(parameters: THREE.MeshToonMaterialParameters, str
       .replace(
         "#include <common>",
         `#include <common>
-        uniform sampler2D strokes; varying vec3 at; ${NOISE}
+        uniform sampler2D strokes; uniform vec3 rock[4]; varying vec3 at; ${NOISE}
         vec3 sheet(vec3 p, vec3 n, float size){ vec3 k=pow(abs(n),vec3(6.)); k/=k.x+k.y+k.z;
           return texture2D(strokes,p.zy/size).rgb*k.x+texture2D(strokes,p.xz/size).rgb*k.y+texture2D(strokes,p.xy/size).rgb*k.z-.5; }`,
       )
@@ -164,9 +169,9 @@ export function groundMaterial(parameters: THREE.MeshToonMaterialParameters, str
           wall=mix(wall,smoothstep(.55,.40,level),smoothstep(.10,.30,texture2D(emissiveMap,vEmissiveMapUv).r));
           float blotch=n3(at*.12), bands=n3(vec3(length(at)*1.7+1.5*rough,blotch*3.,2.));
           float tone=.10+.50*blotch+.35*bands+.25*(rough-.5)+broad.g*1.1;
-          vec3 rock=mix(vec3(.010,.006,.022),vec3(.030,.016,.052),smoothstep(0.,.3,tone));
-          rock=mix(mix(rock,vec3(.075,.036,.075),smoothstep(.3,.6,tone)),vec3(.20,.085,.10),smoothstep(.6,.95,tone));
-          diffuseColor.rgb=mix(diffuseColor.rgb*(1.+fine*1.3),rock*(1.+fine*1.2+broad*.9),wall);
+          vec3 side=mix(rock[0],rock[1],smoothstep(0.,.3,tone));
+          side=mix(mix(side,rock[2],smoothstep(.3,.6,tone)),rock[3],smoothstep(.6,.95,tone));
+          diffuseColor.rgb=mix(diffuseColor.rgb*(1.+fine*1.3),side*(1.+fine*1.2+broad*.9),wall);
           totalEmissiveRadiance*=1.-wall; }`,
       );
   };

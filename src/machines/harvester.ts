@@ -9,17 +9,17 @@ import { Ball } from "../look/charge";
 import { daylight, DAYLIGHT } from "../look/daylight";
 import { LEMON } from "../look/lemon";
 import { asExtra, loadModel, NOISE } from "../look/paint";
-import { Beads, makeRaw } from "../look/raw";
+import { Beads, loadRaw, makeRaw, updateRaw } from "../look/raw";
 import { clamp, ease, lerp, smoothstep, TAU, vec, type XYZ } from "../math";
 import { playAt } from "../sound";
 import { FULL, type Machine } from "./machine";
 
 /** Where the wire leaves the compressor and the coil, in model units, and how many metres one unit of the coil is. */
 export const WIRE_OUT: XYZ = [0, 2.84, 0];
-export const COIL_OUT: XYZ = [0, 1.06, 1.76];
+export const COIL_OUT: XYZ = [0, 0.8, 0.97];
 export const COIL_SCALE = 1;
 /** how thick the wire is, in metres */
-const WIRE = 0.075;
+const WIRE = 0.06;
 
 // the compressor in model units, as in art/models/harvester.py
 const GLASS = { r: 0.74, from: 0.37, to: 1.84 };
@@ -36,15 +36,15 @@ const ARCS = 12;
 
 // what comes from the bolt for one charge: how many beads of light, and how fast they are in metres a second
 const BEADS = 5;
-const FAST = 26;
+const FAST = 20;
 /** seconds that the coil takes to close */
 const CLOSING = 0.85;
 
 // the coil in its own units, as in art/models/coil.py
-const WINDING = { r: 1.24, climb: 0.46, turns: 4, start: 0.4 + Math.PI };
-const JAWS = [-1.06, 1.06].flatMap((y) => [0.5, 2.6, 4.7].map((a) => ({ y, a: a + (y > 0 ? 0.55 : 0) })));
+const WINDING = { r: 0.58, climb: 0.29, turns: 5, thick: 0.068, start: 0.4 + Math.PI };
+const JAWS = [-0.8, 0.8].flatMap((y) => [0.5, 2.6, 4.7].map((a) => ({ y, a: a + (y > 0 ? 0.55 : 0) })));
 /** how far the jaws stand back before they close */
-const BACK = 0.42;
+const BACK = 0.16;
 
 const wired = () => {
   const uniforms = { heat: { value: 0 }, time: { value: 0 }, press: { value: REST }, ...daylight };
@@ -74,7 +74,8 @@ const wired = () => {
 };
 
 /** Adds the press, the glass, the crystal that the wire ends in and the needle of the dial. */
-export function fitHarvester(model: THREE.Object3D, press: THREE.Object3D) {
+export async function fitHarvester(model: THREE.Object3D) {
+  const [{ model: press }] = await Promise.all([loadModel("press"), loadRaw()]);
   press.name = "press";
   press.position.y = REST;
   const pane = new THREE.CylinderGeometry(GLASS.r, GLASS.r, GLASS.to - GLASS.from, 48, 1, true);
@@ -105,17 +106,17 @@ export function fitHarvester(model: THREE.Object3D, press: THREE.Object3D) {
 
 /** The coil with its windings of raw ore, closed. */
 export async function loadCoil() {
-  const [{ model }, jaw] = await Promise.all([loadModel("coil"), loadModel("jaw")]);
-  const { r, climb, turns, start } = WINDING;
+  const [{ model }, jaw] = await Promise.all([loadModel("coil"), loadModel("jaw"), loadRaw()]);
+  const { r, climb, turns, thick, start } = WINDING;
   const body = new THREE.Group();
   body.name = "body";
   body.add(...model.children);
-  const steps = turns * 26;
+  const steps = turns * 18;
   const round = Array.from({ length: steps + 1 }, (_, i) => {
     const a = start + (i / steps) * turns * TAU;
     return vec(Math.sin(a) * r, (i / steps - 0.5) * climb * turns, Math.cos(a) * r);
   });
-  const winding = makeRaw(round, () => 0.1);
+  const winding = makeRaw(round, () => thick);
   winding.name = "winding";
   body.add(winding);
   model.add(body);
@@ -132,15 +133,12 @@ export async function loadCoil() {
 /** The wire of raw ore along a curve in the world, from the compressor to the coil. */
 export function makeWire(curve: THREE.Curve<THREE.Vector3>) {
   const points = curve.getSpacedPoints(Math.max(8, Math.round(curve.getLength() / 0.26)));
-  const start = points[0]!.clone();
-  const wire = makeRaw(
-    points.map((point) => point.sub(start)),
+  return makeRaw(
+    points,
     // a little thicker where it is held
     (far, long) => WIRE * (1 + 0.6 * Math.exp(-Math.min(far, long - far) * 5)),
     curve.getTangent(0),
   );
-  wire.position.copy(start);
-  return wire;
 }
 
 export class Harvester implements Machine {
@@ -176,8 +174,8 @@ export class Harvester implements Machine {
     private readonly model: THREE.Object3D,
     private readonly coil: THREE.Object3D,
     wire: THREE.Mesh,
+    private readonly rod: { bolt: Bolt; slot: number },
     private readonly dust: Dust,
-    private readonly grip: { bolt: Bolt; slot: number },
   ) {
     this.press = model.getObjectByName("press")!;
     this.needle = model.getObjectByName("needle")!;
@@ -223,6 +221,7 @@ export class Harvester implements Machine {
 
   update(dt: number, eye: THREE.Vector3) {
     this.time += dt;
+    updateRaw(this.time);
     this.closed += dt;
     if (this.closed < CLOSING + dt) this.close(this.closed);
     if (this.closed < CLOSING) return;
@@ -262,7 +261,7 @@ export class Harvester implements Machine {
     if (this.pulled < BEADS && done > (this.pulled / BEADS) * 0.62) {
       this.pulled++;
       this.beads.push(-0.5 * FAST);
-      this.grip.bolt.pull(this.grip.slot);
+      this.rod.bolt.pull(this.rod.slot);
       playAt("zap", this.coil.getWorldPosition(vec()), 0.5);
     }
     this.beads = this.beads.map((far) => far + FAST * dt);

@@ -45,9 +45,10 @@
   transform: translateX(-50%);
   text-align: center;
   white-space: nowrap;
-  text-shadow:
-    0 1px 3px var(--night),
-    0 0 8px var(--night);
+  --paint: var(--night);
+}
+.hint:empty {
+  display: none;
 }
 .hint b {
   display: block;
@@ -81,27 +82,33 @@
   height: 100%;
   overflow: visible;
 }
-.circle path {
-  fill: #1d1430d9;
-  stroke: var(--brass);
-  stroke-width: 3;
-  stroke-linejoin: round;
-  transition: fill 0.08s;
+.circle .lit {
+  opacity: 0;
+  transition: opacity 0.08s;
 }
-.circle image {
+.circle .on .lit {
+  opacity: 1;
+}
+.circle .thing {
   transition: transform 0.12s;
   transform-box: fill-box;
   transform-origin: center;
 }
-.circle .on path {
-  fill: #e7c48ff2;
-  stroke: #fff3d6;
-  stroke-width: 5;
-}
-.circle .on image:not(.coin) {
+.circle .on .thing {
   transform: scale(1.16);
 }
-.circle .spent image:not(.coin) {
+.circle .fresh:not(.on) .lit {
+  animation: fresh-part 1.4s ease-in-out infinite alternate;
+}
+@keyframes fresh-part {
+  from {
+    opacity: 0.12;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+.circle .spent .thing {
   opacity: 0.35;
 }
 .circle div {
@@ -110,8 +117,6 @@
   display: grid;
   place-content: center;
   text-align: center;
-  border-radius: 50%;
-  background: #1d1430e6;
 }
 .circle b {
   font: 900 clamp(19px, 3.4vmin, 27px) / 1.05 var(--title);
@@ -155,20 +160,19 @@
 }
 .bar li {
   counter-increment: slot;
-  position: relative;
+  --paint: var(--night);
+  --dab: var(--patch);
   width: 78px;
   height: 78px;
-  border: 2px solid #c39a5a88;
-  border-radius: 16px;
-  background: #1d1430d9;
-  font: 700 14px/1 var(--text);
+  font: 900 16px/1 var(--title);
+  letter-spacing: 0.02em;
   display: grid;
   justify-items: center;
   align-content: end;
   gap: 1px;
   padding-bottom: 7px;
 }
-.bar li::before {
+.bar li::after {
   content: counter(slot);
   position: absolute;
   left: 8px;
@@ -192,10 +196,17 @@
   stroke: currentColor;
   stroke-width: 2.6;
 }
+.bar .fresh {
+  animation: fresh-slot 1.4s ease-in-out infinite alternate;
+}
+@keyframes fresh-slot {
+  to {
+    filter: drop-shadow(0 0 5px var(--glow)) drop-shadow(0 0 14px var(--glow));
+  }
+}
 .bar .on {
-  background: var(--ink);
+  --paint: var(--ink);
   color: var(--night);
-  border-color: #fff;
 }
 
 .mouse {
@@ -203,6 +214,9 @@
   left: max(14px, 2.4vh);
   bottom: max(14px, 2.4vh);
   width: min(250px, 20vw);
+}
+.mouse svg {
+  display: block;
   overflow: visible;
   fill: none;
   stroke: var(--ink);
@@ -220,21 +234,29 @@
 .mouse g path {
   stroke-width: 2;
 }
-.mouse circle,
-.mouse text {
-  fill: var(--ink);
-  stroke: none;
-}
-.mouse text {
-  font: 700 19px/1 var(--text);
-}
-.mouse .key {
-  stroke: none;
-}
-.mouse rect {
+.mouse :is(circle, text) {
   fill: var(--ink);
 }
-.mouse .key text:first-of-type {
-  font-size: 15px;
-  fill: var(--night);
+.mouse circle {
+  stroke: none;
+}
+.mouse text,
+.mouse span {
+  stroke: var(--night);
+  stroke-width: 6;
+  -webkit-text-stroke: 5px var(--night);
+  paint-order: stroke;
+}
+.mouse text {
+  font: 900 20px/1 var(--title);
+  letter-spacing: 0.02em;
+}
+.mouse p {
+  position: absolute;
+  left: 68%;
+  bottom: 0;
+  margin: 0;
+  white-space: nowrap;
+  font: 900 18px/1 var(--title);
+  letter-spacing: 0.02em;
 }

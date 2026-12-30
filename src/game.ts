@@ -26,12 +26,15 @@ import { loadPictures } from "./pictures";
 import { Player } from "./player";
 import { RECIPES, type Resource, RESOURCES } from "./resources";
 import type { Screen } from "./screen";
-import { listenFrom, setAir } from "./sound";
+import { listenFrom, play, setAir } from "./sound";
+import { Story } from "./story";
 import { SUN_AT } from "./world/sun";
 import { World } from "./world/world";
 
 /** how close by a tank opens, and how far off a building says what it is doing, in metres */
 const REACH = 8.5;
+/** how high above a planet you still stand on it */
+const GROUNDED = 3;
 const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export class Game {
@@ -52,6 +55,7 @@ export class Game {
     readonly world: World,
     readonly inventory: Inventory,
     readonly bag: Bag,
+    readonly story: Story,
     private readonly hand: Hand,
     models: Map<Structure, StructureModel>,
     tools: Record<Tool, string>,
@@ -60,7 +64,7 @@ export class Game {
     this.dust = new Dust(scene);
     this.stardust = new Stardust(scene);
     this.buildings = new Buildings(scene, this.dust, models, world);
-    this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, bag, models, tools);
+    this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, bag, models, tools, story);
     this.overlay = new Overlay(parent, bag, screen.camera, isStill);
     inventory.onSieve = () => this.buildings.pipes.reconsider();
     this.buildings.onTeleport = (resource) => bag.add({ [resource]: 1 }, null);
@@ -73,6 +77,10 @@ export class Game {
     const [planet] = world.planets;
     const [deposit] = planet!.spots;
     this.player.stand(planet!, planet!.start, deposit!.position.clone().addScaledVector(deposit!.up, 3));
+    // what is here from the start is not news
+    this.meet();
+    this.story.fresh.clear();
+    this.story.onOffer = () => play("linked");
     this.warmUp(models);
   }
   static async load(screen: Screen, parent: HTMLElement) {
@@ -92,8 +100,9 @@ export class Game {
       structures.some(({ gives }) => gives === resource) ||
       RECIPES.some(({ from, makes }) => makes === resource && from.every(canGet));
     const bag = new Bag();
-    const inventory = new Inventory(parent, RESOURCES.filter(canGet), bag);
-    return new Game(screen, scene, world, inventory, bag, hand, models, await pictureTools(), parent);
+    const story = new Story(structures.map(({ id }) => id));
+    const inventory = new Inventory(parent, RESOURCES.filter(canGet), story.met, bag);
+    return new Game(screen, scene, world, inventory, bag, story, hand, models, await pictureTools(), parent);
   }
 
   get camera() {
@@ -152,6 +161,7 @@ export class Game {
       isMoving ? { moved: player.moved, turned: player.swing } : { moved: 0, turned: new THREE.Vector2() },
     );
     this.buildings.update(dt, camera.position);
+    this.meet();
     this.inventory.update();
     this.overlay.update(this.inventory.isOpen ? null : builder.change);
     this.stardust.update(camera.position, player.velocity, player.high, isStill);
@@ -176,6 +186,10 @@ export class Game {
     this.hand.render(renderer);
   }
 
+  private meet() {
+    const { story, bag, buildings, player, world } = this;
+    story.update(bag, buildings, player.high < GROUNDED ? world.nearest(player.position) : undefined);
+  }
   /** Opens the mixing chamber or the storage tank in front of you. */
   openTank() {
     const { machine, structure } = this.tankInReach() ?? {};

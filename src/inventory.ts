@@ -1,7 +1,6 @@
 // What you see when you open a mixing chamber or a storage tank: its layers, how much there is of everything, and the filters
 // of its entries. From a storage tank you can also take things with you.
 import type { Bag } from "./bag";
-import { brushStrokes } from "./look/paint";
 import type { Tank } from "./machines/machine";
 import { Store } from "./machines/store";
 import { pictureOf } from "./pictures";
@@ -18,20 +17,25 @@ export class Inventory {
   onSieve = () => {};
   onClose = () => {};
   private readonly element = document.createElement("div");
+  private readonly board = document.createElement("div");
   private tank: Tank | null = null;
   /** how many of everything are on show */
   private shown = "";
+  /** the resources that it is about, which are only those you have met */
+  private resources: Resource[] = [];
 
   constructor(
     parent: HTMLElement,
     /** everything that can be found or made */
-    private readonly resources: Resource[],
+    private readonly all: Resource[],
+    /** those of them that you know about */
+    private readonly met: ReadonlySet<Resource>,
     private readonly bag: Bag,
   ) {
     this.element.className = "inventory";
     this.element.hidden = true;
     this.element.role = "dialog";
-    this.element.style.setProperty("--strokes", `url(${brushStrokes()})`);
+    this.element.append(this.board);
     parent.append(this.element);
     this.element.addEventListener("click", ({ target }) => {
       if (target === this.element) return this.close();
@@ -47,13 +51,23 @@ export class Inventory {
     this.tank = tank;
     tank.isOpen = true;
     this.element.ariaLabel = name;
-    this.element.innerHTML = this.build(name, tank);
+    this.draw(tank);
     this.element.hidden = false;
     document.body.classList.add("looking");
     play("hatch");
+    this.update();
+  }
+  private draw(tank: Tank) {
+    this.resources = this.all.filter((resource) => this.met.has(resource));
+    const { layer, way, pass } = (document.activeElement as HTMLElement).dataset;
+    this.board.innerHTML = this.build(this.element.ariaLabel!, tank);
     this.shown = "";
     this.showSieves(tank);
-    this.update();
+    // the button that you were on is still there
+    if (layer ?? way)
+      [...this.board.querySelectorAll("button")]
+        .find(({ dataset }) => dataset.layer === layer && dataset.way === way && dataset.pass === pass)
+        ?.focus();
   }
   close() {
     if (!this.tank) return;
@@ -80,7 +94,8 @@ export class Inventory {
       (resource) =>
         `<button type="button" data-layer="${resource}" ${isStore ? "" : "disabled"} style="--stuff:${CSS[resource]}">${pictureOf(resource)}<span>${nameOf(resource)}</span><b></b></button>`,
     );
-    const [into, out] = WAYS.map(
+    // with two there is nothing to choose
+    const [into, out] = (kinds.length > 2 ? WAYS : []).map(
       ({ way, title }) =>
         `<div class="sieve ${way}" role="group" aria-label="${title}"><h2>${title}</h2><button type="button" data-way="${way}">Anything</button>${kinds.map((resource) => `<button type="button" data-way="${way}" data-pass="${resource}" style="--stuff:${CSS[resource]}">${pictureOf(resource)}${nameOf(resource)}</button>`).join("")}</div>`,
     );
@@ -88,9 +103,9 @@ export class Inventory {
       ({ from: [a, b], makes }) =>
         `<div class="recipe" data-makes="${makes}" role="img" aria-label="${nameOf(a)} and ${b} make ${nameOf(makes)}" style="--stuff:${CSS[makes]}">${pictureOf(a)}<span>+</span>${pictureOf(b)}<s><u></u></s>${pictureOf(makes)}</div>`,
     );
-    return `<div><header><b>${name}</b><span></span></header>
-      <section>${into}<div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div>${out}</section>
-      <footer>${isStore ? "<small>Click a layer to take it with you</small>" : `<div>${recipes.join("")}</div>`}<button type="button" data-close><kbd>E</kbd> Close</button></footer></div>`;
+    return `<header><b>${name}</b><span></span></header>
+      <section>${into ?? ""}<div class="tank"><i></i><i></i><div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div></div>${out ?? ""}</section>
+      <footer>${isStore ? "<small>Click a layer to take it with you</small>" : `<div>${recipes.join("")}</div>`}<button type="button" data-close><kbd>E</kbd> Close</button></footer>`;
   }
 
   private press(button: HTMLElement) {
@@ -127,6 +142,7 @@ export class Inventory {
   update() {
     const { tank, element } = this;
     if (!tank) return;
+    if (this.all.some((resource) => this.met.has(resource) && !this.resources.includes(resource))) this.draw(tank);
     for (const recipe of element.querySelectorAll<HTMLElement>(".recipe")) {
       const isMaking = tank.making?.makes === recipe.dataset.makes;
       recipe.style.setProperty("--done", String(isMaking ? tank.progress : 0));

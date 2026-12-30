@@ -145,7 +145,7 @@ export function layOut(shapes: Shapes, radius: number, coreAt: (direction: THREE
       });
     });
 
-  LANDMARKS.forEach(({ at, side, yard, cards }, i) => {
+  LANDMARKS.forEach(({ at, side, yard }, i) => {
     const up = at.clone().normalize();
     // you start on the slab of the first deposit, so that one is larger, and the deposit lies towards the back of it
     const middle = up.clone().multiplyScalar(radius);

@@ -10,6 +10,7 @@ import type { Run } from "../pipes/network";
 import { PipeTool, TURN } from "../pipes/tool";
 import { entriesOf, nameOf, noCounts, shortOf, type Some } from "../resources";
 import { play } from "../sound";
+import type { Story } from "../story";
 import type { Place, Spot } from "../world/planet";
 import type { World } from "../world/world";
 import type { Building } from "./building";
@@ -89,10 +90,11 @@ export class Builder {
     private readonly bag: Bag,
     models: Map<Structure, StructureModel>,
     pictures: Record<Tool, string>,
+    private readonly story: Story,
   ) {
     this.hud = new BuildHud(parent, pictures);
     const refusal = (structure: Structure) => (this.isTaken(structure) ? taken(structure) : undefined);
-    this.circle = new Circle(this.hud.element, [...models.keys()], pictureStructures(models), refusal, bag);
+    this.circle = new Circle(this.hud.element, [...models.keys()], pictureStructures(models), refusal, bag, story);
     this.pipeTool = new PipeTool(scene, buildings.pipes, (ray, near, far) => this.footing(ray, near, far));
     this.marks = new Marks(scene);
     this.ghosts = new Map(
@@ -331,6 +333,7 @@ export class Builder {
     }
     this.pipeTool.update(dt, this.camera.position, this.tool === "pipe");
     this.circle.update();
+    this.hud.glow("build", !!this.story.fresh.size);
 
     if (removal) {
       words = removal;

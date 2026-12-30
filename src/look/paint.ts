@@ -133,23 +133,39 @@ export function pearlMaterial(pack: Pack) {
   return material;
 }
 
-/** Paint for the ground. `strokes` is a tiling sheet of brush strokes, laid on from three sides, that shows close by. */
+/** Paint for the ground. `strokes` is a tiling sheet of brush strokes, laid on from three sides, that shows close by. The
+ * sheets of a planet are painted from straight above, so what is steep gets bands of rock of its own instead. */
 export function groundMaterial(parameters: THREE.MeshToonMaterialParameters, strokes: THREE.Texture) {
   const material = new THREE.MeshToonMaterial(parameters);
   material.onBeforeCompile = (shader) => {
     groundPaint(shader);
     shader.uniforms.strokes = { value: strokes };
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 at, out_;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nat=position; out_=normal;");
+      .replace("#include <common>", "#include <common>\nvarying vec3 at;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nat=position;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D strokes; varying vec3 at, out_;")
       .replace(
-        "#include <map_fragment>",
-        `#include <map_fragment>
-        { vec3 k=pow(abs(normalize(out_)),vec3(6.)); k/=k.x+k.y+k.z;
-          vec3 s=texture2D(strokes,at.zy/4.3).rgb*k.x+texture2D(strokes,at.xz/4.3).rgb*k.y+texture2D(strokes,at.xy/4.3).rgb*k.z;
-          diffuseColor.rgb*=1.+(s-.5)*1.3*(1.-smoothstep(14.,55.,length(vViewPosition))); }`,
+        "#include <common>",
+        `#include <common>
+        uniform sampler2D strokes; varying vec3 at; ${NOISE}
+        vec3 sheet(vec3 p, vec3 n, float size){ vec3 k=pow(abs(n),vec3(6.)); k/=k.x+k.y+k.z;
+          return texture2D(strokes,p.zy/size).rgb*k.x+texture2D(strokes,p.xz/size).rgb*k.y+texture2D(strokes,p.xy/size).rgb*k.z-.5; }`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        { vec3 up=normalize(at), n=normalize(cross(dFdx(at),dFdy(at))); n*=sign(dot(n,up));
+          float far=length(vViewPosition), level=dot(n,up), rough=n3(at*.55);
+          vec3 fine=sheet(at,n,4.3)*(1.-smoothstep(14.,55.,far)), broad=sheet(at+7.,n,17.);
+          float wall=smoothstep(.80,.62,level+.18*(rough-.5)+broad.r*.4);
+          // lava runs on down a slope, but not down a cliff
+          wall=mix(wall,smoothstep(.55,.40,level),smoothstep(.10,.30,texture2D(emissiveMap,vEmissiveMapUv).r));
+          float blotch=n3(at*.12), bands=n3(vec3(length(at)*1.7+1.5*rough,blotch*3.,2.));
+          float tone=.10+.50*blotch+.35*bands+.25*(rough-.5)+broad.g*1.1;
+          vec3 rock=mix(vec3(.010,.006,.022),vec3(.030,.016,.052),smoothstep(0.,.3,tone));
+          rock=mix(mix(rock,vec3(.075,.036,.075),smoothstep(.3,.6,tone)),vec3(.20,.085,.10),smoothstep(.6,.95,tone));
+          diffuseColor.rgb=mix(diffuseColor.rgb*(1.+fine*1.3),rock*(1.+fine*1.2+broad*.9),wall);
+          totalEmissiveRadiance*=1.-wall; }`,
       );
   };
   material.customProgramCacheKey = () => "ground";

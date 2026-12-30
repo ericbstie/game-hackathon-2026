@@ -1,8 +1,7 @@
 // What you have to build with. There is no limit to it.
 import type * as THREE from "three";
+import { START } from "./balance";
 import { entriesOf, noCounts, type Resource, shortOf, type Some } from "./resources";
-
-const START: Some = { dense: 20 };
 
 /** Where something comes from or goes to: a place in the world, something on the screen, or nowhere when it is teleported. */
 export type Where = THREE.Vector3 | DOMRect | null;

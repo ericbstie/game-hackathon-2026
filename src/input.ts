@@ -133,13 +133,11 @@ export class Input {
     }
     // to try out what comes later without playing up to it
     if (code === "KeyU") return game.story.skip();
-    if (inventory.isOpen) {
-      if (/^(Key[A-Z]|Digit\d|Arrow\w+|Space)$/.test(code)) inventory.close();
-      if (code === "KeyE") return;
-    }
     keys.add(code);
+    if (inventory.isOpen) return;
     const tool = TOOLS[Number(code.match(/^Digit(\d)$/)?.[1]) - 1];
     if (tool) builder.toggle(tool);
+    else if (code === "KeyB") builder.toggleCircle();
     else if (code === "KeyX" || code === "KeyQ") builder.setTool(null);
     else if (code === "KeyE") {
       game.openTank();

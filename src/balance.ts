@@ -14,7 +14,7 @@ export const COSTS: Record<Structure["id"], Some> = {
   extractor: { dense: 40 },
   harvester: { dense: 40, obsidian: 25 },
   turbine: { dense: 40 },
-  filter: { dense: 300, obsidian: 150 },
+  filter: { dense: 200, obsidian: 150 },
   // half obsidian or more, because that piles up while you save dense ore for the filter
   station: { dense: 75, obsidian: 75 },
   solar: { dense: 75, obsidian: 125 },
@@ -29,6 +29,8 @@ export const CHARGING = 9.6;
 export const MIXING = 2.4;
 /** the same for an energy cube: a mixing chamber keeps up with the two harvesters of one bolt */
 export const CUBING = 9.6;
+/** how long an energy cube keeps a universe filter running, a little longer than one bolt takes to make the next */
+export const FILTERING = 12;
 /** how many lumps a mixing chamber holds. It counts those on their way in, so with less than this a long pipe runs half empty. */
 export const MIXER_ROOM = 48;
 /** the hexagons of the Dyson sphere that one lump is good for, and how many are added each second */

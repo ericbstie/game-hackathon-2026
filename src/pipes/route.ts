@@ -34,7 +34,7 @@ export function findWay(from: Joint & { out: THREE.Vector3 }, to: Joint, planet:
   const b = vec().subVectors(to.at, centre);
   const upA = a.clone().normalize();
   const upB = b.clone().normalize();
-  const leave = flatten(from.out.clone(), upA).normalize();
+  const leave = from.out.clone();
   let arrive: THREE.Vector3 | null = null; // the way a pipe would leave the far end, so it faces the pipe
   if (to.out) arrive = flatten(to.out.clone(), upB).normalize();
   else if (to.turn) arrive = flatten(vec().subVectors(a, b), upB).normalize().applyAxisAngle(upB, to.turn);

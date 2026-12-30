@@ -261,10 +261,14 @@
   font: 900 20px/1 var(--title);
   letter-spacing: 0.02em;
 }
-.mouse p {
+.mouse div {
   position: absolute;
   left: 68%;
   bottom: 0;
+  display: grid;
+  gap: 6px;
+}
+.mouse p {
   margin: 0;
   white-space: nowrap;
   font: 900 18px/1 var(--title);

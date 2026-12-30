@@ -27,8 +27,9 @@ import type { Structure } from "./structures";
 const RANGE = 34;
 /** seconds to hold the button to remove something */
 const HOLD = 0.7;
-/** how long it says so when you let go too soon */
+/** how long it says so when you let go too soon, or click with nothing picked */
 const REMINDER = 1.2;
+const MENU = "Build menu";
 /** how uneven the ground under something in the open may be, in metres, and how much a slab may lean */
 const LEVEL = { open: 1.25, slab: 0.6 };
 const STEEPEST = 0.5;
@@ -76,6 +77,8 @@ export class Builder {
   private isHolding = false;
   private held = 0;
   private reminder = 0;
+  /** how long it still says how to pick something */
+  private lost = 0;
   private turns = 0;
   private state: State = "";
   private time = 0;
@@ -118,9 +121,9 @@ export class Builder {
     const right = this.target ? "Remove" : undefined;
     const isPipe = this.tool === "pipe";
     if (isPipe ? !this.pipeTool.isLaying : !this.pick)
-      return { left: isPipe ? "Start" : "Select", right, escape: "Put away" };
+      return { left: isPipe ? "Start" : undefined, right, menu: MENU, escape: "Put away" };
     const wheel = isPipe || this.pick?.place !== "orbit" ? "Rotate" : undefined;
-    return { left: "Place", right, wheel, escape: "Unselect" };
+    return { left: "Place", right, wheel, menu: MENU, escape: "Unselect" };
   }
 
   // ---------- input ----------
@@ -138,6 +141,13 @@ export class Builder {
     this.hud.setTool(tool);
     if (tool) this.hand.raise();
     play(tool ? "equip" : "close");
+  }
+  /** Opens the circle, whatever you have in your hands, or closes it again. */
+  toggleCircle() {
+    if (this.circle.isOpen) return this.closeCircle();
+    this.setTool("build");
+    this.stopRemoving();
+    this.circle.open();
   }
   /** Takes what is pointed at on the circle. */
   private choose() {
@@ -157,8 +167,9 @@ export class Builder {
   press() {
     if (this.circle.isOpen) this.choose();
     else if (this.tool === "build") {
-      if (this.pick) this.build(this.pick);
-      else this.circle.open();
+      if (this.pick) return this.build(this.pick);
+      this.lost = REMINDER;
+      play("deny");
     } else if (this.tool === "pipe") {
       if (this.pipeTool.click()) this.hand.kick = 0.7;
       else this.hud.refuse();
@@ -335,9 +346,12 @@ export class Builder {
     this.circle.update();
     this.hud.glow("build", !!this.story.fresh.size);
 
+    this.lost -= dt;
     if (removal) {
       words = removal;
       this.state = "";
+    } else if (this.lost > 0 && this.tool === "build" && !this.pick) {
+      words = `<kbd>B</kbd> ${MENU}`;
     } else if (this.note && (!this.isBusy || (this.tool === "build" && this.state === "no"))) {
       words = this.note;
       this.state = "";

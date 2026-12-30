@@ -105,7 +105,7 @@ export class Inventory {
     );
     return `<header><b>${name}</b><span></span></header>
       <section>${into ?? ""}<div class="tank"><i></i><i></i><div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div></div>${out ?? ""}</section>
-      <footer>${isStore ? "<small>Click a layer to take it with you</small>" : `<div>${recipes.join("")}</div>`}<button type="button" data-close><kbd>E</kbd> Close</button></footer>`;
+      <footer>${isStore ? "<small>Click a layer to take it with you</small>" : `<div>${recipes.join("")}</div>`}<button type="button" data-close><kbd>Esc</kbd> Close</button></footer>`;
   }
 
   private press(button: HTMLElement) {

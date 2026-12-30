@@ -17,7 +17,7 @@ const drills = ({ buildings }: Game) => buildings.all.filter(({ structure }) => 
 
 /** One at a time, until each is done. */
 const TIPS: [words: string, isDone: (game: Game) => boolean][] = [
-  ["<kbd>1</kbd> takes out the builder tool, then click to choose", ({ builder }) => !!builder.pick],
+  ["<kbd>B</kbd> opens the build menu, then click to choose", ({ builder }) => !!builder.pick],
   ["Put an ore drill on a glowing deposit", (game) => drills(game) > 0],
   ["Put down a mixing chamber", (game) => machines(game, Mixer).length > 0],
   [

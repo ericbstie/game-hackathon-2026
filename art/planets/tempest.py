@@ -114,7 +114,7 @@ def _tree(points):
 
 def spots():
     for d in BOLTS:
-        yield "bolt", d, 1, HIGH
+        yield "bolt", d, 2.2, HIGH
 
 
 # ---------- its colours ----------

@@ -4,6 +4,7 @@ import { setLevel } from "../assets";
 import type { Dust } from "../effects";
 import { Engine } from "../machines/engine";
 import { Filter } from "../machines/filter";
+import { COIL_SCALE, Harvester, makeWire } from "../machines/harvester";
 import { isTank, type Machine, type Source } from "../machines/machine";
 import { Mixer } from "../machines/mixer";
 import { SolarStation } from "../machines/solar";
@@ -16,9 +17,10 @@ import type { Resource } from "../resources";
 import { playAt } from "../sound";
 import { Hull } from "../world/hitbox";
 import { Orbit } from "../world/orbit";
-import type { Place, Planet, Spot } from "../world/planet";
+import type { Place, Planet, Rod, Spot } from "../world/planet";
 import type { World } from "../world/world";
 import type { Building } from "./building";
+import { coilOn, wireFrom } from "./coil";
 import { BuildEffects } from "./effects";
 import type { StructureModel } from "./models";
 import type { Body, Structure } from "./structures";
@@ -26,6 +28,9 @@ import type { Body, Structure } from "./structures";
 /** the top of the chimney of the extractor, in model units, and how thick its smoke is */
 const CHIMNEY = vec(-0.19, 2.1, -0.19);
 const CHIMNEY_SMOKE = 3.6;
+
+/** What you bump into on the coil of a harvester, in metres. */
+const COIL = { r: [1.6], top: 2.4 };
 
 /** Where a building is put: its place, and the way it faces there. */
 export interface Seat {
@@ -98,6 +103,29 @@ export class Buildings {
     this.effects.place(building);
     return building;
   }
+  isTaken(rod: Rod) {
+    return this.all.some((building) => building.rod === rod);
+  }
+  /** Puts the coil of a harvester around a bolt, and then it works. */
+  attach(building: Building, rod: Rod) {
+    const { structure, model, solids, place } = building;
+    const seated = coilOn(rod, model.position);
+    const coil = this.models.get(structure)!.second!.clone();
+    coil.position.copy(seated.position);
+    coil.quaternion.copy(seated.turn);
+    coil.scale.setScalar(COIL_SCALE);
+    coil.updateMatrixWorld(true);
+    const wire = makeWire(wireFrom(building, seated));
+    this.scene.add(coil, wire);
+    building.rod = rod;
+    building.parts = [coil, wire];
+    building.machine = new Harvester(model, coil, wire, rod);
+    const at = seated.position.clone().sub(place.planet!.centre);
+    const solid = { at: at.addScaledVector(rod.way, -COIL.top / 2), up: rod.way, scale: 1, ...COIL };
+    place.planet!.solids.push(solid);
+    solids.push(solid);
+    this.effects.puff(seated.position, seated.turn, 2);
+  }
   private launch(building: Building, orbit: Orbit) {
     const { scale, hitboxes } = building.structure;
     building.hull = new Hull(orbit, scale, hitboxes ?? []);
@@ -146,6 +174,8 @@ export class Buildings {
     if (place instanceof Orbit) this.world.orbits.delete(place);
     if (hull) this.world.obstacles.delete(hull);
     building.machine?.remove?.();
+    for (const part of building.parts ?? []) part.removeFromParent();
+    if (building.rod) this.effects.puff(building.rod.position, building.parts![0]!.quaternion, 2);
     building.spot?.smoke?.reset();
     this.effects.remove(building);
   }
@@ -161,9 +191,9 @@ export class Buildings {
   update(dt: number, eye: THREE.Vector3) {
     this.time += dt;
     this.pipes.update(dt, eye);
-    for (const { model, place, machine } of this.all) {
+    for (const { model, place, machine, parts } of this.all) {
       const far = place.position.distanceTo(eye);
-      setLevel(model, far < 45 ? 0 : far < 160 ? 1 : 2);
+      for (const part of [model, ...(parts ?? [])]) setLevel(part, far < 45 ? 0 : far < 160 ? 1 : 2);
       if (place instanceof Orbit) {
         model.position.copy(place.position);
         model.quaternion.copy(place.turn);
@@ -176,9 +206,12 @@ export class Buildings {
   }
 }
 
-function sourceOf({ structure, machine }: Building): Source | undefined {
-  if (isTank(machine)) return machine;
-  const { gives, every } = structure;
-  const draw = () => machine instanceof Engine && machine.stroke();
-  return gives && { offers: () => [gives], every, draw };
+function sourceOf(building: Building): Source | undefined {
+  if (isTank(building.machine)) return building.machine;
+  const { gives, every, isWired } = building.structure;
+  const draw = () => {
+    const { machine } = building;
+    if (machine instanceof Engine || machine instanceof Harvester) machine.stroke();
+  };
+  return gives && { offers: () => (isWired && !building.rod ? [] : [gives]), every, draw };
 }

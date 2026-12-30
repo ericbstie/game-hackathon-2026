@@ -16,6 +16,7 @@ import type { World } from "../world/world";
 import type { Building } from "./building";
 import type { Buildings, Seat } from "./buildings";
 import { Circle } from "./circle";
+import { Coil } from "./coil";
 import type { Hand } from "./hand";
 import { BuildHud, type State, type Tool } from "./hud";
 import { Marks } from "./marks";
@@ -45,6 +46,9 @@ const ROUND = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [Math.cos((i / 8) 
   number,
 ][];
 
+/** how close to the middle of a coil you aim at it, in metres */
+const AROUND_ROD = { heights: [0], girth: 1.7, scale: 1 };
+
 const taken = ({ place }: Structure) => (place === "orbit" ? "The sun" : "This planet") + " already has one";
 
 /** What you get for taking it down: all that it cost, and what is in it. */
@@ -73,6 +77,8 @@ export class Builder {
   /** what a click would do to what is in the bag */
   change: Change | null = null;
   private readonly pipeTool: PipeTool;
+  /** the second part of what you just placed */
+  private readonly coil: Coil | undefined;
   private readonly marks: Marks;
   private readonly material = hologram();
   private readonly ghosts: Map<Structure, THREE.Object3D>;
@@ -114,6 +120,8 @@ export class Builder {
     this.circle = new Circle(this.hud.element, [...models.keys()], pictureStructures(models), refusal, bag, story);
     this.pipeTool = new PipeTool(scene, buildings.pipes, (ray, near, far) => this.footing(ray, near, far));
     this.marks = new Marks(scene);
+    const second = [...models.values()].find((model) => model.second)?.second;
+    this.coil = second && new Coil(scene, buildings, second);
     this.ghosts = new Map(
       [...models].map(([structure, { model }]) => {
         const ghost = toHologram(model, this.material);
@@ -132,12 +140,17 @@ export class Builder {
   get isBusy() {
     return !!this.tool && (this.tool !== "build" || !!this.pick || this.circle.isOpen);
   }
+  /** What waits for its second part. */
+  private get half() {
+    return this.coil?.building;
+  }
   /** What the mouse would do now. */
   private get clicks(): Clicks {
     if (this.circle.isOpen) {
       const back = this.circle.isInside ? "Back" : "Close";
       return { left: "Select", right: back, escape: back };
     }
+    if (this.half) return { left: "Attach", right: "Take back", escape: "Take back" };
     const right = this.target ? "Remove" : undefined;
     const isPipe = this.tool === "pipe";
     if (isPipe ? !this.pipeTool.isLaying : !this.pick)
@@ -152,6 +165,7 @@ export class Builder {
     this.setTool(this.tool === tool ? null : tool);
   }
   setTool(tool: Tool | null) {
+    this.takeBack();
     this.circle.close();
     if (tool === this.tool) return;
     this.tool = tool;
@@ -166,6 +180,7 @@ export class Builder {
   /** Opens the circle, whatever you have in your hands, or closes it again. */
   toggleCircle() {
     if (this.circle.isOpen) return this.closeCircle();
+    this.takeBack();
     this.setTool("build");
     this.stopRemoving();
     this.circle.open();
@@ -187,7 +202,14 @@ export class Builder {
   }
   press() {
     if (this.circle.isOpen) this.choose();
-    else if (this.tool === "build") {
+    else if (this.half) {
+      if (!this.coil!.click()) {
+        play("deny");
+        return this.hud.refuse();
+      }
+      this.hand.kick = 1;
+      play("place");
+    } else if (this.tool === "build") {
       if (this.pick) return this.build(this.pick);
       this.lost = REMINDER;
       play("deny");
@@ -198,7 +220,7 @@ export class Builder {
   }
   /** Starts to remove what you aim at. It goes when you hold on for long enough. */
   pressRemove() {
-    if (this.circle.isOpen) return void this.unselect();
+    if (this.circle.isOpen || this.half) return void this.unselect();
     this.isHolding = !!this.tool;
     this.markTarget();
   }
@@ -212,6 +234,7 @@ export class Builder {
   /** Lets go of what you picked, and keeps the tool out. Returns false when there was nothing. */
   private unselect() {
     if (this.circle.isOpen) this.circle.leave() || this.closeCircle();
+    else if (this.half) this.takeBack();
     else if (this.tool === "pipe") return this.pipeTool.cancel();
     else if (this.tool === "build" && this.pick) {
       this.pick = null;
@@ -244,10 +267,18 @@ export class Builder {
       play("deny");
       return this.hud.refuse();
     }
-    this.buildings.add(structure, this.seat);
+    const building = this.buildings.add(structure, this.seat);
+    if (structure.isWired) this.coil!.building = building;
     this.seat = null;
     this.hand.kick = 1;
     play("place");
+  }
+  /** Undoes the first part of something when you don't want to place the second. */
+  private takeBack() {
+    const { half } = this;
+    if (!half) return;
+    this.coil!.drop();
+    this.remove({ building: half });
   }
   private remove(target: Target) {
     this.stopRemoving();
@@ -273,7 +304,11 @@ export class Builder {
     return this.world.under(ray.at(clamp(metres, near, far), vec()))?.point ?? null;
   }
   /** The nearest thing that you aim at, of all that `structureAt` gives a structure for. */
-  private aimedAt<T>(things: T[], placeOf: (thing: T) => Place, structureOf: (thing: T) => Structure) {
+  private aimedAt<T>(
+    things: T[],
+    placeOf: (thing: T) => Pick<Place, "position" | "up">,
+    structureOf: (thing: T) => Pick<Structure, "heights" | "girth" | "scale">,
+  ) {
     const { ray } = this.caster;
     const at = vec();
     let best: T | null = null;
@@ -296,6 +331,10 @@ export class Builder {
   private fits({ over }: Structure, spot: Spot) {
     const there = this.buildings.on(spot);
     return !there || there.structure.id === over;
+  }
+  /** Whether another harvester fits on a bolt. */
+  private hasRoom(spot: Spot) {
+    return spot.planet.rods.some((rod) => rod.spot === spot && !this.buildings.isTaken(rod));
   }
   private isTaken(structure: Structure) {
     const planet = structure.place === "orbit" ? undefined : this.world.nearest(this.camera.position);
@@ -332,6 +371,8 @@ export class Builder {
       turn: new THREE.Quaternion().setFromUnitVectors(Y, up),
     };
     if (this.isTaken(structure)) return { place, problem: taken(structure) };
+    if (structure.isWired && !this.coil!.around(planet, place.position, up).length)
+      return { place, problem: `Needs ${structure.where}` };
     const isLevel = Math.max(...heights) - lowest < (slab ? LEVEL.slab : LEVEL.open);
     if (!isLevel || up.angleTo(straight) > STEEPEST) return { place, problem: "Too steep here" };
     if (this.isUnderRock(structure, place, planet)) return { place, problem: "Not enough room above" };
@@ -390,10 +431,12 @@ export class Builder {
     for (const ghost of this.ghosts.values()) ghost.visible = false;
     let words = "";
     this.state = "";
-    this.setTarget(this.tool && !this.circle.isOpen ? this.removable() : null);
+    this.setTarget(this.tool && !this.circle.isOpen && !this.half ? this.removable() : null);
     const isRemoving = this.isHolding && !!this.target;
     const removal = this.updateRemoval(dt);
-    if (this.tool === "build" && this.pick && !this.circle.isOpen && !isRemoving) words = this.aimBuild(this.pick, dt);
+    if (this.half) words = this.aimCoil(this.half, dt);
+    else if (this.tool === "build" && this.pick && !this.circle.isOpen && !isRemoving)
+      words = this.aimBuild(this.pick, dt);
     else {
       this.seat = null;
       this.shown = null;
@@ -423,14 +466,17 @@ export class Builder {
     const pick = this.tool === "build" && !this.circle.isOpen ? this.pick : null;
     const wanted = this.circle.isOpen ? this.circle.chosen : pick;
     const goes = removal && this.target && "building" in this.target ? this.target.building : null;
-    const cost = pick ? this.costOf(pick) : wanted?.cost;
+    const cost = this.half ? undefined : pick ? this.costOf(pick) : wanted?.cost;
     this.change = goes ? { some: refundOf(goes), way: 1 } : cost ? { some: cost, way: -1 } : null;
     const spots = this.world.planets.flatMap((planet) => planet.spots);
     this.marks.update(
       dt,
       spots,
       this.camera.position,
-      (spot) => (pick?.place !== spot.kind || !this.fits(pick, spot) ? 0 : spot === this.seat?.spot ? 0.25 : 1),
+      (spot) => {
+        if (pick?.isWired) return !this.half && this.hasRoom(spot) ? 1 : 0;
+        return pick?.place !== spot.kind || !this.fits(pick, spot) ? 0 : spot === this.seat?.spot ? 0.25 : 1;
+      },
       ({ kind, scale }) => {
         const structure = [...this.ghosts.keys()].find(({ place }) => place === kind);
         return structure ? (structure.mark ?? structure.lift) * scale : 0;
@@ -445,6 +491,14 @@ export class Builder {
     });
   }
 
+  /** Shows where the second part would go, and returns what to say about it. */
+  private aimCoil({ structure }: Building, dt: number) {
+    this.seat = null;
+    this.shown = null;
+    const fits = this.coil!.aim(this.caster.ray, this.camera, dt, this.time);
+    this.state = fits ? "ok" : "no";
+    return `<b>${structure.name}</b>${fits ? "Click to put it on a bolt" : `Needs ${structure.where}`}`;
+  }
   /** Shows where it would stand, and returns what to say about it. */
   private aimBuild(structure: Structure, dt: number) {
     const say = (words: string) => `<b>${structure.name}${priceOf(this.costOf(structure), this.bag)}</b>${words}`;
@@ -523,14 +577,23 @@ export class Builder {
   /** What you built that you aim at. */
   private removable(): Target | null {
     const { ray } = this.caster;
-    const building = this.aimedAt(
-      this.buildings.all,
+    // a coil is aimed at by itself, but belongs to its harvester
+    const things = this.buildings.all.flatMap((building) => {
+      const { place, structure, rod } = building;
+      const itself = { building, place, structure };
+      return rod
+        ? [itself, { building, place: { position: rod.position, up: rod.way }, structure: AROUND_ROD }]
+        : [itself];
+    });
+    const thing = this.aimedAt(
+      things,
       ({ place }) => place,
       ({ structure }) => structure,
     );
+    const building = thing?.building;
     const pipe = this.buildings.pipes.aimedAt(ray, RANGE);
-    const isPipeFirst = pipe && (!building || pipe.far < building.place.position.distanceTo(ray.origin) + 1);
-    return isPipeFirst ? { run: pipe.run } : building && { building };
+    const isPipeFirst = pipe && (!building || pipe.far < thing!.place.position.distanceTo(ray.origin) + 1);
+    return isPipeFirst ? { run: pipe.run } : building ? { building } : null;
   }
   private stopRemoving() {
     this.isHolding = false;
@@ -549,7 +612,10 @@ export class Builder {
     this.unmark();
     this.unmark = () => {};
     if (!target || !this.isHolding) return;
-    this.unmark = markForRemoval("run" in target ? target.run.live.mesh : target.building.model);
+    const marks = (
+      "run" in target ? [target.run.live.mesh] : [target.building.model, ...(target.building.parts ?? [])]
+    ).map(markForRemoval);
+    this.unmark = () => marks.forEach((unmark) => unmark());
     play("charge");
   }
   /** Removes it once you held the button for long enough, and returns what to say until then. */

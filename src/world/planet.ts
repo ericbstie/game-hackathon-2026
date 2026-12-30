@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { loadJson, loadTexture, setLevel, type Outline } from "../assets";
-import { makeBolt, updateBolts } from "../look/bolt";
+import { type Bolt, makeBolt, updateBolts } from "../look/bolt";
 import { loadDeposit } from "../look/glass";
 import { groundMaterial, loadModel } from "../look/paint";
 import { loadMarble, loadSlab } from "../look/slab";
@@ -42,6 +42,15 @@ export interface Spot extends Place {
   kind: SpotKind;
   scale: number;
   smoke?: Smoke;
+}
+
+/** A straight piece of a bolt that a harvester fits around, by its number among the pieces. `way` is along it, upwards. */
+export interface Rod {
+  spot: Spot;
+  bolt: Bolt;
+  slot: number;
+  position: THREE.Vector3;
+  way: THREE.Vector3;
 }
 
 const SLABS = ["slab1", "slab2", "slab3", "slab4", "slab5", "slab6"];
@@ -118,6 +127,7 @@ export class Planet {
   readonly group = new THREE.Group();
   readonly solids: Solid[] = [];
   readonly spots: Spot[] = [];
+  readonly rods: Rod[] = [];
   private readonly models: { model: THREE.Object3D; near: number; tall: number }[] = [];
   /** where someone starts, from its middle */
   readonly start: THREE.Vector3;
@@ -188,6 +198,16 @@ export class Planet {
       }
     }
     await Promise.all([...ground.file.spots, ...(slate?.spots ?? [])].map((spot) => planet.addSpot(spot)));
+    for (const { rock, glass } of storm?.bolts ?? []) {
+      const foot = rock.position.clone().add(centre);
+      const spot = planet.spots.find(({ position }) => position.distanceTo(foot) < 3)!;
+      rock.pieces.forEach((piece, slot) => {
+        if (!piece.slot) return;
+        const [from, to] = [rock.at(piece.from), rock.at(piece.to)];
+        const position = from.clone().add(to).multiplyScalar(0.5).add(centre);
+        planet.rods.push({ spot, bolt: glass, slot, position, way: to.sub(from).normalize() });
+      });
+    }
     return planet;
   }
   /** Puts a model on it that is drawn in full from less than `near` metres, and reaches no further than `tall` metres. */

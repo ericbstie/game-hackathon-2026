@@ -1,6 +1,7 @@
 // Only for comparing looks: Z changes how your resources are shown, T pretends that there are twelve kinds.
 import type { Game } from "./game";
 import { pictureOf } from "./pictures";
+import { CSS } from "./resources";
 
 const LOOKS = [
   { look: "corner", name: "Bottom right", note: "Always there" },
@@ -25,7 +26,7 @@ const PRETEND = [
   ["Ruby", 0, 640],
 ] as const;
 /** the hue of the picture that stands in for them */
-const ORE_HUE = 175;
+const DENSE_HUE = 217;
 
 export function compareLooks(game: Game, parent: HTMLElement) {
   const { element } = game.overlay;
@@ -36,8 +37,10 @@ export function compareLooks(game: Game, parent: HTMLElement) {
   for (const [name, hue, count] of PRETEND) {
     const row = document.createElement("li");
     row.className = "pretend";
-    row.innerHTML = `<i></i><span>${name}</span><b>${count}</b>${pictureOf("ore")}`;
-    row.querySelector("img")!.style.filter = `hue-rotate(${hue - ORE_HUE}deg)`;
+    row.innerHTML = `<i></i><span>${name}</span><b>${count}</b>${pictureOf("dense")}`;
+    const picture = row.querySelector("img")!;
+    picture.style.setProperty("--stuff", CSS.dense);
+    picture.style.filter = `hue-rotate(${hue - DENSE_HUE}deg)`;
     element.append(row);
   }
   let at = 0;

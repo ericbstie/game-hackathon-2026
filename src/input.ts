@@ -132,7 +132,7 @@ export class Input {
       return mute(this.isMuted);
     }
     if (inventory.isOpen) {
-      if (/^(Key[A-Z]|Digit\d|Arrow\w+|Space)$/.test(code)) inventory.close();
+      if (/^(Key[A-SU-Y]|Digit\d|Arrow\w+|Space)$/.test(code)) inventory.close();
       if (code === "KeyE") return;
     }
     keys.add(code);

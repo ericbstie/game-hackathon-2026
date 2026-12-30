@@ -71,3 +71,145 @@
   height: 40px;
   pointer-events: none;
 }
+
+/* ---------- the other looks, only to compare them ---------- */
+.bag .pretend {
+  display: none;
+}
+.bag.twelve .pretend {
+  display: grid;
+}
+.bag[data-look="list"] {
+  flex-flow: column-reverse;
+  gap: 0;
+  max-width: none;
+  padding: 8px 14px 8px 8px;
+  background: #1d1430d9;
+  border: 2px solid #c39a5a88;
+  border-radius: 16px;
+}
+.bag[data-look="list"] li {
+  position: relative;
+  grid-template-columns: 36px 86px minmax(40px, auto);
+  align-items: center;
+  justify-items: start;
+  gap: 0 8px;
+  width: auto;
+  height: 42px;
+  text-shadow: none;
+}
+.bag[data-look="list"] img {
+  width: 36px;
+  height: 36px;
+  order: 0;
+}
+.bag[data-look="list"] span {
+  display: block;
+  order: 1;
+  font: 700 16px/1.1 var(--text);
+}
+.bag[data-look="list"] span[data-pace]:not([data-pace=""])::after {
+  content: attr(data-pace);
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+  color: #8ff5e8;
+}
+.bag[data-look="list"] b {
+  justify-self: end;
+}
+.bag[data-look="list"] i {
+  position: absolute;
+  right: calc(100% + 18px);
+  text-shadow:
+    0 1px 3px var(--night),
+    0 0 6px var(--night),
+    0 0 10px var(--night);
+}
+.bag[data-look="list"].twelve li {
+  height: 34px;
+}
+.bag[data-look="list"].twelve img {
+  width: 30px;
+  height: 30px;
+}
+.bag:is([data-look="aim"], [data-look="tool"]) {
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  top: calc(50% + 56px);
+  translate: -50% 0;
+  flex-flow: row wrap;
+  justify-content: center;
+  width: max-content;
+  max-width: 420px;
+}
+.bag:is([data-look="aim"], [data-look="tool"]) li {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.bag[data-look="aim"]:not(.asked) li:not(.awake),
+.bag[data-look="tool"]:not(.asked) li,
+.bag:is([data-look="aim"], [data-look="tool"]):not(.asked) .pretend {
+  position: absolute;
+}
+.bag[data-look="aim"] .awake,
+.bag:is([data-look="aim"], [data-look="tool"]).asked li {
+  opacity: 1;
+}
+/* everything at once, in the middle */
+.bag:is([data-look="aim"], [data-look="tool"]).asked {
+  width: max-content;
+  max-width: 460px;
+  padding: 4px 18px 16px;
+  background: #1d1430e6;
+  border: 3px solid var(--brass);
+  border-radius: 24px;
+}
+.build:has(~ .asked:is([data-look="aim"], [data-look="tool"])) .hint,
+.build:has(~ [data-look="aim"]) .hint .price {
+  display: none;
+}
+/* an open menu covers the middle */
+.looking .bag:is([data-look="aim"], [data-look="tool"]) {
+  top: auto;
+  bottom: 10px;
+  padding: 0 18px 6px;
+}
+.looks {
+  position: fixed;
+  left: max(20px, 2.6vh);
+  top: max(20px, 3.2vh);
+  width: 232px;
+  padding: 12px 14px;
+  background: #1d1430d9;
+  border-radius: 14px;
+  font-size: 15px;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.looks :is(p, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.looks li {
+  padding: 5px 10px;
+  margin: 6px 0;
+  border-radius: 10px;
+  opacity: 0.6;
+}
+.looks li b {
+  display: block;
+}
+.looks li span {
+  display: none;
+}
+.looks .on {
+  opacity: 1;
+  background: var(--ink);
+  color: var(--night);
+}
+.looks .on span {
+  display: block;
+}

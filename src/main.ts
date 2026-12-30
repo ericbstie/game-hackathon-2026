@@ -1,6 +1,7 @@
 import { progress } from "./assets";
 import { Game } from "./game";
 import { Input } from "./input";
+import { compareLooks } from "./prototype";
 import { Screen } from "./screen";
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -15,6 +16,7 @@ async function start() {
   const menu = find("#menu");
   const play = find<HTMLButtonElement>("#play");
   new Input(game, canvas, menu, play);
+  compareLooks(game, find("#hud"));
   loading.hidden = true;
   menu.hidden = false;
   play.focus({ preventScroll: true });

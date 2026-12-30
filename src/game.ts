@@ -45,7 +45,7 @@ export class Game {
   private readonly dust: Dust;
   private readonly stardust: Stardust;
   private readonly hud = new Hud();
-  private readonly overlay: Overlay;
+  readonly overlay: Overlay;
   private time = 0;
 
   private constructor(
@@ -64,6 +64,7 @@ export class Game {
     this.buildings = new Buildings(scene, this.dust, models, world);
     this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, bag, models, tools);
     this.overlay = new Overlay(parent, bag, screen.camera, isStill);
+    this.overlay.hand = hand;
     inventory.onSieve = () => this.buildings.pipes.reconsider();
     this.buildings.onTeleport = (resource) => bag.add({ [resource]: 1 }, null);
     this.player = new Player(world);
@@ -155,7 +156,8 @@ export class Game {
     );
     this.buildings.update(dt, camera.position);
     this.inventory.update();
-    this.overlay.update(this.inventory.isOpen ? null : builder.change);
+    this.overlay.isAsked = this.keys.has("Tab") || this.inventory.isOpen;
+    this.overlay.update(this.inventory.isOpen ? null : builder.change, dt);
     this.stardust.update(camera.position, player.velocity, player.high, isStill);
     this.dust.update(dt);
     if (this.isPlaying) {

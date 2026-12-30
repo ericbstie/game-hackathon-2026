@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { addStudioLight, brushDab, loadModel, NOISE } from "../look/paint";
 import { clamp, ease, vec } from "../math";
+import { Gauge } from "./gauge";
 
 export class Hand {
   /** goes to 1 when the tool does something */
@@ -12,6 +13,7 @@ export class Hand {
   private readonly muzzle = new THREE.Object3D();
   private readonly beam = makeBeam();
   private readonly spark;
+  readonly gauge = new Gauge();
   private readonly sway = new THREE.Vector2();
   private raised = 0;
   private stride = 0;
@@ -31,7 +33,7 @@ export class Hand {
     );
     this.spark.scale.setScalar(0.42);
     this.spark.position.set(0, 0.34, 0.9);
-    held.add(this.spark);
+    held.add(this.spark, this.gauge.mesh);
     this.rig.add(held);
     this.scene.add(this.rig, this.beam);
   }
@@ -40,6 +42,13 @@ export class Hand {
     return new Hand(tool.model, glove.model);
   }
 
+  /** Where the gauge is on the screen, or the corner where the hand would come up. */
+  gaugeAt() {
+    if (!this.rig.visible) return { x: innerWidth * 0.8, y: innerHeight };
+    this.scene.updateMatrixWorld();
+    const { x, y } = this.gauge.mesh.getWorldPosition(vec()).project(this.camera);
+    return { x: ((x + 1) / 2) * innerWidth, y: ((1 - y) / 2) * innerHeight };
+  }
   /** Takes out another tool. */
   raise() {
     this.raised = 0;

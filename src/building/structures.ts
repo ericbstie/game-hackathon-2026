@@ -172,7 +172,7 @@ export const STRUCTURES = [
       },
     ],
   }),
-  structure({ id: "drill", name: "Ore drill", ...DRILL }),
+  structure({ id: "drill", name: "Ore drill", ...DRILL, moving: { model: "bit", at: [0, 0, 0], spin: 1 } }),
   structure({
     ...DRILL,
     id: "fastdrill",

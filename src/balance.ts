@@ -2,32 +2,30 @@
 import type { Structure } from "./building/structures";
 import type { Some } from "./resources";
 
-export const START: Some = { dense: 250 };
+export const START: Some = { dense: 75 };
 
 /** You get all of it back when you remove it. */
 export const COSTS: Record<Structure["id"], Some> = {
-  drill: { dense: 20 },
-  fastdrill: { dense: 150, obsidian: 75 },
-  mixer: { dense: 150 },
-  teleporter: { dense: 10 },
-  store: { dense: 50 },
-  extractor: { dense: 100 },
-  turbine: { dense: 100 },
-  filter: { dense: 500, obsidian: 200 },
-  // mostly obsidian, because that piles up while you save dense ore for the filter
-  station: { dense: 200, obsidian: 200 },
-  solar: { dense: 200, obsidian: 400 },
+  drill: { dense: 6 },
+  fastdrill: { dense: 45, obsidian: 25 },
+  mixer: { dense: 45 },
+  teleporter: { dense: 3 },
+  store: { dense: 15 },
+  extractor: { dense: 40 },
+  turbine: { dense: 40 },
+  filter: { dense: 300, obsidian: 150 },
+  // half obsidian or more, because that piles up while you save dense ore for the filter
+  station: { dense: 75, obsidian: 75 },
+  solar: { dense: 75, obsidian: 125 },
 };
 
-/** how fast everything digs and mixes; 2 is worth trying if the waits are too long */
-const SPEED = 1;
 /** seconds between two lumps from anything that digs or pumps */
-export const DIGGING = 2.4 / SPEED;
+export const DIGGING = 2.4;
 export const FAST_DIGGING = DIGGING / 2;
 /** seconds to mix one: a mixing chamber keeps up with two drills */
-export const MIXING = 2.4 / SPEED;
+export const MIXING = 2.4;
 /** how many lumps a mixing chamber holds. It counts those on their way in, so with less than this a long pipe runs half empty. */
-export const MIXER_ROOM = 48 * SPEED;
+export const MIXER_ROOM = 48;
 /** the hexagons of the Dyson sphere that one lump is good for, and how many are added each second */
 export const HEXAGONS = 6;
 export const PACE = 3;

@@ -64,6 +64,10 @@ export class Pipes {
   }
 
   // ---------- buildings ----------
+  /** What is on its way to it. */
+  comingTo(building: Building) {
+    return this.traffic.comingTo(building);
+  }
   /** Makes the ports of a building work. `source` is what makes the resources that it sends out. */
   connect(building: Building, source?: Source) {
     const { model, structure, place } = building;

@@ -32,8 +32,8 @@ export class Store implements Tank {
   get counts() {
     return this.hold.counts;
   }
-  wants(_: Resource, coming: Resource[]) {
-    return this.hold.count + coming.length < SPACE ? TAKES : FULL;
+  wants(resource: Resource, coming: Resource[]) {
+    return this.roomFor(resource, coming) ? TAKES : FULL;
   }
   take(resource: Resource, input: number) {
     this.eaten++;
@@ -46,8 +46,8 @@ export class Store implements Tank {
   draw(resource: Resource) {
     this.hold.take(0.5, resource);
   }
-  roomFor() {
-    return Math.max(0, SPACE - this.hold.count);
+  roomFor(_: Resource, coming: Resource[]) {
+    return Math.max(0, SPACE - this.hold.count - coming.length);
   }
   handle(resource: Resource, by: number) {
     this.counts[resource] += by;

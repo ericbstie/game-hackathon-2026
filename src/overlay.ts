@@ -23,6 +23,8 @@ export class Overlay {
   private readonly rows: Record<Resource, HTMLButtonElement>;
   /** how much of everything is still in the air */
   private readonly coming = new Map<Resource, number>();
+  /** what you have put in the tank that is open */
+  private readonly given = new Set<Resource>();
   private shown = "";
 
   constructor(
@@ -34,7 +36,7 @@ export class Overlay {
     this.element.className = "bag";
     this.rows = Object.fromEntries(
       RESOURCES.map((resource) => {
-        const row = Object.assign(document.createElement("button"), { type: "button", ariaLabel: nameOf(resource) });
+        const row = Object.assign(document.createElement("button"), { type: "button" });
         row.innerHTML = `<i></i><b></b>${pictureOf(resource)}`;
         row.addEventListener("click", () => this.onPick(resource));
         return [resource, row];
@@ -48,8 +50,10 @@ export class Overlay {
   /** `fits` is how much of something a click on it would put in the tank that is open. */
   update(change: Change | null, fits: ((resource: Resource) => number) | null) {
     const { counts } = this.bag;
-    const pointed = RESOURCES.find((resource) => this.rows[resource].matches(":enabled:is(:hover, :focus-visible)"));
-    if (pointed && fits) change = { some: { [pointed]: fits(pointed) }, way: -1 };
+    if (fits && !change) {
+      const pointed = RESOURCES.find((resource) => this.rows[resource].matches(":hover, :focus-visible"));
+      if (pointed) change = { some: { [pointed]: fits(pointed) }, way: -1 };
+    } else if (!fits) this.given.clear();
     const state = JSON.stringify([counts, [...this.coming], change, fits && RESOURCES.map(fits)]);
     if (state === this.shown) return;
     this.shown = state;
@@ -57,9 +61,11 @@ export class Overlay {
       const row = this.rows[resource];
       const by = change?.some[resource] ?? 0;
       const isShort = change?.way === -1 && by > counts[resource];
-      // what you put in keeps its place while the tank is open, so that nothing moves under the mouse
-      row.hidden = !counts[resource] && !by && (row.hidden || !fits);
-      row.disabled = !fits?.(resource);
+      // what you put in keeps its place, so that nothing moves under the mouse
+      row.hidden = !counts[resource] && !by && !this.given.has(resource);
+      row.disabled = !fits;
+      row.ariaDisabled = String(!fits?.(resource));
+      row.ariaLabel = `${nameOf(resource)}, ${counts[resource]}`;
       row.classList.toggle("short", isShort);
       row.querySelector("b")!.textContent = String(Math.max(0, counts[resource] - (this.coming.get(resource) ?? 0)));
       const note = row.querySelector("i")!;
@@ -69,12 +75,13 @@ export class Overlay {
   }
 
   private fly(resource: Resource, by: number, where: Where) {
+    const isComing = by > 0;
+    if (!isComing) this.given.add(resource);
     const count = Math.min(Math.abs(by), MOST);
     const there = this.pointOf(where);
     if (this.isStill) return;
     if (!there) return this.bump(resource);
     this.rows[resource].hidden = false;
-    const isComing = by > 0;
     if (isComing) this.addComing(resource, by);
     for (let i = 0; i < count; i++) {
       const share = Math.floor((by * (i + 1)) / count) - Math.floor((by * i) / count);

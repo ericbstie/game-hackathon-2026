@@ -20,6 +20,7 @@ export class Inventory {
   private readonly element = document.createElement("div");
   private readonly board = document.createElement("div");
   private tank: Tank | null = null;
+  private coming = (): Resource[] => [];
   /** how many of everything are on show */
   private shown = "";
   /** the resources that it is about, which are only those you have met */
@@ -48,8 +49,10 @@ export class Inventory {
   get isOpen() {
     return !!this.tank;
   }
-  open(name: string, tank: Tank) {
+  /** `coming` says what is on its way to it. */
+  open(name: string, tank: Tank, coming: () => Resource[]) {
     this.tank = tank;
+    this.coming = coming;
     tank.isOpen = true;
     this.element.ariaLabel = name;
     this.draw(tank);
@@ -82,7 +85,9 @@ export class Inventory {
 
   /** Goes round the buttons, and never out to the browser's own, where the keys of the game would do nothing. */
   tab(isBack: boolean) {
-    const buttons = [...document.querySelectorAll<HTMLElement>(".inventory button:not(.none), .bag button:enabled")];
+    const buttons = [
+      ...document.querySelectorAll<HTMLElement>(".inventory button:not(.none), .bag button:not([hidden])"),
+    ];
     const at = buttons.indexOf(document.activeElement as HTMLElement);
     buttons.at(isBack ? Math.max(at, 0) - 1 : (at + 1) % buttons.length)?.focus();
   }
@@ -92,7 +97,7 @@ export class Inventory {
   }
   /** How much of something in your bag a click would put in. */
   fits(resource: Resource) {
-    return this.tank ? Math.min(this.bag.counts[resource], this.tank.roomFor(resource)) : 0;
+    return this.tank ? Math.min(this.bag.counts[resource], this.tank.roomFor(resource, this.coming())) : 0;
   }
   put(resource: Resource) {
     const count = this.fits(resource);

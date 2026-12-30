@@ -196,11 +196,11 @@ export class Game {
   }
   /** Opens the mixing chamber or the storage tank in front of you. */
   openTank() {
-    const { machine, structure } = this.tankInReach() ?? {};
-    if (!structure || !isTank(machine)) return;
+    const tank = this.tankInReach();
+    if (!tank || !isTank(tank.machine)) return;
     this.builder.release();
     this.builder.closeCircle();
-    this.inventory.open(structure.name, machine);
+    this.inventory.open(tank.structure.name, tank.machine, () => this.buildings.pipes.comingTo(tank));
   }
   private tankInReach() {
     return this.nearestAimed(REACH, ({ machine, structure: { heights, scale, girth } }) =>

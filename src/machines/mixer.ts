@@ -235,8 +235,8 @@ export class Mixer implements Tank {
     return this.vat.wants(resource, [...this.arriving, ...coming]);
   }
   /** Only what it can mix, because anything else would fill it up with one click. */
-  roomFor(resource: Resource) {
-    return isIngredient(resource) ? this.vat.roomFor(resource, this.arriving) : 0;
+  roomFor(resource: Resource, coming: Resource[]) {
+    return isIngredient(resource) ? this.vat.roomFor(resource, [...this.arriving, ...coming]) : 0;
   }
   handle(resource: Resource, by: number) {
     this.counts[resource] += by;

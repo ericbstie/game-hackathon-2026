@@ -90,12 +90,15 @@ export class Traffic {
     }
     return best;
   }
+  /** What is on its way there. */
+  comingTo(goal: Goal) {
+    return this.lumps.filter((lump) => lump.goal === goal).map((lump) => lump.resource);
+  }
   private wish(goal: Goal, resource: Resource, moving: boolean) {
     if (goal === SPILL) return (IF_NEEDED + TAKES) / 2;
     const machine = goal.machine!;
     if (!passes(machine.sieves?.in, resource)) return FULL;
-    const coming = this.lumps.filter((lump) => lump.goal === goal).map((lump) => lump.resource);
-    const wish = machine.wants(resource, coming);
+    const wish = machine.wants(resource, this.comingTo(goal));
     return wish === FULL && moving ? IF_NEEDED : wish;
   }
   private next(lump: Lump, stop: Node | Hub) {

@@ -40,7 +40,6 @@
   border: 0;
   background: none;
   color: inherit;
-  transition: translate 0.12s;
 }
 .bag button::before {
   top: 20px;
@@ -49,6 +48,7 @@
   order: 1;
   width: 48px;
   height: 48px;
+  transition: scale 0.12s;
 }
 .bag b {
   order: 2;
@@ -73,27 +73,23 @@
   bottom: max(14px, 2.4vh, 50vh - 346px);
 }
 /* where they would stand in front of it, there is room to scroll it up */
-@media (max-width: 1160px) {
+@media (max-width: 1160px), (max-width: 1350px) and (max-height: 700px) {
   .looking .inventory {
     padding-bottom: 116px;
   }
 }
-.bag button:enabled {
+.looking .bag button:not([aria-disabled="true"]) {
   cursor: pointer;
 }
-.bag button:enabled:is(:hover, :focus-visible) {
-  translate: 0 -5px;
-  filter: brightness(1.25);
+.looking .bag button:not([aria-disabled="true"]):is(:hover, :focus-visible) img {
+  scale: 1.16;
 }
-.bag button:enabled:active {
-  translate: 0 0;
+.looking .bag button[aria-disabled="true"] :is(img, b) {
+  opacity: 0.4;
 }
 .bag button:focus-visible {
   outline: 3px solid var(--glow);
   border-radius: 14px;
-}
-.looking .bag button:disabled :is(img, b) {
-  opacity: 0.4;
 }
 .flying {
   position: fixed;

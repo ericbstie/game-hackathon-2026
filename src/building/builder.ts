@@ -134,7 +134,10 @@ export class Builder {
   }
   /** What the mouse would do now. */
   private get clicks(): Clicks {
-    if (this.circle.isOpen) return { left: "Select", escape: "Close" };
+    if (this.circle.isOpen) {
+      const back = this.circle.isInside ? "Back" : undefined;
+      return { left: "Select", right: back, escape: back ?? "Close" };
+    }
     const right = this.target ? "Remove" : undefined;
     const isPipe = this.tool === "pipe";
     if (isPipe ? !this.pipeTool.isLaying : !this.pick)
@@ -167,10 +170,10 @@ export class Builder {
     this.stopRemoving();
     this.circle.open();
   }
-  /** Takes what is pointed at on the circle. */
+  /** Takes what is pointed at on the circle, or opens it when it is a group. */
   private choose() {
     const { chosen } = this.circle;
-    if (!chosen) return;
+    if (!chosen) return this.circle.enter();
     this.circle.close();
     this.pick = chosen;
     this.seat = null;
@@ -195,6 +198,7 @@ export class Builder {
   }
   /** Starts to remove what you aim at. It goes when you hold on for long enough. */
   pressRemove() {
+    if (this.circle.isOpen) return void this.circle.leave();
     this.isHolding = !!this.tool;
     this.markTarget();
   }
@@ -207,7 +211,7 @@ export class Builder {
   }
   /** Lets go of what you picked, and keeps the tool out. Returns false when there was nothing. */
   private unselect() {
-    if (this.circle.isOpen) this.closeCircle();
+    if (this.circle.isOpen) this.circle.leave() || this.closeCircle();
     else if (this.tool === "pipe") return this.pipeTool.cancel();
     else if (this.tool === "build" && this.pick) {
       this.pick = null;

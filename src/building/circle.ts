@@ -1,4 +1,5 @@
-// The build circle: every structure in a segment of a ring around the middle of the screen.
+// The build circle: groups of structures in the segments of a ring around the middle of the screen. Taking a group opens a
+// second circle with what is in it.
 import type { Bag } from "../bag";
 import { TAU } from "../math";
 import { priceOf, urlOf } from "../pictures";
@@ -7,29 +8,79 @@ import { play } from "../sound";
 import type { Story } from "../story";
 import type { Structure } from "./structures";
 
+type Id = Structure["id"];
+/** Where to find each of them. Both circles go round in this order. */
+const GROUP: Record<Id, string> = {
+  drill: "Mining",
+  extractor: "Mining",
+  fastdrill: "Mining",
+  turbine: "Mining",
+  mixer: "Mixing",
+  store: "Mixing",
+  teleporter: "Transport",
+  station: "Transport",
+  filter: "Universe",
+  solar: "Universe",
+};
+/** What one segment stands for: a structure, or a group with more than one of them. */
+interface Part {
+  name: string;
+  inside: Structure[];
+}
+
 /** where art/ui.py puts what it paints */
 const PAINT = "assets/ui/";
 const OUTER = 182;
 const INNER = 82;
 /** The picture is a little above a point so `far` out, and the price below it. */
-const LAYOUT = { far: 132, size: 79, up: 14, down: 30 };
-/** With two resources only the inner side of the picture has room for the price, in two lines. */
-const TWO = { far: 156, size: 60, inside: 109 };
+const LAYOUT = { far: 132, size: 79, up: 14, down: 30, scale: 1 };
+/** A price of two resources goes in two lines at the sides, and beside each other at the top and the bottom. */
+const LINES = { far: 132, size: 68, up: 23, down: 33, scale: 0.85 };
+/** With many segments only the inner side of the picture has room for two lines. */
+const TIGHT = { from: 5, far: 156, size: 60, inside: 109, scale: 0.8 };
+/** Of a group, the first picture stands in front and the next ones look out from behind it. */
+const CROWDS: Record<number, { x: number; y: number; size: number }[]> = {
+  2: [
+    { x: -15, y: 0, size: 68 },
+    { x: 24, y: -6, size: 50 },
+  ],
+  3: [
+    { x: 0, y: 2, size: 68 },
+    { x: 31, y: -6, size: 46 },
+    { x: -31, y: -6, size: 46 },
+  ],
+};
 /** how wide the picture of a resource and a digit are, and how tall a line is */
 const PRICE = { coin: 25, digit: 10.5, line: 25 };
 /** how far the mouse moves before it points at a segment, in pixels, and the furthest it can go */
 const START = 28;
 const EDGE = 90;
+/** where it points when another circle opens, so that every other segment is close */
+const AIM = 40;
+/** how a circle comes up: out of the segment, or from around it */
+const ENTRANCES = {
+  open: { transform: "scale(0.7)", opacity: 0 },
+  deeper: { transform: "scale(0.55)", opacity: 0 },
+  back: { transform: "scale(1.3)", opacity: 0 },
+};
 
 export class Circle {
   private readonly element = document.createElement("div");
   private readonly svg: SVGElement;
-  /** what is on it now, and the part for each */
-  private structures: Structure[] = [];
+  /** what is on it now, and the segment for each */
+  private parts: Part[] = [];
   private segments: SVGGElement[] = [];
+  /** the group that is open, and the way to its segment, where its own first one lies too */
+  private group: string | undefined;
+  private turn = 0;
+  /** what is drawn now */
+  private drawn = "";
+  private readonly over: HTMLElement;
   private readonly name: HTMLElement;
   private readonly price: HTMLElement;
   private readonly note: HTMLElement;
+  /** what is in the group that is pointed at */
+  private readonly list: HTMLElement;
   /** which segment is pointed at, or -1 while the mouse has not moved yet */
   private hovered = -1;
   /** how much was in the bag when it was last drawn */
@@ -48,72 +99,138 @@ export class Circle {
   ) {
     this.element.className = "circle";
     this.element.hidden = true;
-    this.element.innerHTML = `<svg viewBox="-200 -200 400 400"></svg><div><b></b><p></p><span></span></div>`;
+    this.element.innerHTML = `<svg viewBox="-200 -200 400 400"></svg><div><i></i><b></b><p></p><span></span></div><ul></ul>`;
     parent.append(this.element);
+    this.over = this.element.querySelector("i")!;
     this.name = this.element.querySelector("b")!;
     this.price = this.element.querySelector("p")!;
     this.note = this.element.querySelector("span")!;
+    this.list = this.element.querySelector("ul")!;
     this.svg = this.element.querySelector("svg")!;
     this.draw();
   }
-  /** Returns whether there is something new on it. */
+  /** The groups, or what is in the open one. */
+  private find(): Part[] {
+    const offered = this.all.filter(({ id }) => this.story.offers.has(id));
+    const order = Object.keys(GROUP);
+    offered.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    const alone = (structure: Structure) => ({ name: structure.name, inside: [structure] });
+    if (this.group) return offered.filter(({ id }) => GROUP[id] === this.group).map(alone);
+    const groups = Map.groupBy(offered, ({ id }) => GROUP[id]);
+    return [...groups].map(([name, inside]) => (inside.length > 1 ? { name, inside } : alone(inside[0]!)));
+  }
+  /** Returns whether there is something else on it now. */
   private draw() {
-    if (this.story.offers.size === this.structures.length) return false;
-    const structures = this.all.filter(({ id }) => this.story.offers.has(id));
-    this.structures = structures;
-    this.segments = structures.map((structure, i) => {
+    const parts = this.find();
+    const key = JSON.stringify(parts.map(({ name, inside }) => [name, inside.length]));
+    if (key === this.drawn) return false;
+    this.drawn = key;
+    this.parts = parts;
+    this.segments = parts.map((part, i) => {
       const segment = document.createElementNS("http://www.w3.org/2000/svg", "g");
-      segment.innerHTML = this.drawSegment(i, this.pictures[structure.id], structure);
+      segment.innerHTML = this.drawSegment(i, part);
       return segment;
     });
-    const spokes = structures.map((_, i) => {
-      const turn = ((i + 0.5) / structures.length) * 360;
-      return `<image href="${PAINT}spoke.webp" x="-9" y="-186.500" width="18" height="109" transform="rotate(${turn})"/>`;
-    });
+    const spokes = parts.map(
+      (_, i) =>
+        `<image href="${PAINT}spoke.webp" x="-9" y="-186.500" width="18" height="109" transform="rotate(${(this.wayTo(i + 0.5) / TAU) * 360})"/>`,
+    );
     const glow = `<radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="${OUTER}"><stop offset="0.5"/><stop offset="1"/></radialGradient>`;
     this.svg.innerHTML = `${glow}<image href="${PAINT}wheel.webp" x="-200" y="-200" width="400" height="400"/><g></g>${spokes.join("")}`;
     this.svg.querySelector("g")!.append(...this.segments);
     return true;
   }
-  private drawSegment(i: number, picture: string, { cost }: Structure) {
-    const step = TAU / this.structures.length;
-    const at = (r: number, a: number) => `${(Math.sin(a) * r).toFixed(1)},${(-Math.cos(a) * r).toFixed(1)}`;
-    const from = (i - 0.5) * step;
-    const to = (i + 0.5) * step;
-    const entries = entriesOf(cost);
-    const on = (far: number, down = 0) => [Math.sin(i * step) * far, down - Math.cos(i * step) * far] as const;
-    const isLong = entries.length > 1;
-    const { size } = isLong ? TWO : LAYOUT;
-    const [x, y] = isLong ? on(TWO.far) : on(LAYOUT.far, -LAYOUT.up);
-    const [left, top] = isLong ? on(TWO.inside) : on(LAYOUT.far, LAYOUT.down);
+  /** The angle of a segment, clockwise from the top. */
+  private wayTo(i: number) {
+    return this.turn + (i / this.parts.length) * TAU;
+  }
+  private drawSegment(i: number, { name, inside }: Part) {
+    const on = (far: number, way = this.wayTo(i), down = 0) =>
+      [Math.sin(way) * far, down - Math.cos(way) * far] as const;
+    const at = (far: number, side: number) =>
+      on(far, this.wayTo(i + side))
+        .map((n) => n.toFixed(1))
+        .join();
+    const part = `<path d="M${at(OUTER, -0.5)} A${OUTER} ${OUTER} 0 0 1 ${at(OUTER, 0.5)} L${at(INNER, 0.5)} A${INNER} ${INNER} 0 0 0 ${at(INNER, -0.5)} Z"/>`;
+    const ground = `<clipPath id="part${i}">${part}</clipPath><g class="glow" fill="url(#glow)">${part}</g>
+      <image class="lit" href="${PAINT}wheel-on.webp" x="-200" y="-200" width="400" height="400" clip-path="url(#part${i})"/>`;
+    const picture = ({ id }: Structure, [x, y]: readonly [number, number], size: number) =>
+      `<image class="thing" href="${this.pictures[id]}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>`;
+    if (inside.length > 1) {
+      const [x, y] = on(LAYOUT.far, undefined, -LAYOUT.up);
+      const crowd = CROWDS[Math.min(inside.length, 3)]!.map((place, n) =>
+        picture(inside[n]!, [x + place.x, y + place.y], place.size),
+      );
+      return `${ground}${crowd.reverse().join("")}<text class="name" x="${x}" y="${y + LAYOUT.up + LAYOUT.down + 7}">${name}</text>`;
+    }
+    const structure = inside[0]!;
+    const entries = entriesOf(structure.cost);
     const wide = PRICE.coin + PRICE.digit * Math.max(...entries.map(([, count]) => String(count).length));
-    const prices = entries.map(
-      ([resource, count], n) =>
-        `<g transform="translate(${-wide / 2} ${(n - (entries.length - 1) / 2) * PRICE.line})"><circle cx="11" r="11" fill="${SHINE[resource]}"/><image class="coin" href="${urlOf(resource)}" x="-1" y="-12" width="24" height="24"/><text x="25" y="7">${count}</text></g>`,
-    );
-    const part = `<path d="M${at(OUTER, from)} A${OUTER} ${OUTER} 0 0 1 ${at(OUTER, to)} L${at(INNER, to)} A${INNER} ${INNER} 0 0 0 ${at(INNER, from)} Z"/>`;
-    return `<clipPath id="part${i}">${part}</clipPath><g class="glow" fill="url(#glow)">${part}</g>
-      <image class="lit" href="${PAINT}wheel-on.webp" x="-200" y="-200" width="400" height="400" clip-path="url(#part${i})"/>
-      <image class="thing" href="${picture}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>
-      <g transform="translate(${left} ${top}) scale(${isLong ? 0.8 : 1})">${prices.join("")}</g>`;
+    const isBeside = Math.abs(Math.cos(this.wayTo(i))) > 0.7 && this.parts.length < TIGHT.from;
+    const prices = entries.map(([resource, count], n) => {
+      const off = n - (entries.length - 1) / 2;
+      const [x, y] = isBeside ? [off * (wide + 8), 0] : [0, off * PRICE.line];
+      return `<g transform="translate(${x - wide / 2} ${y})"><circle cx="11" r="11" fill="${SHINE[resource]}"/><image class="coin" href="${urlOf(resource)}" x="-1" y="-12" width="24" height="24"/><text x="25" y="7">${count}</text></g>`;
+    });
+    const price = ([x, y]: readonly [number, number], scale: number) =>
+      `<g transform="translate(${x} ${y}) scale(${scale})">${prices.join("")}</g>`;
+    const isLong = entries.length > 1 && !isBeside;
+    if (isLong && this.parts.length >= TIGHT.from)
+      return ground + picture(structure, on(TIGHT.far), TIGHT.size) + price(on(TIGHT.inside), TIGHT.scale);
+    const { far, size, up, down, scale } = isLong ? LINES : LAYOUT;
+    return ground + picture(structure, on(far, undefined, -up), size) + price(on(far, undefined, down), scale);
   }
 
   get isOpen() {
     return !this.element.hidden;
   }
+  /** whether a group is open */
+  get isInside() {
+    return !!this.group;
+  }
+  private get pointed(): Part | undefined {
+    return this.parts[this.hovered];
+  }
+  /** The structure that is pointed at. A group is none yet. */
   get chosen() {
-    return this.structures[this.hovered];
+    return this.pointed?.inside.length === 1 ? this.pointed.inside[0] : undefined;
   }
   open() {
+    this.element.hidden = false;
+    this.go("open");
+  }
+  /** Opens the group that is pointed at. The same way now points at the first thing in it. */
+  enter() {
+    const { pointed } = this;
+    if (!pointed) return;
+    const way = this.wayTo(this.hovered);
+    this.group = pointed.name;
+    this.turn = way;
+    this.go("deeper", way);
+  }
+  /** Back to the groups. Returns false when they are what you see already. */
+  leave() {
+    if (!this.group) return false;
+    const way = this.turn;
+    this.group = undefined;
+    this.turn = 0;
+    this.go("back", way);
+    return true;
+  }
+  /** Shows the circle that is open now, and points somewhere if you say so. */
+  private go(how: "open" | "deeper" | "back", way?: number) {
+    this.draw();
     this.x = this.y = 0;
     this.hovered = -1;
-    this.element.hidden = false;
-    this.draw();
-    this.show();
-    play("open");
+    if (way === undefined) this.show();
+    else this.point(Math.sin(way) * AIM, -Math.cos(way) * AIM);
+    this.svg.animate([ENTRANCES[how], {}], { duration: 160, easing: "cubic-bezier(0.3, 1.6, 0.5, 1)" });
+    play(how === "back" ? "close" : "open");
   }
   close() {
     this.element.hidden = true;
+    this.group = undefined;
+    this.turn = 0;
   }
   /** Mouse movement while it is open: the direction picks the segment. */
   move(dx: number, dy: number) {
@@ -126,37 +243,54 @@ export class Circle {
     this.x = x * k;
     this.y = y * k;
     if (far < START) return;
-    const n = this.structures.length;
-    this.hover((Math.round((Math.atan2(x, -y) / TAU) * n) + n) % n);
+    const n = this.parts.length;
+    this.hover((Math.round(((Math.atan2(x, -y) - this.turn) / TAU) * n) + 2 * n) % n);
   }
   private hover(i: number) {
     if (i === this.hovered) return;
     this.hovered = i;
-    this.story.fresh.delete(this.structures[i]!.id);
+    if (this.chosen) this.story.fresh.delete(this.chosen.id);
     this.show();
     play("tick");
   }
   /** What you have, and what there is to choose from, can change while you choose. */
   update() {
     if (!this.isOpen) return;
-    const { chosen } = this;
+    const { pointed } = this;
     const isNew = this.draw();
-    if (isNew) this.hovered = chosen ? this.structures.indexOf(chosen) : -1;
+    // what you point at can be somewhere else now
+    if (isNew) this.hovered = this.parts.findIndex(({ inside }) => inside[0] === pointed?.inside[0]);
     if (isNew || this.had !== sum(this.bag.counts)) this.show();
   }
   private show() {
+    const { fresh } = this.story;
     this.had = sum(this.bag.counts);
+    const isShort = ({ cost }: Structure) => !!entriesOf(shortOf(this.bag.counts, cost)).length;
+    const isSpent = (structure: Structure) => isShort(structure) || !!this.refusal(structure);
     this.segments.forEach((segment, i) => {
-      const structure = this.structures[i]!;
-      const isShort = !!entriesOf(shortOf(this.bag.counts, structure.cost)).length;
+      const { inside } = this.parts[i]!;
       segment.classList.toggle("on", i === this.hovered);
-      segment.classList.toggle("spent", isShort || !!this.refusal(structure));
-      segment.classList.toggle("short", isShort);
-      segment.classList.toggle("fresh", this.story.fresh.has(structure.id));
+      segment.classList.toggle("spent", inside.every(isSpent));
+      segment.classList.toggle("short", inside.length === 1 && inside.every(isShort));
+      segment.classList.toggle(
+        "fresh",
+        inside.some(({ id }) => fresh.has(id)),
+      );
     });
-    const { chosen } = this;
-    this.name.textContent = chosen?.name ?? "Build";
+    const { chosen, pointed } = this;
+    const names = pointed?.inside.map(({ name }) => name).join(", ");
+    this.over.textContent = this.group ?? "";
+    this.name.textContent = pointed?.name ?? "Build";
     this.price.innerHTML = chosen ? priceOf(chosen.cost, this.bag) : "";
-    this.note.textContent = chosen ? (this.refusal(chosen) ?? `Goes on ${chosen.where}`) : "Point at something";
+    this.note.textContent = chosen
+      ? (this.refusal(chosen) ?? `Goes on ${chosen.where}`)
+      : (names ?? "Point at something");
+    this.element.classList.toggle("group", !!pointed && !chosen);
+    this.list.innerHTML =
+      pointed && !chosen ? pointed.inside.map((one) => this.drawRow(one, isSpent(one))).join("") : "";
+  }
+  private drawRow({ id, name, cost }: Structure, isSpent: boolean) {
+    const kind = [isSpent && "spent", this.story.fresh.has(id) && "fresh"].filter(Boolean).join(" ");
+    return `<li class="${kind}"><img src="${this.pictures[id]}" alt=""><b>${name}</b><span>${priceOf(cost, this.bag)}</span></li>`;
   }
 }

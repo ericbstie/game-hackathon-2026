@@ -6,11 +6,11 @@ import numpy as np
 
 from kit import planet
 from kit.palette import rgb
-from kit.shapes import F, layered_noise, noise, unit, vec
+from kit.shapes import F, bend, layered_noise, noise, pieces, unit, vec
 from kit.sphere import mix, ramp, smooth
 
 LABEL, AIR = "Cinder", "#e0603c"
-RADIUS, TILE, GRID = 56, 1024, 128
+RADIUS, TILE, GRID = 56, 1024, 192
 
 """Where you come in from Prism."""
 FRONT = unit(vec(-0.436, -0.813, 0.389))
@@ -42,8 +42,15 @@ PAIRS = [
     Pair(along(FRONT, 0.25, 118), 0.9, 36, 9.0, 18.0, ((1.2, 27), (-2.3, 33))),
     Pair(along(FRONT, 0.35 + np.pi, 118), -1.2, 35, 6.5, 14.0, ((-1.2, 24), (2.9, 19))),
 ]
-VOLCANOES = np.stack([pair.volcano for pair in PAIRS])
-HIGH, WIDE = (np.array([getattr(pair, key) for pair in PAIRS], F) for key in ("high", "wide"))
+"""The whale fills the first crater, so that volcano has a second one on its side, for the extractor."""
+VENT_HIGH, VENT_WIDE, RIM = 7.5, 14.0, 1.6
+_across = PAIRS[0].deposit - PAIRS[0].volcano * (PAIRS[0].deposit @ PAIRS[0].volcano)
+VENT = unit(np.cos(17 / RADIUS) * PAIRS[0].volcano + np.sin(17 / RADIUS) * unit(_across)).astype(F)
+VOLCANOES = np.stack([*(pair.volcano for pair in PAIRS), VENT])
+HIGH, WIDE = (
+    np.array([getattr(pair, key) for pair in PAIRS] + [vent], F)
+    for key, vent in (("high", VENT_HIGH), ("wide", VENT_WIDE))
+)
 EAST = unit(np.cross(VOLCANOES, (0, 0, 1))).astype(F)
 NORTH = np.cross(VOLCANOES, EAST)
 """Below the frozen whale of art/whale.py, which leapt out of the first volcano: how far from it, and which way. You see
@@ -81,15 +88,37 @@ def around_volcano(d, which):
     return np.arctan2((d * NORTH[which]).sum(1), (d * EAST[which]).sum(1))
 
 
+def on_volcano(d, start, end):
+    """1 on every volcano, until it runs out between these parts of how wide it is."""
+    far = planet.metres(d, VOLCANOES.T, RADIUS)
+    return 1 - smooth(start, end, far / WIDE).min(1)
+
+
+def wild(d):
+    """How rough the ground is: not on a volcano, nor where something is going to stand."""
+    out = 1 - on_volcano(d, 0.75, 1.15)
+    for centre, near, far in LEVEL:
+        out = out * smooth(near + 1, far + 5, planet.metres(d, centre, RADIUS))
+    return out
+
+
 # ---------- its shape ----------
-def cone(d, p):
-    far, which = to_volcano(d)
-    high, wide = HIGH[which], WIDE[which]
-    ridges = (np.abs(np.sin(around_volcano(d, which) * 9 + 3 * noise(p, 0.12, 4))) - 0.6) * high / 10
-    ridges = ridges * smooth(CRATER, CRATER + 5, far) * (1 - smooth(wide * 0.6, wide, far))
-    outside = high * np.clip((wide - far) / (wide - CRATER), 0, 1) ** 1.7 + ridges
-    inside = high + 0.25 * noise(p, 0.5, 8) - 3.2 * (1 - smooth(CRATER * 0.45, CRATER, far))
-    return np.where(far < CRATER, inside, outside)
+def cones(d, p):
+    far = planet.metres(d, VOLCANOES.T, RADIUS)
+    fold, floor, out = 3 * noise(p, 0.12, 4), 0.25 * noise(p, 0.5, 8), np.zeros(len(d), F)
+    for i, (high, wide) in enumerate(zip(HIGH, WIDE)):
+        rim = CRATER + (RIM if i == len(PAIRS) else 0)
+        ridges = (np.abs(np.sin(around_volcano(d, i) * 9 + fold)) - 0.6) * high / 10
+        ridges = ridges * smooth(rim, rim + 5, far[:, i]) * (1 - smooth(wide * 0.6, wide, far[:, i]))
+        outside = high * np.clip((wide - far[:, i]) / (wide - rim), 0, 1) ** 1.7 + ridges
+        inside = high + floor - 3.2 * (1 - smooth(CRATER * 0.45, CRATER, far[:, i]))
+        out = np.where(far[:, i] < CRATER, inside, np.maximum(out, outside))
+    return out
+
+
+def plates(p):
+    """The crust is broken into plates."""
+    return pieces(bend(p, 1.6, 0.18, 61), 12, 12)
 
 
 def lava(d, p):
@@ -103,17 +132,23 @@ def lava(d, p):
             wide = 0.9 + 0.7 * smooth(12, 26, far)
             stream = (which == i) * (1 - smooth(wide * 0.5, wide * 1.5, off))
             out = np.maximum(out, stream * (1 - smooth(end - 8, end, far)) * smooth(CRATER - 1.5, CRATER, far))
-    return out
+    # and between the plates
+    hot = smooth(0.12, 0.42, layered_noise(p, 0.05, 81)) * wild(d)
+    return np.maximum(out, hot * (1 - smooth(0.15, 0.65, plates(p)[0] + 0.35 * noise(p, 0.6, 9))))
 
 
 def ground(d):
     p = d * RADIUS
-    height = 1.6 * layered_noise(p, 0.055, 1) + 0.6 * np.abs(noise(p, 0.12, 2)) + 0.18 * noise(p, 0.45, 3)
-    height += planet.craters(d, CRATERS, RADIUS)
-    far, which = to_volcano(d)
-    near = 1 - smooth(WIDE[which] * 0.7, WIDE[which] * 1.05, far)
-    height = height * (1 - near) + cone(d, p) * near + 0.10 * noise(p, 0.7, 6) * near
-    return height - 0.8 * lava(d, p)
+    rough, near = wild(d), on_volcano(d, 0.7, 1.05)
+    crack, own, tilt = plates(p)
+    _, small_own, small_tilt = pieces(p, 3.4, 15, cracks=False)
+    ridge = np.clip(1 - np.abs(layered_noise(p, 0.045, 71)) * 2.6, 0, 1) ** 2
+    height = 1.1 * layered_noise(p, 0.055, 1) + 0.25 * np.abs(noise(p, 0.3, 2)) + 0.10 * noise(p, 0.8, 3)
+    height += rough * (tilt * 0.30 + own + ridge * (2.4 + 0.8 * own) + small_tilt * 0.22 + small_own * 0.28)
+    height += planet.craters(d, CRATERS, RADIUS) * 0.6
+    height -= rough * 1.7 * (1 - smooth(0.6, 2.6, crack + 0.4 * noise(p, 0.6, 9)))
+    chips = (small_tilt * 0.16 + small_own * 0.17) * smooth(CRATER + 2, CRATER + 6, to_volcano(d)[0])
+    return height * (1 - near) + (cones(d, p) + chips) * near - 0.8 * lava(d, p)
 
 
 def height(d):
@@ -124,7 +159,8 @@ def height(d):
 def spots():
     """The foot of the extractor rests on the rim of the volcano."""
     for pair in PAIRS:
-        yield "volcano", pair.volcano, 4.4, pair.high - 1.6
+        volcano, high = (VENT, VENT_HIGH) if pair is PAIRS[0] else (pair.volcano, pair.high)
+        yield "volcano", volcano, 4.4, high - 1.6
         yield "outcrop", pair.deposit, 1.6, height(pair.deposit[None])[0]
 
 

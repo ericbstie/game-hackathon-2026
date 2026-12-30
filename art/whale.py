@@ -169,11 +169,17 @@ FINS = [
     fin([(-12.0, 0, 36.2, 2.4), (-14.6, 0, 38.4, 1.4), (-17.5, 0, 39.7, 0.3)], (0, 0, 1), 3.4),
 ]
 for side in (-1, 1):
+    # the one on the side of the landing field hangs down, so that you can see between its ribs from there
     arm = [(14, 6.6, 32.2, 2.2), (11.4, 11.6, 28.4, 2.4), (7, 16.8, 24.9, 2.1), (1.3, 20.3, 22.3, 1.4)]
     arm.append((-4, 21.9, 21.0, 0.45))
+    if side < 0:
+        arm = [(14, 6.6, 32.2, 2.2), (12, 10.6, 27.0, 2.4), (8.2, 13.9, 21.8, 2.1), (3, 15.6, 17.6, 1.4)]
+        arm.append((-2.6, 15.9, 15.2, 0.45))
     fluke = [(-29.8, 0, 19.3, 1.6), (-32.5, 3.3, 17.5, 2.3), (-35.8, 7.1, 15.8, 2.0), (-39.9, 10.7, 14.6, 1.3)]
     fluke.append((-43.4, 12.4, 14.8, 0.25))
-    FINS.append(fin([(a, side * b, h, r) for a, b, h, r in arm], (0.25, 0.8, 0.55 * side), 3.4))
+    FINS.append(
+        fin([(a, side * b, h, r) for a, b, h, r in arm], (0.25, 0.8, 0.55) if side > 0 else (0.3, 0.45, -0.8), 3.4)
+    )
     FINS.append(fin([(a, side * b, h, r) for a, b, h, r in fluke], (-0.6, 0.8, 0), 3.2))
 
 
@@ -256,12 +262,12 @@ def string(*places):
 
 def artery():
     """Under the roof of the cave, all the way to its eyes."""
-    for ahead, aside in ((-8.4, 0.4), (-3.8, -0.4), (1.3, 0.4), (6.4, -0.4), (11.4, 0.1)):
+    for ahead, aside in ((-7.6, 0.4), (-3.8, -0.4), (1.3, 0.4), (6.4, -0.4), (11.4, 0.1)):
         middle, tall, _ = (float(v[0]) for v in size(np.array([ahead])))
-        yield ahead, aside, middle + tall - 2.75, 0.32
+        yield ahead, aside, middle + tall - 3.0, 0.32
 
 
-STRINGS = [string((*HEART, 0.62), *artery(), (14.6, 0, 40.0, 0.25))]
+STRINGS = [string((*HEART, 0.62), (-10.2, 0.2, 34.2, 0.42), *artery(), (14.6, 0, 40.0, 0.25))]
 STRINGS += [
     string((*HEART, 0.52), (*end, 0.17))
     for end in ((-8.6, 4.4, 36.0), (-8.2, -4.0, 36.6), (-14.6, -2.4, 34.6), (-11.4, 0.6, 28.4))
@@ -367,7 +373,7 @@ def mesh_of(shape, detail, triangles, low=LOW, high=HIGH):
 
 # ---------- what the shader knows about it ----------
 """What gives light: where, how strong, and how many metres it is until half of it is left. First the heart."""
-LAMPS = [(*at(*HEART), 1.3, 9.0)]
+LAMPS = [(*at(*HEART), 1.0, 9.0)]
 LAMPS += [(*at(ahead, aside, high - 0.4), 0.55, 4.6) for ahead, aside, high, _ in [*artery()][1:]]
 LAMPS += [(*at(EYE[0], side * (EYE[1] + 1.0), EYE[2]), 0.5, 1.7) for side in (-1, 1)]
 FAR = 12.75  # the furthest that an edge can be, in metres

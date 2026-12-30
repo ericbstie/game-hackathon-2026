@@ -54,7 +54,7 @@ export class Overlay {
       const isShort = change?.way === -1 && by > counts[resource];
       row.hidden = !counts[resource] && !by;
       row.classList.toggle("short", isShort);
-      row.querySelector("b")!.textContent = String(counts[resource] - (this.coming.get(resource) ?? 0));
+      row.querySelector("b")!.textContent = String(Math.max(0, counts[resource] - (this.coming.get(resource) ?? 0)));
       const note = row.querySelector("i")!;
       note.textContent = by ? (change!.way > 0 ? "+" : "−") + by : "";
       note.classList.toggle("gain", change?.way === 1);

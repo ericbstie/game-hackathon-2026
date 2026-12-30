@@ -2,7 +2,7 @@
 import type { Bag } from "../bag";
 import { TAU } from "../math";
 import { priceOf, urlOf } from "../pictures";
-import { CSS, entriesOf, shortOf } from "../resources";
+import { CSS, entriesOf, shortOf, sum } from "../resources";
 import { play } from "../sound";
 import type { Structure } from "./structures";
 
@@ -10,7 +10,7 @@ const OUTER = 182;
 const INNER = 82;
 const PICTURE = { far: 132, size: 92 };
 /** the price under a picture: how far down, and how wide one resource is */
-const PRICE = { down: 30, wide: 44 };
+const PRICE = { down: 30, wide: 48 };
 /** how far the mouse moves before it points at a segment, in pixels, and the furthest it can go */
 const START = 28;
 const EDGE = 90;
@@ -23,6 +23,8 @@ export class Circle {
   private readonly note: HTMLElement;
   /** which segment is pointed at, or -1 while the mouse has not moved yet */
   private hovered = -1;
+  /** how much was in the bag when it was last drawn */
+  private had = 0;
   private x = 0;
   private y = 0;
 
@@ -60,11 +62,12 @@ export class Circle {
     const entries = entriesOf(cost);
     const up = entries.length ? size * 0.68 : size / 2;
     const prices = entries.map(([resource, count], n) => {
-      const left = x + (n - entries.length / 2) * PRICE.wide;
-      return `<circle cx="${left + 11}" cy="${y + PRICE.down}" r="11" fill="${CSS[resource]}"/><image class="coin" href="${urlOf(resource)}" x="${left - 1}" y="${y + PRICE.down - 12}" width="24" height="24"/><text x="${left + 25}" y="${y + PRICE.down + 7}">${count}</text>`;
+      const left = (n - entries.length / 2) * PRICE.wide;
+      return `<circle cx="${left + 11}" r="11" fill="${CSS[resource]}"/><image class="coin" href="${urlOf(resource)}" x="${left - 1}" y="-12" width="24" height="24"/><text x="${left + 25}" y="7">${count}</text>`;
     });
     return `<path d="M${at(OUTER, from)} A${OUTER} ${OUTER} 0 0 1 ${at(OUTER, to)} L${at(INNER, to - 0.03)} A${INNER} ${INNER} 0 0 0 ${at(INNER, from + 0.03)} Z"/>
-      <image href="${picture}" x="${x - size / 2}" y="${y - up}" width="${size}" height="${size}"/>${prices.join("")}`;
+      <image href="${picture}" x="${x - size / 2}" y="${y - up}" width="${size}" height="${size}"/>
+      <g transform="translate(${x} ${y + PRICE.down}) scale(${entries.length > 1 ? 0.72 : 1})">${prices.join("")}</g>`;
   }
 
   get isOpen() {
@@ -77,12 +80,6 @@ export class Circle {
     this.x = this.y = 0;
     this.hovered = -1;
     this.element.hidden = false;
-    this.segments.forEach((segment, i) => {
-      const structure = this.structures[i]!;
-      const isShort = !!entriesOf(shortOf(this.bag.counts, structure.cost)).length;
-      segment.classList.toggle("spent", isShort || !!this.refusal(structure));
-      segment.classList.toggle("short", isShort);
-    });
     this.show();
     play("open");
   }
@@ -109,8 +106,19 @@ export class Circle {
     this.show();
     play("tick");
   }
+  /** What you have can change while you choose. */
+  update() {
+    if (this.isOpen && this.had !== sum(this.bag.counts)) this.show();
+  }
   private show() {
-    this.segments.forEach((segment, i) => segment.classList.toggle("on", i === this.hovered));
+    this.had = sum(this.bag.counts);
+    this.segments.forEach((segment, i) => {
+      const structure = this.structures[i]!;
+      const isShort = !!entriesOf(shortOf(this.bag.counts, structure.cost)).length;
+      segment.classList.toggle("on", i === this.hovered);
+      segment.classList.toggle("spent", isShort || !!this.refusal(structure));
+      segment.classList.toggle("short", isShort);
+    });
     const { chosen } = this;
     this.name.textContent = chosen?.name ?? "Build";
     this.price.innerHTML = chosen ? priceOf(chosen.cost, this.bag) : "";

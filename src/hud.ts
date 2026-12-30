@@ -35,6 +35,11 @@ const TIPS: [words: string, isDone: (game: Game) => boolean][] = [
     ({ player }) => player.did.travel && player.air > 4,
   ],
   [
+    "Save up for a magma extractor. It goes on a volcano",
+    ({ buildings }) => buildings.all.some(({ structure }) => structure.id === "extractor"),
+  ],
+  ["Ore and magma make obsidian. Pipe it into a teleporter", ({ bag }) => bag.counts.obsidian > 0],
+  [
     "Put down a universe filter and pipe something into it",
     (game) => machines(game, Filter).some(({ eaten }) => eaten),
   ],

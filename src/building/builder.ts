@@ -8,7 +8,7 @@ import type { Change } from "../overlay";
 import { priceOf } from "../pictures";
 import type { Run } from "../pipes/network";
 import { PipeTool, TURN } from "../pipes/tool";
-import { entriesOf, nameOf, RESOURCES, shortOf, type Some } from "../resources";
+import { entriesOf, nameOf, noCounts, shortOf, type Some } from "../resources";
 import { play } from "../sound";
 import type { Place, Spot } from "../world/planet";
 import type { World } from "../world/world";
@@ -36,12 +36,12 @@ const taken = ({ place }: Structure) => (place === "orbit" ? "The sun" : "This p
 
 /** What you get for taking it down: all that it cost, and what is in it. */
 function refundOf({ structure: { cost }, machine }: Building): Some {
-  const inside: Some = isTank(machine) ? machine.counts : {};
-  return Object.fromEntries(
-    RESOURCES.map((resource) => [resource, (cost[resource] ?? 0) + (inside[resource] ?? 0)]).filter(
-      ([, count]) => count,
-    ),
-  );
+  const some = { ...noCounts(), ...cost };
+  if (isTank(machine)) {
+    for (const [resource, count] of entriesOf(machine.counts)) some[resource] += count;
+    for (const resource of machine.arriving ?? []) some[resource]++;
+  }
+  return Object.fromEntries(entriesOf(some));
 }
 
 type Target = { building: Building } | { run: Run };
@@ -323,6 +323,7 @@ export class Builder {
       this.state = this.pipeTool.state;
     }
     this.pipeTool.update(dt, this.camera.position, this.tool === "pipe");
+    this.circle.update();
 
     if (removal) {
       words = removal;

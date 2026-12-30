@@ -11,6 +11,7 @@
   --night: #1d1430;
   --brass: #c39a5a;
   --glow: #ffb35c;
+  --wash: color-mix(in srgb, var(--night) 78%, var(--ink));
   --title: "Londrina Solid", Impact, sans-serif;
   --text: "Alegreya Sans", system-ui, sans-serif;
   /* painted by art/ui.py */
@@ -118,7 +119,7 @@ progress {
   width: min(280px, 70vw);
   height: 34px;
   border: 0;
-  background: #3a2a58;
+  background: var(--wash);
   mask: var(--swipe) center / 100% 100%;
 }
 progress::-webkit-progress-bar {

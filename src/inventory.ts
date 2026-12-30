@@ -17,6 +17,7 @@ export class Inventory {
   onSieve = () => {};
   onClose = () => {};
   private readonly element = document.createElement("div");
+  private readonly board = document.createElement("div");
   private tank: Tank | null = null;
   /** how many of everything are on show */
   private shown = "";
@@ -34,6 +35,7 @@ export class Inventory {
     this.element.className = "inventory";
     this.element.hidden = true;
     this.element.role = "dialog";
+    this.element.append(this.board);
     parent.append(this.element);
     this.element.addEventListener("click", ({ target }) => {
       if (target === this.element) return this.close();
@@ -57,9 +59,15 @@ export class Inventory {
   }
   private draw(tank: Tank) {
     this.resources = this.all.filter((resource) => this.met.has(resource));
-    this.element.innerHTML = this.build(this.element.ariaLabel!, tank);
+    const { layer, way, pass } = (document.activeElement as HTMLElement).dataset;
+    this.board.innerHTML = this.build(this.element.ariaLabel!, tank);
     this.shown = "";
     this.showSieves(tank);
+    // the button that you were on is still there
+    if (layer ?? way)
+      [...this.board.querySelectorAll("button")]
+        .find(({ dataset }) => dataset.layer === layer && dataset.way === way && dataset.pass === pass)
+        ?.focus();
   }
   close() {
     if (!this.tank) return;
@@ -95,9 +103,9 @@ export class Inventory {
       ({ from: [a, b], makes }) =>
         `<div class="recipe" data-makes="${makes}" role="img" aria-label="${nameOf(a)} and ${b} make ${nameOf(makes)}" style="--stuff:${CSS[makes]}">${pictureOf(a)}<span>+</span>${pictureOf(b)}<s><u></u></s>${pictureOf(makes)}</div>`,
     );
-    return `<div><header><b>${name}</b><span></span></header>
+    return `<header><b>${name}</b><span></span></header>
       <section>${into ?? ""}<div class="tank"><i></i><i></i><div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div></div>${out ?? ""}</section>
-      <footer>${isStore ? "<small>Click a layer to take it with you</small>" : `<div>${recipes.join("")}</div>`}<button type="button" data-close><kbd>E</kbd> Close</button></footer></div>`;
+      <footer>${isStore ? "<small>Click a layer to take it with you</small>" : `<div>${recipes.join("")}</div>`}<button type="button" data-close><kbd>E</kbd> Close</button></footer>`;
   }
 
   private press(button: HTMLElement) {

@@ -53,9 +53,10 @@ export class Circle {
     this.svg = this.element.querySelector("svg")!;
     this.draw();
   }
+  /** Returns whether there is something new on it. */
   private draw() {
+    if (this.story.offers.size === this.structures.length) return false;
     const structures = this.all.filter(({ id }) => this.story.offers.has(id));
-    if (structures.length === this.structures.length) return;
     this.structures = structures;
     this.segments = structures.map((structure, i) => {
       const segment = document.createElementNS("http://www.w3.org/2000/svg", "g");
@@ -68,6 +69,7 @@ export class Circle {
     });
     this.svg.innerHTML = `<image href="${PAINT}wheel.webp" x="-200" y="-200" width="400" height="400"/><g></g>${spokes.join("")}`;
     this.svg.querySelector("g")!.append(...this.segments);
+    return true;
   }
   private drawSegment(i: number, picture: string, { cost }: Structure) {
     const step = TAU / this.structures.length;
@@ -127,9 +129,13 @@ export class Circle {
     this.show();
     play("tick");
   }
-  /** What you have can change while you choose. */
+  /** What you have, and what there is to choose from, can change while you choose. */
   update() {
-    if (this.isOpen && this.had !== sum(this.bag.counts)) this.show();
+    if (!this.isOpen) return;
+    const { chosen } = this;
+    const isNew = this.draw();
+    if (isNew) this.hovered = chosen ? this.structures.indexOf(chosen) : -1;
+    if (isNew || this.had !== sum(this.bag.counts)) this.show();
   }
   private show() {
     this.had = sum(this.bag.counts);

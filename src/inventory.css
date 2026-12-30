@@ -86,7 +86,7 @@
 }
 .inventory .sieve button {
   --stuff: var(--ink);
-  --paint: #3a2a58;
+  --paint: var(--wash);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -254,7 +254,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: #3a2a58;
+  background: var(--wash);
   mask: var(--dab3) center / 100% 100%;
 }
 .inventory .recipe u {

@@ -67,7 +67,8 @@ export class Circle {
       const turn = ((i + 0.5) / structures.length) * 360;
       return `<image href="${PAINT}spoke.webp" x="-9" y="-186.500" width="18" height="109" transform="rotate(${turn})"/>`;
     });
-    this.svg.innerHTML = `<image href="${PAINT}wheel.webp" x="-200" y="-200" width="400" height="400"/><g></g>${spokes.join("")}`;
+    const glow = `<radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="${OUTER}"><stop offset="0.5"/><stop offset="1"/></radialGradient>`;
+    this.svg.innerHTML = `${glow}<image href="${PAINT}wheel.webp" x="-200" y="-200" width="400" height="400"/><g></g>${spokes.join("")}`;
     this.svg.querySelector("g")!.append(...this.segments);
     return true;
   }
@@ -85,7 +86,8 @@ export class Circle {
       const left = (n - entries.length / 2) * PRICE.wide;
       return `<circle cx="${left + 11}" r="11" fill="${CSS[resource]}"/><image class="coin" href="${urlOf(resource)}" x="${left - 1}" y="-12" width="24" height="24"/><text x="${left + 25}" y="7">${count}</text>`;
     });
-    return `<clipPath id="part${i}"><path d="M${at(OUTER, from)} A${OUTER} ${OUTER} 0 0 1 ${at(OUTER, to)} L${at(INNER, to)} A${INNER} ${INNER} 0 0 0 ${at(INNER, from)} Z"/></clipPath>
+    const part = `<path d="M${at(OUTER, from)} A${OUTER} ${OUTER} 0 0 1 ${at(OUTER, to)} L${at(INNER, to)} A${INNER} ${INNER} 0 0 0 ${at(INNER, from)} Z"/>`;
+    return `<clipPath id="part${i}">${part}</clipPath><g class="glow" fill="url(#glow)">${part}</g>
       <image class="lit" href="${PAINT}wheel-on.webp" x="-200" y="-200" width="400" height="400" clip-path="url(#part${i})"/>
       <image class="thing" href="${picture}" x="${x - size / 2}" y="${y - up}" width="${size}" height="${size}"/>
       <g transform="translate(${x} ${y + PRICE.down}) scale(${entries.length > 1 ? 0.72 : 1})">${prices.join("")}</g>`;

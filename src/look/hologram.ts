@@ -1,6 +1,6 @@
 // What something looks like before it is built.
 import * as THREE from "three";
-import { asExtra, isExtra, NOISE } from "./paint";
+import { asExtra, inkMaterial, isExtra, NOISE } from "./paint";
 
 export type Hologram = ReturnType<typeof hologram>;
 export function hologram() {
@@ -32,14 +32,18 @@ const depthOnly = new THREE.MeshBasicMaterial({
   polygonOffsetFactor: 1,
   polygonOffsetUnits: 2,
 });
+/** The ink line that everything painted has, or white would not show on white ground. */
+const line = Object.assign(inkMaterial(), { transparent: true });
 export function hologramMesh(geometry: THREE.BufferGeometry, material: Hologram) {
-  return withDepth(new THREE.Mesh(geometry, material));
+  return outline(new THREE.Mesh(geometry, material));
 }
-function withDepth(mesh: THREE.Mesh<THREE.BufferGeometry, Hologram>) {
-  const depth = asExtra(new THREE.Mesh(mesh.geometry, depthOnly), "ink");
-  mesh.renderOrder = 11;
-  depth.renderOrder = 10;
-  mesh.add(depth);
+function outline(mesh: THREE.Mesh<THREE.BufferGeometry, Hologram>) {
+  mesh.renderOrder = 12;
+  for (const [i, material] of [depthOnly, line].entries()) {
+    const extra = asExtra(new THREE.Mesh(mesh.geometry, material), "ink");
+    extra.renderOrder = 10 + i;
+    mesh.add(extra);
+  }
   return mesh;
 }
 
@@ -56,7 +60,7 @@ export function toHologram(model: THREE.Object3D, material: Hologram) {
       continue;
     }
     mesh.material = material;
-    withDepth(mesh as THREE.Mesh<THREE.BufferGeometry, Hologram>);
+    outline(mesh as THREE.Mesh<THREE.BufferGeometry, Hologram>);
   }
   return copy;
 }

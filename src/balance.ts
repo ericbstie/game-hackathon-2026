@@ -19,8 +19,8 @@ export const COSTS: Record<Structure["id"], Some> = {
   solar: { dense: 200, obsidian: 400 },
 };
 
-/** how much faster everything digs and mixes than when the first world was approved; 1 to go back */
-const SPEED = 2;
+/** how fast everything digs and mixes; 2 is worth trying if the waits are too long */
+const SPEED = 1;
 /** seconds between two lumps from anything that digs or pumps */
 export const DIGGING = 2.4 / SPEED;
 export const FAST_DIGGING = DIGGING / 2;

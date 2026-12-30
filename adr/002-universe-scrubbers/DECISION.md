@@ -1,6 +1,6 @@
 # Universe scrubbers
 
-A universe scrubber cleans the universe around a planet. It runs on the resources that pipes bring to it. The game calls it a "Universe filter".
+A universe scrubber cleans the universe around a planet. The game calls it a "Universe filter".
 
 ![The model, next to an astronaut](references/model.jpg)
 
@@ -41,7 +41,7 @@ There is at most one on each planet, and it stands on open, level ground.
 
 ![Filling up](references/filling.jpg)
 
-**Full.** Every hole is lit. Three machines are enough to keep it there.
+**Full.** Every hole is lit.
 
 ![Full](references/full.jpg)
 

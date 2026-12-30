@@ -35,14 +35,33 @@ export interface Spot extends Place {
 
 const SLABS = ["slab1", "slab2", "slab3", "slab4", "slab5", "slab6"];
 
+type Slate = Awaited<ReturnType<typeof laySlabs>>;
+async function laySlabs(ground: Ground) {
+  const kinds = await Promise.all(SLABS.map(loadSlab));
+  const shapes = Object.fromEntries(SLABS.map((name, i) => [name, kinds[i]!.layers]));
+  const { laid, slabs, deposits, start } = layOut(shapes, ground.file.radius, (way) => ground.radiusAt(way));
+  ground.sinkInto((way) => slabs.topAt(way)?.far ?? 0);
+  return {
+    slabs,
+    start,
+    laid: laid.map(({ name, slab }) => ({ slab, model: kinds[SLABS.indexOf(name)]!.model.clone() })),
+    spots: deposits.map(({ position, up }) => ({
+      kind: "outcrop" as const,
+      position: position.toArray(),
+      up: up.toArray(),
+      scale: 1.6,
+    })),
+  };
+}
+
 export class Planet {
   readonly group = new THREE.Group();
   readonly solids: Solid[] = [];
   readonly spots: Spot[] = [];
-  private slabs = new Slabs();
   private readonly models: { model: THREE.Object3D; near: number; tall: number }[] = [];
   /** where someone starts, from its middle */
-  start = vec(0, 1, 0);
+  readonly start: THREE.Vector3;
+  private readonly slabs: Slabs;
   private readonly pieces;
   private level = -1;
 
@@ -51,8 +70,11 @@ export class Planet {
     readonly ground: Ground,
     readonly centre: THREE.Vector3,
     paint: THREE.Material,
+    slate?: Slate,
   ) {
     this.group.position.copy(centre);
+    this.slabs = slate?.slabs ?? new Slabs();
+    this.start = slate?.start ?? vec(0, 1, 0);
     this.pieces = ground.pieces().map(({ geometry, levels }) => {
       const mesh = new THREE.Mesh(geometry, paint);
       mesh.receiveShadow = mesh.castShadow = true;
@@ -83,28 +105,13 @@ export class Planet {
       },
       strokes,
     );
-    const planet = new Planet(ground.file, ground, centre, paint);
-    if (isSlate) await planet.laySlabs();
-    await Promise.all(ground.file.spots.map((spot) => planet.addSpot(spot)));
+    const slate = isSlate ? await laySlabs(ground) : undefined;
+    const planet = new Planet(ground.file, ground, centre, paint, slate);
+    for (const { model, slab } of slate?.laid ?? []) planet.show(model, slab.position, slab.turn, 45, slab.reach);
+    await Promise.all([...ground.file.spots, ...(slate?.spots ?? [])].map((spot) => planet.addSpot(spot)));
     return planet;
   }
 
-  private async laySlabs() {
-    const kinds = await Promise.all(SLABS.map(loadSlab));
-    const shapes = Object.fromEntries(SLABS.map((name, i) => [name, kinds[i]!.layers]));
-    const { laid, slabs, deposits, start } = layOut(shapes, this.radius, (direction) =>
-      this.ground.radiusAt(direction),
-    );
-    this.slabs = slabs;
-    this.start = start;
-    for (const { name, slab } of laid)
-      this.show(kinds[SLABS.indexOf(name)]!.model.clone(), slab.position, slab.turn, 45, slab.reach);
-    await Promise.all(
-      deposits.map(({ position, up }) =>
-        this.addSpot({ kind: "outcrop", position: position.toArray(), up: up.toArray(), scale: 1.6 }),
-      ),
-    );
-  }
   /** Puts a model on it that is drawn in full from less than `near` metres, and reaches no further than `tall` metres. */
   private show(model: THREE.Object3D, at: THREE.Vector3, turn: THREE.Quaternion, near: number, tall: number) {
     model.position.copy(at);

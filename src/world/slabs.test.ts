@@ -30,6 +30,7 @@ function walk(slabs: Slabs, x: number, high: number, speed = 6, seconds = 2) {
 test("the ground is the highest slab, or the highest one that is not above you", () => {
   const slabs = new Slabs([square(0), square(6)]);
   expect(slabs.topAt(vec(0, 1, 0))!.far).toBeCloseTo(66);
+  expect(slabs.topAt(vec(0, 60, 0))!.far).toBeCloseTo(66);
   expect(slabs.topAt(vec(0, 1, 0), 61)!.far).toBeCloseTo(60);
   expect(slabs.topAt(vec(1, 0, 0))).toBeNull();
 });

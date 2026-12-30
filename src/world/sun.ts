@@ -22,10 +22,10 @@ export class Sun {
   private constructor(scene: THREE.Scene, strokes: THREE.Texture) {
     const { light } = this;
     light.castShadow = true;
-    light.shadow.mapSize.set(2048, 2048);
+    light.shadow.mapSize.set(3072, 3072);
     light.shadow.normalBias = 0.12;
     light.shadow.bias = -0.0005;
-    Object.assign(light.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 200 });
+    Object.assign(light.shadow.camera, { left: -68, right: 68, top: 68, bottom: -68, near: 1, far: 320 });
     this.halo = this.makeHalo();
     this.group.position.copy(SUN_AT);
     this.group.add(this.makeBall(strokes), this.halo);
@@ -99,7 +99,7 @@ export class Sun {
     const way = vec().subVectors(SUN_AT, eye);
     const far = way.length();
     this.light.target.position.copy(eye);
-    this.light.position.copy(eye).addScaledVector(way, 90 / far);
+    this.light.position.copy(eye).addScaledVector(way, 190 / far);
     // from close by you see less than half of a ball, and its edge moves outwards
     this.halo.material.uniforms.edge!.value = 1 / Math.sqrt(1 - Math.min(0.98, SUN_RADIUS / far) ** 2);
     this.halo.lookAt(eye);

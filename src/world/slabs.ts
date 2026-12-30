@@ -60,6 +60,24 @@ export class Slab {
     const ahead = to.dot(direction);
     return ahead > -this.reach && to.lengthSq() - ahead * ahead < this.reach ** 2;
   }
+  /** Where a line from the middle of the planet comes out of it for the last time, below a height. */
+  exit(direction: THREE.Vector3, below: number) {
+    let best: Cut | null = null;
+    for (const sides of this.blocks) {
+      let into = 0;
+      let out = Infinity;
+      let normal = this.up;
+      for (const side of sides) {
+        const along = side.normal.dot(direction);
+        if (along > 0) {
+          if (side.far / along < out) [out, normal] = [side.far / along, side.normal];
+        } else into = Math.max(into, side.far / -Math.abs(along));
+        if (into >= out) break;
+      }
+      if (into < out && out <= below && out > (best?.far ?? 0)) best = { far: out, normal };
+    }
+    return best;
+  }
   /** Where a line goes in and comes out again, for every layer that it meets. */
   *cuts(from: THREE.Vector3, direction: THREE.Vector3) {
     if (!this.isNear(from, direction)) return;
@@ -104,18 +122,18 @@ interface Cut {
   normal: THREE.Vector3;
 }
 const PROBE = vec();
-const MIDDLE = vec();
 
 export class Slabs {
   constructor(readonly all: Slab[] = []) {}
 
   /** The highest top in a direction that is no higher than `below`, as metres from the middle of the planet. */
-  topAt(direction: THREE.Vector3, below = Infinity) {
+  topAt(towards: THREE.Vector3, below = Infinity) {
+    const direction = vec().copy(towards).normalize();
     let best: Cut | null = null;
     for (const slab of this.all) {
       if (!slab.isTowards(direction)) continue;
-      for (const { out } of slab.cuts(MIDDLE, direction))
-        if (out.far > (best?.far ?? 0) && out.far <= below) best = out;
+      const top = slab.exit(direction, below);
+      if (top && top.far > (best?.far ?? 0)) best = top;
     }
     return best;
   }

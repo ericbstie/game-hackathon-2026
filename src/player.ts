@@ -62,6 +62,8 @@ export class Player {
   private bank = 0;
   private widen = 0;
   private time = 0;
+  private readonly held = vec();
+  private wedged = 0;
 
   constructor(private readonly world: World) {}
 
@@ -246,6 +248,12 @@ export class Player {
     this.position.copy(at).add(planet.centre);
     this.world.sun.repel(this.position, velocity, dt);
     this.world.block(this.position, from, velocity);
+    // slabs can hold you so tightly that you can't even jump, and then you come out on top of them
+    this.wedged += dt;
+    if (rise <= 0 || this.position.distanceTo(this.held) > 0.3) {
+      this.held.copy(this.position);
+      this.wedged = 0;
+    } else if (this.wedged > 1.5) this.position.copy(planet.surface(up, EYE));
     this.high = at.length() - EYE - floor;
     this.feel(dt, strafe, thrust, fast);
   }

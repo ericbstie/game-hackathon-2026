@@ -15,6 +15,8 @@ interface Landmark {
   at: THREE.Vector3;
   /** which way the slabs stand from it, as an angle */
   side: number;
+  /** where a large level slab to build on lies, from that side */
+  yard?: number;
   /** in degrees: how far from flat, and how far to the side its top points */
   cards: { name: string; lean: number; high: number; fan: number }[];
 }
@@ -23,23 +25,25 @@ const LANDMARKS: Landmark[] = [
     at: vec(-0.1, 0.92, 0.38),
     side: 2.5,
     cards: [
-      { name: "slab2", lean: 60, high: 7, fan: -48 },
-      { name: "slab2", lean: 70, high: 11, fan: -14 },
-      { name: "slab1", lean: 76, high: 9, fan: 16 },
-      { name: "slab2", lean: 82, high: 8, fan: 50 },
+      { name: "slab2", lean: 74, high: 10, fan: -42 },
+      { name: "slab2", lean: 70, high: 14, fan: -12 },
+      { name: "slab1", lean: 74, high: 12, fan: 18 },
+      { name: "slab2", lean: 78, high: 11, fan: 46 },
     ],
   },
   {
-    at: vec(0.93, 0.15, 0.33),
-    side: 2.1,
+    at: vec(0.42, 0.79, 0.43),
+    side: 1.5,
+    yard: 1.7,
     cards: [
-      { name: "slab2", lean: 78, high: 9, fan: -8 },
+      { name: "slab2", lean: 78, high: 15, fan: -8 },
       { name: "slab4", lean: 48, high: 2, fan: 30 },
     ],
   },
   {
     at: vec(-0.72, -0.2, 0.67),
     side: 4.4,
+    yard: 3.1,
     cards: [
       { name: "slab3", lean: 70, high: 6, fan: 20 },
       { name: "slab2", lean: 52, high: 7, fan: -25 },
@@ -49,6 +53,7 @@ const LANDMARKS: Landmark[] = [
   {
     at: vec(-0.35, 0.25, -0.9),
     side: 1.2,
+    yard: 2.7,
     cards: [
       { name: "slab1", lean: 44, high: 5, fan: 12 },
       { name: "slab3", lean: 64, high: 5, fan: -30 },
@@ -57,6 +62,7 @@ const LANDMARKS: Landmark[] = [
   {
     at: vec(0.38, -0.88, -0.28),
     side: 5.5,
+    yard: 3.5,
     cards: [
       { name: "slab2", lean: 84, high: 11, fan: 0 },
       { name: "slab2", lean: 62, high: 6, fan: 28 },
@@ -128,34 +134,6 @@ export function layOut(shapes: Shapes, radius: number, coreAt: (direction: THREE
     slabs.all.push(one.slab);
   };
 
-  LANDMARKS.forEach(({ at, side, cards }, i) => {
-    const up = at.clone().normalize();
-    // you start on the slab of the first deposit, so that one is larger, and the deposit lies towards the back of it
-    const middle = up.clone().multiplyScalar(radius);
-    if (!i) middle.addScaledVector(along(up, side), -BACK);
-    middle.normalize();
-    const base = make(i ? "slab3" : "slab1", middle, 1.6, along(middle, side), i ? 3 : 0, i ? random() * TAU : side);
-    lay(base);
-    const { position } = base.slab;
-    const spot = position.clone();
-    if (!i) spot.addScaledVector(flatten(along(up, side), base.slab.up).normalize(), BACK);
-    deposits.push({ position: spot, up: base.slab.up });
-    clear.push({ position, up: base.slab.up, far: i ? CLEAR : CLEAR + BACK });
-    // like a hand of cards, one behind the other and each a bit more to the side
-    const back = along(up, side);
-    const aside = vec().crossVectors(up, back);
-    cards.forEach(({ name, lean, high, fan }, i) => {
-      const place = i - (cards.length - 1) / 2;
-      const foot = up
-        .clone()
-        .multiplyScalar(radius)
-        .addScaledVector(back, 13 + i * 3)
-        .addScaledVector(aside, place * 6);
-      foot.normalize();
-      const way = flatten(back.clone().addScaledVector(aside, place * 0.15), foot).normalize();
-      lay(make(name, foot, high, way, lean, TALL[name]! + THREE.MathUtils.degToRad(fan)));
-    });
-  });
   /** Whether it would lie on what stays clear. */
   const isInTheWay = ({ slab }: Laid) =>
     clear.some(({ position, up, far }) => {
@@ -166,6 +144,53 @@ export function layOut(shapes: Shapes, radius: number, coreAt: (direction: THREE
         return (alone.topAt(point.clone().normalize())?.far ?? 0) > point.length() - 0.05;
       });
     });
+
+  LANDMARKS.forEach(({ at, side, yard, cards }, i) => {
+    const up = at.clone().normalize();
+    // you start on the slab of the first deposit, so that one is larger, and the deposit lies towards the back of it
+    const middle = up.clone().multiplyScalar(radius);
+    if (!i) middle.addScaledVector(along(up, side), -BACK);
+    middle.normalize();
+    const base = make(i ? "slab3" : "slab1", middle, 2.4, along(middle, side), i ? 3 : 0, i ? random() * TAU : side);
+    lay(base);
+    const { position } = base.slab;
+    const spot = position.clone();
+    if (!i) spot.addScaledVector(flatten(along(up, side), base.slab.up).normalize(), BACK);
+    deposits.push({ position: spot, up: base.slab.up });
+    clear.push({ position, up: base.slab.up, far: i ? CLEAR : CLEAR + BACK });
+    if (yard !== undefined) {
+      const place = up
+        .clone()
+        .multiplyScalar(radius)
+        .addScaledVector(along(up, side + yard), 21)
+        .normalize();
+      const one = make("slab1", place, 1.5, along(place, side), 2, random() * TAU);
+      lay(one);
+      clear.push({ position: one.slab.position, up: one.slab.up, far: 11 });
+    }
+  });
+  for (const { at, side, cards } of LANDMARKS) {
+    const up = at.clone().normalize();
+    // like a hand of cards, one behind the other and each a bit more to the side
+    const back = along(up, side);
+    const aside = vec().crossVectors(up, back);
+    cards.forEach(({ name, lean, high, fan }, i) => {
+      const place = i - (cards.length - 1) / 2;
+      const stand = (far: number) => {
+        const foot = up
+          .clone()
+          .multiplyScalar(radius)
+          .addScaledVector(back, far)
+          .addScaledVector(aside, place * 6);
+        foot.normalize();
+        const way = flatten(back.clone().addScaledVector(aside, place * 0.15), foot).normalize();
+        return make(name, foot, high, way, lean, TALL[name]! + THREE.MathUtils.degToRad(fan));
+      };
+      let far = 13 + i * 3;
+      while (isInTheWay(stand(far)) && far < 30) far++;
+      lay(stand(far));
+    });
+  }
 
   const regionOf = (place: THREE.Vector3) => {
     const farTo = ({ at }: (typeof REGIONS)[number]) => at.clone().normalize().angleTo(place);
@@ -183,7 +208,7 @@ export function layOut(shapes: Shapes, radius: number, coreAt: (direction: THREE
         .addScaledVector(along(place, way), i * 4.5)
         .normalize();
       const name = Object.keys(shapes)[Math.floor(random() * 4)]!;
-      const one = make(name, foot, lerp(0, 4.5, random()), along(foot, way + 0.2 * i), lean + i * 5, random() * TAU);
+      const one = make(name, foot, lerp(0.5, 5, random()), along(foot, way + 0.2 * i), lean + i * 5, random() * TAU);
       if (!isInTheWay(one)) lay(one);
     }
   }
@@ -209,8 +234,8 @@ export function layOut(shapes: Shapes, radius: number, coreAt: (direction: THREE
       const name = round.names[Math.floor(random() * round.names.length)]!;
       const way = along(place, region.way + (random() - 0.5) * 0.7);
       const lean = region.lean * lerp(0.6, 1.5, random());
-      let one = make(name, place, lerp(0.2, 1.9, random()), way, lean, random() * TAU);
-      for (let i = 1; i < 6 && isInTheWay(one); i++) one = make(name, place, 1 - i, way, lean, random() * TAU);
+      let one = make(name, place, lerp(1, 2.6, random()), way, lean, random() * TAU);
+      for (let i = 1; i < 6 && isInTheWay(one); i++) one = make(name, place, 1.6 - i, way, lean, random() * TAU);
       if (isInTheWay(one)) continue;
       lay(one);
       taken.push(point);

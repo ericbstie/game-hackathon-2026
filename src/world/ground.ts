@@ -20,6 +20,8 @@ export interface PlanetFile {
 /** The places in the world that something can be built on. */
 export type SpotKind = "volcano" | "outcrop" | "geyser";
 
+/** what lies deeper in the ground than this stays there, in metres */
+const DEEPEST = 3;
 // normal, then the directions of u and v
 const FACES = [
   [vec(1, 0, 0), vec(0, 0, -1), vec(0, -1, 0)],
@@ -46,6 +48,24 @@ export class Ground {
     );
   }
 
+  /** Sinks the ground into what lies on it, where it would come through. `topAt` is how far from the middle that ends. */
+  sinkInto(topAt: (direction: THREE.Vector3) => number) {
+    const n = this.file.grid + 1;
+    for (let i = 0; i < this.heights.length; i++) {
+      const top = topAt(this.directionTo(Math.floor(i / (n * n)), i % n, Math.floor(i / n) % n));
+      if (top > this.heights[i]! - DEEPEST) this.heights[i] = Math.min(this.heights[i]!, top - 0.5);
+    }
+  }
+  private directionTo(face: number, column: number, row: number, out = vec()) {
+    const [normal, u, v] = FACES[face]!;
+    const { grid } = this.file;
+    return out
+      .copy(normal)
+      .addScaledVector(u, Math.tan((((column / grid) * 2 - 1) * Math.PI) / 4))
+      .addScaledVector(v, Math.tan((((row / grid) * 2 - 1) * Math.PI) / 4))
+      .normalize();
+  }
+
   /** One piece per face, so the far side can be skipped. The textures lie three by two on their sheet. */
   pieces() {
     const { grid, tile, gutter } = this.file;
@@ -53,7 +73,7 @@ export class Ground {
     const at = vec();
     const onSheet = (side: number, s: number, count: number) =>
       (side * tile + gutter + ((s + 1) / 2) * (tile - 2 * gutter)) / (count * tile);
-    return FACES.map(([normal, u, v], face) => {
+    return FACES.map((_, face) => {
       const positions = new Float32Array(n * n * 3);
       const normals = new Float32Array(n * n * 3);
       const uvs = new Float32Array(n * n * 2);
@@ -61,11 +81,7 @@ export class Ground {
         for (let column = 0; column < n; column++, k++) {
           const a = (column / grid) * 2 - 1;
           const b = (row / grid) * 2 - 1;
-          at.copy(normal)
-            .addScaledVector(u, Math.tan((a * Math.PI) / 4))
-            .addScaledVector(v, Math.tan((b * Math.PI) / 4))
-            .normalize()
-            .toArray(normals, k * 3);
+          this.directionTo(face, column, row, at).toArray(normals, k * 3);
           at.multiplyScalar(this.heights[(face * n + row) * n + column]!).toArray(positions, k * 3);
           uvs[k * 2] = onSheet(face % 3, a, 3);
           uvs[k * 2 + 1] = onSheet(Math.floor(face / 3), b, 2);

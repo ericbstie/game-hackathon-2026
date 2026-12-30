@@ -56,5 +56,26 @@ test("sends out what the filter asks for, and otherwise the bottom first and onl
   expect(fill(counts).offers()).toEqual(["obsidian"]);
   expect(fill(counts, "obsidian").offers()).toEqual(["obsidian"]);
   expect(fill(counts, "magma").offers()).toEqual(["magma"]);
-  expect(fill({ magma: 5, dense: 1 }).offers()).toEqual(["dense", "magma"]);
+  expect(fill({ magma: 5, obsidian: 1 }).offers()).toEqual(["obsidian"]);
+});
+
+test("four dense ore and two lightning charges become one energy cube", () => {
+  const vat = fill({ dense: 9, charge: 5 });
+  expect(run(vat, 30)).toEqual(["cube", "cube"]);
+  expect(vat.counts).toMatchObject({ dense: 1, charge: 1, cube: 2 });
+  expect(vat.offers()).toEqual(["cube"]);
+  expect(vat.missing).toBe("dense");
+});
+
+test("dense ore stays until the lightning charges come, but leaves where it is made", () => {
+  const waiting = fill({ dense: 24 });
+  expect(waiting.offers()).toEqual([]);
+  expect(waiting.missing).toBe("charge");
+  const making = fill({ ore: 9 });
+  run(making, 3);
+  expect(making.recipe?.makes).toBe("dense");
+  expect(making.offers()).toEqual(["dense"]);
+  run(making, 10);
+  expect(making.offers()).toEqual(["dense"]);
+  expect(making.missing).toBe("ore");
 });

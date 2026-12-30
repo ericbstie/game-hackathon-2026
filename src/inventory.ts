@@ -5,7 +5,7 @@ import type { Tank } from "./machines/machine";
 import { Store } from "./machines/store";
 import type { Change } from "./overlay";
 import { pictureOf } from "./pictures";
-import { CSS, nameOf, RECIPES, type Resource, SHINE, sum } from "./resources";
+import { CSS, entriesOf, nameOf, RECIPES, type Resource, SHINE, sum } from "./resources";
 import { play } from "./sound";
 
 const WAYS = [
@@ -125,10 +125,14 @@ export class Inventory {
       ({ way, title }) =>
         `<div class="sieve ${way}" role="group" aria-label="${title}"><h2>${title}</h2><button type="button" data-way="${way}">Anything</button>${kinds.map((resource) => `<button type="button" data-way="${way}" data-pass="${resource}" style="--stuff:${SHINE[resource]}">${pictureOf(resource)}${nameOf(resource)}</button>`).join("")}</div>`,
     );
-    const recipes = RECIPES.filter(({ from }) => !isStore && from.every((r) => this.resources.includes(r))).map(
-      ({ from: [a, b], makes }) =>
-        `<div class="recipe" data-makes="${makes}" role="img" aria-label="${nameOf(a)} and ${b} make ${nameOf(makes)}" style="--stuff:${SHINE[makes]}">${pictureOf(a)}<span>+</span>${pictureOf(b)}<s><u></u></s>${pictureOf(makes)}</div>`,
-    );
+    const amountOf = (count: number) => (count > 1 ? `<small>${count}</small>` : "");
+    const recipes = RECIPES.map(({ from, makes }) => ({ parts: entriesOf(from), makes }))
+      .filter(({ parts }) => !isStore && parts.every(([resource]) => this.resources.includes(resource)))
+      .map(({ parts, makes }) => {
+        const said = parts.map(([resource, count]) => `${count} ${nameOf(resource).toLowerCase()}`).join(" and ");
+        const shown = parts.map(([resource, count]) => pictureOf(resource) + amountOf(count)).join("<span>+</span>");
+        return `<div class="recipe" data-makes="${makes}" role="img" aria-label="${said} make ${nameOf(makes)}" style="--stuff:${SHINE[makes]}">${shown}<s><u></u></s>${pictureOf(makes)}</div>`;
+      });
     return `<header><b>${name}</b><span></span></header>
       <section>${into ?? ""}<div class="tank"><i></i><i></i><div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div></div>${out ?? ""}</section>
       <footer>${isStore ? "<small>Click a layer to take it with you</small>" : `<div>${recipes.join("")}</div>`}<button type="button" data-close><kbd>Esc</kbd> Close</button></footer>`;

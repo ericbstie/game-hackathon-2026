@@ -1,18 +1,29 @@
 // What is in a mixing chamber, and what becomes of it.
-import { MIXER_ROOM, MIXING } from "../balance";
-import { missingFor, noCounts, passes, RECIPES, type Resource, RESOURCES, type Sieve, sum } from "../resources";
+import { MIXER_ROOM } from "../balance";
+import {
+  entriesOf,
+  missingFor,
+  noCounts,
+  passes,
+  type Recipe,
+  RECIPES,
+  type Resource,
+  RESOURCES,
+  type Sieve,
+  sum,
+} from "../resources";
 import { FULL, TAKES } from "./machine";
 
 /** the most it takes of something that it can mix, so that there is always room for the other half */
 const HALF = MIXER_ROOM / 2;
-/** how many of those stay behind when there is nothing to mix them with, unless you ask for exactly that */
-const KEEP = 3;
-export const isIngredient = (resource: Resource) => RECIPES.some(({ from }) => from.includes(resource));
+export const isIngredient = (resource: Resource) => RECIPES.some(({ from }) => from[resource]);
 
 export class Vat {
   readonly counts = noCounts();
   /** how far it is with the next one, from 0 to 1 */
   progress = 0;
+  /** all that it has ever made */
+  private readonly made = new Set<Resource>();
 
   /** `out` is what may leave. It makes nothing else, or it would fill up with that. */
   constructor(private readonly out: Sieve = new Set()) {}
@@ -22,7 +33,7 @@ export class Vat {
   }
   /** What it is making now. */
   get recipe() {
-    return this.recipes.find((recipe) => !missingFor(recipe, this.counts).length);
+    return this.recipes.find((recipe) => !entriesOf(missingFor(recipe, this.counts)).length);
   }
   get total() {
     return sum(this.counts);
@@ -36,30 +47,39 @@ export class Vat {
   wants(resource: Resource, coming: Resource[]) {
     return this.roomFor(resource, coming) ? TAKES : FULL;
   }
+  /** Whether it has to stay, to be mixed: always when it came in from outside, unless you ask for exactly that. */
+  private isKept(resource: Resource) {
+    if (this.out.has(resource)) return false;
+    const uses = this.recipes.filter(({ from }) => from[resource]);
+    const isUseful = ({ from }: Recipe) =>
+      entriesOf(from).every(([other]) => other === resource || this.counts[other] > 0);
+    return this.made.has(resource) ? uses.some(isUseful) : uses.length > 0;
+  }
   /** What could leave, from the bottom up. */
   offers() {
-    const spare = this.recipe ? Infinity : KEEP;
-    return RESOURCES.filter((resource) => {
-      const kept = isIngredient(resource) && !this.out.has(resource) ? spare : 0;
-      return passes(this.out, resource) && this.counts[resource] > kept;
-    });
+    return RESOURCES.filter(
+      (resource) => this.counts[resource] && passes(this.out, resource) && !this.isKept(resource),
+    );
   }
   /** Returns what it has just made, if it has. */
   mix(dt: number) {
     const { recipe } = this;
-    this.progress = recipe ? this.progress + dt / MIXING : 0;
+    this.progress = recipe ? this.progress + dt / recipe.every : 0;
     if (!recipe || this.progress < 1) return;
     this.progress = 0;
-    for (const resource of recipe.from) this.counts[resource]--;
+    for (const [resource, count] of entriesOf(recipe.from)) this.counts[resource] -= count;
     this.counts[recipe.makes]++;
+    this.made.add(recipe.makes);
     return recipe.makes;
   }
-  /** The other half of what is waiting to be mixed. */
+  /** What it waits for to mix what came in. */
   get missing() {
-    // the last recipe first, because its other half is more of the same
-    return this.recipes
+    // the last recipe first, because what it still needs is more of the same
+    const short = this.recipes
       .toReversed()
-      .map((recipe) => missingFor(recipe, this.counts))
-      .find(({ length }) => length === 1)?.[0];
+      .filter(({ from }) => entriesOf(from).some(([resource]) => this.counts[resource] && !this.made.has(resource)))
+      .map((recipe) => entriesOf(missingFor(recipe, this.counts)).map(([resource]) => resource))
+      .toSorted((a, b) => a.length - b.length)[0];
+    return short?.find((resource) => !this.counts[resource]) ?? short?.[0];
   }
 }

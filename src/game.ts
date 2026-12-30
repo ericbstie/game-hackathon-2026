@@ -25,7 +25,7 @@ import { loadPipeKit, Shape } from "./pipes/shape";
 import { Overlay } from "./overlay";
 import { loadPictures } from "./pictures";
 import { Player } from "./player";
-import { RECIPES, type Resource, RESOURCES } from "./resources";
+import { entriesOf, RECIPES, type Resource, RESOURCES } from "./resources";
 import type { Screen } from "./screen";
 import { listenFrom, play, setAir } from "./sound";
 import { Story } from "./story";
@@ -104,7 +104,7 @@ export class Game {
     );
     const canGet = (resource: Resource): boolean =>
       structures.some(({ gives }) => gives === resource) ||
-      RECIPES.some(({ from, makes }) => makes === resource && from.every(canGet));
+      RECIPES.some(({ from, makes }) => makes === resource && entriesOf(from).every(([other]) => canGet(other)));
     const bag = new Bag();
     const story = new Story(structures.map(({ id }) => id));
     const inventory = new Inventory(parent, RESOURCES.filter(canGet), story.met, bag);

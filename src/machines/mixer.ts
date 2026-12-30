@@ -253,7 +253,7 @@ export class Mixer implements Tank {
     if (!total) return this.eaten ? "Empty" : "Connect ore";
     if (this.making) return `Making ${nameOf(this.making.makes).toLowerCase()}`;
     if (total >= MIXER_ROOM) return this.hasSent ? "Full. What is in it has nowhere to go" : "Full. Connect its output";
-    if (missing) return `Waiting for ${missing === "ore" && this.counts.ore ? "more ore" : missing}`;
+    if (missing) return `Waiting for ${this.counts[missing] ? "more " : ""}${nameOf(missing).toLowerCase()}`;
     return `${total} of ${MIXER_ROOM}`;
   }
   shake(strength: number) {
@@ -327,7 +327,7 @@ export class Mixer implements Tank {
     });
     this.blobs.instanceMatrix.needsUpdate = this.blobs.instanceColor!.needsUpdate = true;
   }
-  /** Two lumps become one of something else. */
+  /** Some lumps become one of something else. */
   private mix(dt: number) {
     const { mixing, made } = this.uniforms;
     const { making: recipe } = this;

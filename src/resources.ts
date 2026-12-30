@@ -1,8 +1,17 @@
-// What travels through the pipes, in whole lumps. In a mixing chamber two of them can become something new.
+// What travels through the pipes, in whole lumps. In a mixing chamber some of them become something new.
 import * as THREE from "three";
+import { CUBING, MIXING } from "./balance";
 
 /** In the order they settle, from the bottom up. */
-export const CSS = { obsidian: "#17111f", dense: "#3d95ff", magma: "#ff8436", ore: "#cfeef5", steam: "#c9b8f0" };
+export const CSS = {
+  obsidian: "#17111f",
+  cube: "#4fe07a",
+  dense: "#3d95ff",
+  magma: "#ff8436",
+  charge: "#ffe14a",
+  ore: "#cfeef5",
+  steam: "#c9b8f0",
+};
 export type Resource = keyof typeof CSS;
 /** The light that comes from them: for what glows, and for whatever has to stand out from something dark. */
 export const SHINE: Record<Resource, string> = { ...CSS, obsidian: "#efbfe0" };
@@ -18,8 +27,12 @@ export type Counts = Record<Resource, number>;
 export const noCounts = () => Object.fromEntries(RESOURCES.map((resource) => [resource, 0])) as Counts;
 export const sum = (counts: Counts) => RESOURCES.reduce((total, resource) => total + counts[resource], 0);
 
-export const nameOf = (resource: Resource) =>
-  resource === "dense" ? "Dense ore" : resource[0]!.toUpperCase() + resource.slice(1);
+const NAMES: Partial<Record<Resource, string>> = {
+  dense: "Dense ore",
+  charge: "Lightning charge",
+  cube: "Energy cube",
+};
+export const nameOf = (resource: Resource) => NAMES[resource] ?? resource[0]!.toUpperCase() + resource.slice(1);
 
 /** Some of a few resources, such as a price. */
 export type Some = Partial<Counts>;
@@ -36,19 +49,21 @@ export const shortOf = (counts: Counts, some: Some): Some =>
       .filter(([, short]) => short > 0),
   );
 
-/** Two lumps make one of something else. */
+/** What makes one of something else. */
 export interface Recipe {
-  from: [Resource, Resource];
+  from: Some;
   makes: Resource;
+  /** seconds it takes */
+  every: number;
 }
 /** The first ones go first. */
 export const RECIPES: Recipe[] = [
-  { from: ["ore", "magma"], makes: "obsidian" },
-  { from: ["ore", "ore"], makes: "dense" },
+  { from: { dense: 4, charge: 2 }, makes: "cube", every: CUBING },
+  { from: { ore: 1, magma: 1 }, makes: "obsidian", every: MIXING },
+  { from: { ore: 2 }, makes: "dense", every: MIXING },
 ];
-/** What a recipe still needs, one entry for each lump. */
-export const missingFor = ({ from: [a, b] }: Recipe, counts: Counts) =>
-  [a, b].filter((resource, i) => counts[resource] < (i && a === b ? 2 : 1));
+/** What a recipe still needs. */
+export const missingFor = ({ from }: Recipe, counts: Counts) => shortOf(counts, from);
 
 /** The filter of an entry: what may pass. Nothing chosen means that everything may. */
 export type Sieve = Set<Resource>;

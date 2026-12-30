@@ -33,7 +33,17 @@ export interface Body {
 }
 export interface Structure {
   id:
-    "extractor" | "drill" | "fastdrill" | "turbine" | "filter" | "mixer" | "store" | "teleporter" | "station" | "solar";
+    | "extractor"
+    | "drill"
+    | "fastdrill"
+    | "turbine"
+    | "harvester"
+    | "filter"
+    | "mixer"
+    | "store"
+    | "teleporter"
+    | "station"
+    | "solar";
   name: string;
   cost: Some;
   /** the only kind of place it fits; `open` is any level ground, `orbit` anywhere around the sun */

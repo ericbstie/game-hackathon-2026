@@ -25,7 +25,7 @@ export function atmosphere(radius: number, colour: string, lowest: number) {
       }`,
   });
   // wide enough that nothing on the planet sticks out of it
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.6, 48, 32), material);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius * 2, 48, 32), material);
   mesh.renderOrder = 3;
   return mesh;
 }

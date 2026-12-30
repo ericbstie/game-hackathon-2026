@@ -10,6 +10,10 @@ interface Painted {
   uv: number[];
   groups: { name: string; index: number[] }[];
   levels: number[] | null;
+  /** the triangles of each level of detail, in a model that makes its own */
+  lods: number[][] | null;
+  /** what you can stand on, for slabs of rock */
+  layers: { outline: [number, number][]; top: number; bottom: number }[] | null;
 }
 
 type Find = (index: Uint32Array) => number;
@@ -70,7 +74,7 @@ function outline(index: number[], position: Float32Array) {
         const [x, y, z] = [0, 1, 2].map((k) =>
           weights.reduce((sum, weight, corner) => sum + weight * position[index[t + corner]! * 3 + k]!, 0),
         ) as [number, number, number];
-        if (y < 0) continue;
+        if (y <= 0) continue;
         const row = widest[Math.min(HEIGHTS - 1, Math.floor((y / top) * HEIGHTS))]!;
         const side = Math.floor(((Math.atan2(z, x) / Math.PI + 1) / 2) * SIDES) % SIDES;
         row[side] = Math.max(row[side]!, Math.hypot(x, z));
@@ -99,9 +103,11 @@ async function pack(name: string) {
   };
   const parts = model.groups.map((group) => {
     const index = Uint32Array.from(group.index);
-    const levels = (model.levels ?? [Infinity]).map((triangles) =>
-      simplify(index, position, extra, streaky, (triangles * index.length) / all.length),
-    );
+    const levels =
+      model.lods?.map((lod) => Uint32Array.from(lod)) ??
+      (model.levels ?? [Infinity]).map((triangles) =>
+        simplify(index, position, extra, streaky, (triangles * index.length) / all.length),
+      );
     // only the points that are used, in the order in which they are first needed
     const order: number[] = [];
     const place = new Map<number, number>();
@@ -123,7 +129,8 @@ async function pack(name: string) {
     return { name: group.name, v: order.length, lo, hi, lods: short.map((level) => level.length) };
   });
   const data = deflateSync(await new Blob(chunks as BlobPart[]).bytes(), { level: 9 });
-  const file = { parts, solid: outline(all, position), data: Buffer.from(data).toString("base64") };
+  const layers = model.layers ?? undefined;
+  const file = { parts, solid: outline(all, position), layers, data: Buffer.from(data).toString("base64") };
   await Bun.write(new URL(`../assets/models/${name}.json`, import.meta.url), JSON.stringify(file));
   console.log(
     name,

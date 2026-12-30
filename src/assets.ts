@@ -59,6 +59,12 @@ export interface Outline {
   top: number;
   r: number[];
 }
+/** One step of a slab of rock, in metres: a convex outline, with its corners as x and z. */
+export interface Layer {
+  outline: [number, number][];
+  top: number;
+  bottom: number;
+}
 export interface Pack {
   parts: { name: string; geometry: THREE.BufferGeometry }[];
   map: THREE.Texture;
@@ -67,23 +73,20 @@ export interface Pack {
   solid: Outline;
   /** where the white tube is painted on the texture of the pipe kit: x0, y0, x1, y1 */
   tube?: [number, number, number, number];
+  layers?: Layer[];
 }
 interface PackFile {
   parts: { name: string; v: number; lo: number[]; hi: number[]; lods: number[] }[];
   solid: Outline;
   tube?: [number, number, number, number];
+  layers?: Layer[];
   data: string;
 }
 
-export const loadPack = (name: string) =>
-  once(`pack ${name}`, async (): Promise<Pack> => {
-    const path = `models/${name}`;
-    const [file, map, normalMap, gloss] = await Promise.all([
-      loadJson<PackFile>(`${path}.json`),
-      loadTexture(`${path}_base.jpg`, true),
-      loadTexture(`${path}_normal.jpg`),
-      loadTexture(`${path}_gloss.jpg`),
-    ]);
+/** Only the shape of a model, for what is painted in some other way. */
+export const loadShape = (name: string) =>
+  once(`shape ${name}`, async (): Promise<Pick<Pack, "parts" | "solid" | "tube" | "layers">> => {
+    const file = await loadJson<PackFile>(`models/${name}.json`);
     const buffer = await inflate(file.data);
     let at = 0;
     const take = <T extends Uint16Array | Int8Array>(
@@ -129,7 +132,18 @@ export const loadPack = (name: string) =>
       }
       return { name, geometry: full };
     });
-    return { parts, map, normalMap, gloss, solid: file.solid, tube: file.tube };
+    return { parts, solid: file.solid, tube: file.tube, layers: file.layers };
+  });
+export const loadPack = (name: string) =>
+  once(`pack ${name}`, async (): Promise<Pack> => {
+    const path = `models/${name}`;
+    const [shape, map, normalMap, gloss] = await Promise.all([
+      loadShape(name),
+      loadTexture(`${path}_base.jpg`, true),
+      loadTexture(`${path}_normal.jpg`),
+      loadTexture(`${path}_gloss.jpg`),
+    ]);
+    return { ...shape, map, normalMap, gloss };
   });
 
 const LEVELS = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry[]>();

@@ -117,8 +117,9 @@ export class Buildings {
   private makeMachine(building: Building): Machine | undefined {
     const { structure, model } = building;
     switch (structure.id) {
+      case "drill":
       case "fastdrill":
-        return new Engine(model, this.dust);
+        return new Engine(model, this.dust, structure.id);
       case "filter":
         return new Filter(model, this.dust);
       case "mixer":

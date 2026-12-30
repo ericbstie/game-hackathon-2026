@@ -44,7 +44,7 @@ function living(material: THREE.Material, uniforms: Record<string, THREE.IUnifor
       .replace(
         "#include <opaque_fragment>",
         `{ float k=clamp(vGlow.a,0.,1.), l=dot(outgoingLight,vec3(.3,.5,.2)); vec3 c=sheen(vGlow.rgb/max(vGlow.a,.001),dot(normal,normalize(vec3(-.45,.75,.62))));
-        k=smoothstep(.08,.75,k+(l-.5)*.22); outgoingLight=mix(outgoingLight,c*(.62+.62*l)+c*c*.25,k*.92); }
+        k=smoothstep(.08,.75,k+(l-.5)*.22); outgoingLight=mix(outgoingLight,c*(.62+.62*l)+c*c*.25,k*.92); totalEmissiveRadiance+=c*.45*k; }
       #include <opaque_fragment>`,
       );
   };

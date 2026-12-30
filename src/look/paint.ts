@@ -2,6 +2,7 @@
 // around everything. Which look is wanted and why: adr/004-design-style.
 import * as THREE from "three";
 import { loadPack, type Pack } from "../assets";
+import { dims } from "./daylight";
 
 type Shader = THREE.WebGLProgramParametersWithUniforms;
 
@@ -58,6 +59,7 @@ function toon(shader: Shader, bands: Bands, edge: number, gloss?: THREE.Texture)
   const step = ([from, to]: [number, number], of: string) => `smoothstep(${from.toFixed(3)},${to.toFixed(3)},${of})`;
   if (gloss) shader.uniforms.gloss = { value: gloss };
   shader.uniforms.sunlight = sunlight;
+  dims(shader, "totalEmissiveRadiance*1.3");
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <common>", "#include <common>\nuniform vec4 sunlight;")
     .replace("#include <lights_fragment_begin>", TOWARDS_SUN)
@@ -191,6 +193,7 @@ export function inkMaterial(map?: THREE.Texture) {
   const material = new THREE.MeshBasicMaterial({ side: THREE.BackSide, ...(map ? { map } : { color: "#4a5068" }) });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, ink);
+    dims(shader);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\nuniform float boil,width; varying float wander; ${NOISE}`)
       .replace(

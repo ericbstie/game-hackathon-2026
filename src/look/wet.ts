@@ -1,5 +1,6 @@
 // Paint for liquids: the same two steps of light and coloured edges as everything else, on something that moves and shines.
 import * as THREE from "three";
+import { dims } from "./daylight";
 import { NOISE } from "./paint";
 
 interface Options {
@@ -29,6 +30,7 @@ export function wetMaterial({
   const material = new THREE.MeshToonMaterial();
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    dims(shader, "diffuseColor.rgb*.45");
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${declare}`);
     if (shape)
       shader.vertexShader = shader.vertexShader

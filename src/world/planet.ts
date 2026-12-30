@@ -128,7 +128,7 @@ export class Planet {
   static async load(name: string, centre: THREE.Vector3, { isSlate = false, hasWhale = false } = {}) {
     const ground = await Ground.load(name);
     const slate = isSlate ? await laySlabs(ground) : undefined;
-    const whale = hasWhale ? { ...(await Carving.load("whale")), ...(await loadWhale()) } : undefined;
+    const whale = hasWhale ? { rock: await Carving.load("whale"), ...(await loadWhale()) } : undefined;
     const planet = new Planet(
       ground.file,
       ground,
@@ -142,9 +142,7 @@ export class Planet {
       planet.show(whale.model, whale.rock.position, whale.rock.turn, 90, whale.rock.reach);
       planet.moving.push(whale);
     }
-    await Promise.all(
-      [...ground.file.spots, ...(slate?.spots ?? []), ...(whale?.spots ?? [])].map((spot) => planet.addSpot(spot)),
-    );
+    await Promise.all([...ground.file.spots, ...(slate?.spots ?? [])].map((spot) => planet.addSpot(spot)));
     return planet;
   }
   /** Puts a model on it that is drawn in full from less than `near` metres, and reaches no further than `tall` metres. */
@@ -199,6 +197,16 @@ export class Planet {
     )
       floors.push(ground);
     return floors;
+  }
+  /** How far it is to the rock straight above a place, which is measured from the middle. */
+  roomAbove(at: THREE.Vector3) {
+    return this.rocks.raycast(new THREE.Ray(at, at.clone().normalize()))?.far ?? Infinity;
+  }
+  /** Whether rock is in the way from one place to another, both measured from the middle. */
+  isRockBetween(from: THREE.Vector3, to: THREE.Vector3) {
+    const way = vec().subVectors(to, from);
+    const far = way.length();
+    return far > 0 && (this.rocks.raycast(new THREE.Ray(from, way.divideScalar(far)))?.far ?? Infinity) < far + 0.5;
   }
   /** Whether a point is inside a rock. */
   isRock(point: THREE.Vector3) {

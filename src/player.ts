@@ -24,6 +24,9 @@ const LOOK = 0.0021;
 const CRUISE = { floor: 13, gain: 0.62, top: 62 };
 const BOOST = { floor: 22, gain: 1.05, top: 125 };
 
+/** Just above the feet of someone with their eyes here, both measured from the middle of the planet. */
+const feetOf = (eyes: THREE.Vector3) => eyes.clone().setLength(eyes.length() - EYE + STEP);
+
 export class Player {
   readonly position = vec();
   readonly velocity = vec();
@@ -261,7 +264,7 @@ export class Player {
     this.world.block(this.position, from, velocity);
     // slabs can hold you so tightly that you can't even jump, and then you come out on top of them
     this.wedged += dt;
-    if (rise <= 0 || this.position.distanceTo(this.held) > 0.3) {
+    if (rise <= 0 || high > 1.5 || this.position.distanceTo(this.held) > 0.3) {
       this.held.copy(this.position);
       this.wedged = 0;
     } else if (this.wedged > 1.5) this.position.copy(planet.surface(up, EYE));
@@ -338,7 +341,13 @@ export class Player {
     const soon = vec().copy(at).addScaledVector(velocity, 0.38);
     const building = velocity.lengthSq() > 30 ? this.bump(planet, soon, 0, false) : 0;
     const room = thrust && elevation > -0.9 && rise >= 0 ? 2.1 : 0;
-    const missing = Math.max(planet.radiusAt(soon, soon.length() - EYE + HOP), building) + EYE + room - soon.length();
+    // rock counts when you are about to fly into it, unless there is a roof over your head
+    const isBlocked = planet.isRockBetween(at, soon) || planet.isRockBetween(feetOf(at), feetOf(soon));
+    const highest = Math.min(
+      soon.length() - EYE + (isBlocked ? HOP : STEP),
+      at.length() + Math.max(0, planet.roomAbove(at) - 1),
+    );
+    const missing = Math.max(planet.radiusAt(soon, highest), building) + EYE + room - soon.length();
     if (missing > 0 && high < 40) velocity.addScaledVector(up, Math.min(missing * 9, 60) * dt * (thrust ? 1.6 : 0.5));
     return thrust;
   }

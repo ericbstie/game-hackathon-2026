@@ -33,8 +33,6 @@ export interface Body {
 }
 export interface Structure {
   id: "extractor" | "drill" | "turbine" | "filter" | "mixer" | "store" | "teleporter" | "station" | "solar";
-  /** the model that stands in for it until it has its own */
-  model?: string;
   name: string;
   cost: Some;
   /** the only kind of place it fits; `open` is any level ground, `orbit` anywhere around the sun */
@@ -322,21 +320,24 @@ export const STRUCTURES = [
   }),
   structure({
     id: "teleporter",
-    model: "turbine",
     name: "Teleporter",
     place: "open",
     where: "open, level ground",
-    scale: 1.2,
-    front: 0,
+    scale: 1.25,
+    front: Math.PI / 6,
     wide: 1.6,
     near: 5,
+    heights: [0.5, 1.4],
+    girth: 0.85,
+    heave: 0.04,
     spouts: [1, -1].map((k) => ({
       path: (
         [
-          [-0.3, 1.25, 0.34],
-          [-0.9, 1.22, 0.45],
-          [-1.5, 1.2, 0.58],
-          [-2.1, 1.2, 0.6],
+          [-0.86, 0.85, 0.4],
+          [-1.1, 0.93, 0.47],
+          [-1.55, 1.18, 0.595],
+          [-1.95, 1.2, 0.6],
+          [-2.4, 1.2, 0.6],
         ] as XYZ[]
       ).map(([x, y, r]): Spout["path"][number] => [x * k, y, 0, r]),
       out: [-k, 0, 0] as XYZ,

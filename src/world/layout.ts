@@ -217,12 +217,15 @@ export function layOut(shapes: Shapes, radius: number, coreAt: (direction: THREE
   const places = spread(2600);
   const names = Object.keys(shapes);
   const ROUNDS = [
-    { names: names.slice(0, 2), apart: 16 },
-    { names: names.slice(1, 4), apart: 11 },
-    { names: names.slice(3, 6), apart: 8 },
+    { names: names.slice(0, 2), apart: 16, high: 0.1, under: Infinity },
+    { names: names.slice(1, 4), apart: 11, high: 0.1, under: Infinity },
+    { names: names.slice(3, 6), apart: 8, high: 0.1, under: Infinity },
+    // the holes that are left: the core makes way for what lies this deep, and slabs that hang over a hole don't cover it
+    { names: names.slice(3, 6), apart: 2.5, high: -2.5, under: 3 },
   ];
   for (const round of ROUNDS) {
-    const isBare = (place: THREE.Vector3) => (slabs.topAt(place)?.far ?? 0) < coreAt(place) + 0.1;
+    const isBare = (place: THREE.Vector3) =>
+      (slabs.topAt(place, coreAt(place) + round.under)?.far ?? 0) < coreAt(place) + round.high;
     let bare = places.filter(isBare);
     const taken = laid.map(({ slab }) => slab.position.clone());
     while (bare.length) {

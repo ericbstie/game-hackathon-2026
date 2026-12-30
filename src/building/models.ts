@@ -5,6 +5,7 @@ import { fitMixer } from "../machines/mixer";
 import { fitSolar } from "../machines/solar";
 import { fitStation } from "../machines/station";
 import { fitStore } from "../machines/store";
+import { fitTeleporter } from "../machines/teleporter";
 import { along, lineThrough } from "../pipes/line";
 import { spoutGeometry, stillMesh } from "../pipes/paint";
 import { Shape } from "../pipes/shape";
@@ -19,14 +20,14 @@ export interface StructureModel {
 }
 
 /** The painted model of a structure with its moving part, its pipe entries and what you see behind its glass. */
-export async function loadStructure({ id, model: standIn, moving, spouts, scale }: Structure): Promise<StructureModel> {
-  const [{ model, solid }, part] = await Promise.all([loadModel(standIn ?? id), moving && loadModel(moving.model)]);
+export async function loadStructure({ id, moving, spouts, scale }: Structure): Promise<StructureModel> {
+  const [{ model, solid }, part] = await Promise.all([loadModel(id), moving && loadModel(moving.model)]);
   if (moving && part) {
     part.model.position.set(...moving.at);
     part.model.userData.spin = moving.spin;
     model.add(part.model);
   }
-  if (id === "filter" || id === "station" || id === "solar") calmStrokes(model);
+  if (id === "filter" || id === "teleporter" || id === "station" || id === "solar") calmStrokes(model);
   for (const spout of spouts) {
     const { geometry, length } = spoutGeometry(spout);
     const mesh = stillMesh(geometry);
@@ -36,6 +37,7 @@ export async function loadStructure({ id, model: standIn, moving, spouts, scale 
   }
   if (id === "mixer") fitMixer(model);
   if (id === "store") fitStore(model);
+  if (id === "teleporter") fitTeleporter(model, (await loadModel("halo")).model);
   if (id === "station") fitStation(model, (await loadModel("carrier")).model);
   if (id === "solar") fitSolar(model, (await loadModel("carrier")).model);
   return { model, solid };

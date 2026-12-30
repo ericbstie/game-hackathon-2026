@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { loadTexture, setLevel, type Outline } from "../assets";
+import { loadDeposit } from "../look/glass";
 import { groundMaterial, loadModel } from "../look/paint";
-import { loadSlab } from "../look/slab";
+import { loadMarble, loadSlab } from "../look/slab";
 import { vec, Y } from "../math";
 import { atmosphere } from "./atmosphere";
 import { Ground, type PlanetFile, type SpotKind } from "./ground";
@@ -25,6 +26,11 @@ export interface Place {
   /** none in space */
   planet?: Planet;
 }
+async function loadGeyser() {
+  const { model, solid } = await loadModel("geyser");
+  return { model, bodies: [{ x: 0, z: 0, ...solid }] };
+}
+
 /** A place that something special can be built on. A volcano has no model of its own: it is part of the ground. */
 export interface Spot extends Place {
   planet: Planet;
@@ -35,12 +41,33 @@ export interface Spot extends Place {
 
 const SLABS = ["slab1", "slab2", "slab3", "slab4", "slab5", "slab6"];
 
+async function loadPaint(name: string) {
+  const path = `planets/${name}`;
+  const [map, normalMap, emissiveMap, strokes] = await Promise.all([
+    loadTexture(`${path}_base.jpg`, true),
+    loadTexture(`${path}_normal.jpg`),
+    loadTexture(`${path}_glow.jpg`, true),
+    loadTexture("planets/strokes.jpg"),
+  ]);
+  strokes.wrapS = strokes.wrapT = THREE.RepeatWrapping;
+  return groundMaterial(
+    {
+      map,
+      normalMap,
+      normalMapType: THREE.ObjectSpaceNormalMap,
+      emissive: "#ffffff",
+      emissiveMap,
+      emissiveIntensity: 0.45,
+    },
+    strokes,
+  );
+}
 type Slate = Awaited<ReturnType<typeof laySlabs>>;
 async function laySlabs(ground: Ground) {
   const kinds = await Promise.all(SLABS.map(loadSlab));
   const shapes = Object.fromEntries(SLABS.map((name, i) => [name, kinds[i]!.layers]));
   const { laid, slabs, deposits, start } = layOut(shapes, ground.file.radius, (way) => ground.radiusAt(way));
-  ground.sinkInto((way) => slabs.topAt(way)?.far ?? 0);
+  ground.sinkInto((way, below) => slabs.topAt(way, below)?.far ?? 0);
   return {
     slabs,
     start,
@@ -76,6 +103,13 @@ export class Planet {
     this.slabs = slate?.slabs ?? new Slabs();
     this.start = slate?.start ?? vec(0, 1, 0);
     this.pieces = ground.pieces().map(({ geometry, levels }) => {
+      if (slate) {
+        geometry.setIndex(levels[0]!);
+        geometry.computeVertexNormals();
+        // for the paint of the slabs: far from an edge, and in their shade
+        const { uv } = geometry.attributes;
+        for (let i = 0; i < uv!.count; i++) uv!.setXY(i, 1, 0.45);
+      }
       const mesh = new THREE.Mesh(geometry, paint);
       mesh.receiveShadow = mesh.castShadow = true;
       this.group.add(mesh);
@@ -85,33 +119,13 @@ export class Planet {
   }
 
   static async load(name: string, centre: THREE.Vector3, isSlate = false) {
-    const path = `planets/${name}`;
-    const [ground, map, normalMap, emissiveMap, strokes] = await Promise.all([
-      Ground.load(name),
-      loadTexture(`${path}_base.jpg`, true),
-      loadTexture(`${path}_normal.jpg`),
-      loadTexture(`${path}_glow.jpg`, true),
-      loadTexture("planets/strokes.jpg"),
-    ]);
-    strokes.wrapS = strokes.wrapT = THREE.RepeatWrapping;
-    const paint = groundMaterial(
-      {
-        map,
-        normalMap,
-        normalMapType: THREE.ObjectSpaceNormalMap,
-        emissive: "#ffffff",
-        emissiveMap,
-        emissiveIntensity: 0.45,
-      },
-      strokes,
-    );
+    const ground = await Ground.load(name);
     const slate = isSlate ? await laySlabs(ground) : undefined;
-    const planet = new Planet(ground.file, ground, centre, paint, slate);
+    const planet = new Planet(ground.file, ground, centre, await (isSlate ? loadMarble() : loadPaint(name)), slate);
     for (const { model, slab } of slate?.laid ?? []) planet.show(model, slab.position, slab.turn, 45, slab.reach);
     await Promise.all([...ground.file.spots, ...(slate?.spots ?? [])].map((spot) => planet.addSpot(spot)));
     return planet;
   }
-
   /** Puts a model on it that is drawn in full from less than `near` metres, and reaches no further than `tall` metres. */
   private show(model: THREE.Object3D, at: THREE.Vector3, turn: THREE.Quaternion, near: number, tall: number) {
     model.position.copy(at);
@@ -131,10 +145,14 @@ export class Planet {
       this.group.add(spot.smoke.group);
     }
     if (kind === "volcano") return;
-    const { model, solid } = await loadModel(kind);
+    const rock = this.slabs.all.length ? "marble" : "mound";
+    const { model, bodies } = await (kind === "outcrop" ? loadDeposit(rock) : loadGeyser());
     model.scale.setScalar(scale);
-    this.show(model, at, turn, 26, solid.top * scale);
-    this.solids.push({ ...solid, at, up, scale });
+    this.show(model, at, turn, 26, Math.max(...bodies.map(({ top }) => top)) * scale);
+    for (const { x, z, top, r } of bodies) {
+      const beside = vec(x, 0, z).multiplyScalar(scale).applyQuaternion(turn).add(at);
+      this.solids.push({ at: beside, up, scale, top, r });
+    }
   }
 
   get radius() {

@@ -43,7 +43,8 @@ test("the core only shows in cracks", () => {
   for (let i = 0; i < 4000; i++) {
     const y = 1 - (2 * i + 1) / 4000;
     const r = Math.sqrt(1 - y * y);
-    if ((slabs.topAt(vec(Math.cos(i * 2.4) * r, y, Math.sin(i * 2.4) * r))?.far ?? 0) < RADIUS + 0.3) bare++;
+    if ((slabs.topAt(vec(Math.cos(i * 2.4) * r, y, Math.sin(i * 2.4) * r), RADIUS + 3.3)?.far ?? 0) < RADIUS - 2.5)
+      bare++;
   }
-  expect(bare / 4000).toBeLessThan(0.1);
+  expect(bare / 4000).toBeLessThan(0.01);
 });

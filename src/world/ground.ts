@@ -49,10 +49,10 @@ export class Ground {
   }
 
   /** Sinks the ground into what lies on it, where it would come through. `topAt` is how far from the middle that ends. */
-  sinkInto(topAt: (direction: THREE.Vector3) => number) {
+  sinkInto(topAt: (direction: THREE.Vector3, below: number) => number) {
     const n = this.file.grid + 1;
     for (let i = 0; i < this.heights.length; i++) {
-      const top = topAt(this.directionTo(Math.floor(i / (n * n)), i % n, Math.floor(i / n) % n));
+      const top = topAt(this.directionTo(Math.floor(i / (n * n)), i % n, Math.floor(i / n) % n), this.heights[i]! + 3);
       if (top > this.heights[i]! - DEEPEST) this.heights[i] = Math.min(this.heights[i]!, top - 0.5);
     }
   }

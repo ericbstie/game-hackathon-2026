@@ -23,8 +23,9 @@ const RANGE = 34;
 const HOLD = 0.7;
 /** how long it says so when you let go too soon */
 const REMINDER = 1.2;
-/** how uneven the ground under something in the open may be, in metres */
-const LEVEL = 1.25;
+/** how uneven the ground under something in the open may be, in metres, and how much a slab may lean */
+const LEVEL = { open: 1.25, slab: 0.6 };
+const STEEPEST = 0.5;
 const CENTRE = new THREE.Vector2();
 
 const taken = ({ place }: Structure) => (place === "orbit" ? "The sun" : "This planet") + " already has one";
@@ -243,17 +244,22 @@ export class Builder {
     const at = this.footing(this.caster.ray, near, 26);
     if (!at) return null;
     const planet = this.world.nearest(at);
-    const up = planet.upAt(at);
+    const slab = planet.slabAt(at);
+    const up = slab ?? planet.upAt(at);
     const side = vec(1, 0, 0).cross(up).normalize();
-    const heights = Array.from({ length: 8 }, (_, i) => {
+    const middle = vec().subVectors(at, planet.centre);
+    // how far the ground around it is above the level that it would stand on
+    const around = Array.from({ length: 8 }, (_, i) => {
       const edge = side
         .clone()
         .applyAxisAngle(up, (i / 8) * TAU)
-        .multiplyScalar(wide);
-      return planet.radiusAt(edge.addScaledVector(up, planet.radius));
+        .multiplyScalar(wide)
+        .add(middle);
+      return planet.surface(edge).sub(at).dot(up);
     });
+    const heights = [0, planet.surface(middle).sub(at).dot(up), ...around];
     const lowest = Math.min(...heights);
-    const local = up.clone().multiplyScalar(lowest + 0.4);
+    const local = middle.addScaledVector(up, Math.min(0, lowest + 0.4));
     const place = {
       planet,
       position: local.clone().add(planet.centre),
@@ -261,7 +267,8 @@ export class Builder {
       turn: new THREE.Quaternion().setFromUnitVectors(Y, up),
     };
     if (this.isTaken(structure)) return { place, problem: taken(structure) };
-    if (Math.max(...heights) - lowest > LEVEL) return { place, problem: "Too steep here" };
+    const isLevel = Math.max(...heights) - lowest < (slab ? LEVEL.slab : LEVEL.open);
+    if (!isLevel || up.angleTo(planet.upAt(at)) > STEEPEST) return { place, problem: "Too steep here" };
     const isClose = planet.solids.some((solid) => solid.at.distanceTo(local) < wide + solid.r[0]! * solid.scale + 0.6);
     return { place, problem: isClose ? "Too close to something" : undefined };
   }

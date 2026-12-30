@@ -13,6 +13,8 @@ const LONGEST = 40;
 const TIGHT = 0.95;
 /** how many other ways round to try when something is in the way */
 const TRIES = 7;
+/** how much it goes up or down between two points of its way at most, in metres */
+const CLIMB = 0.3;
 
 export const PROBLEMS = {
   far: "Too far for one piece",
@@ -34,7 +36,7 @@ export function findWay(from: Joint & { out: THREE.Vector3 }, to: Joint, planet:
   const b = vec().subVectors(to.at, centre);
   const upA = a.clone().normalize();
   const upB = b.clone().normalize();
-  const leave = flatten(from.out.clone(), upA).normalize();
+  const leave = from.out.clone();
   let arrive: THREE.Vector3 | null = null; // the way a pipe would leave the far end, so it faces the pipe
   if (to.out) arrive = flatten(to.out.clone(), upB).normalize();
   else if (to.turn) arrive = flatten(vec().subVectors(a, b), upB).normalize().applyAxisAngle(upB, to.turn);
@@ -119,6 +121,15 @@ function lift(
       }
     });
   }
+  const own = [...lowest];
+  // start to climb well before a ledge, and come down after it
+  for (const order of [heights.keys(), [...heights.keys()].reverse()]) {
+    let before = -Infinity;
+    for (const i of order) {
+      before = lowest[i] = Math.max(lowest[i]!, before - CLIMB);
+      heights[i] = Math.max(heights[i]!, before);
+    }
+  }
   // pull it smooth, without letting it sink into anything
   heights[0] = startHeight;
   heights[last] = endHeight;
@@ -128,7 +139,7 @@ function lift(
     );
   let blocked = false;
   for (let i = 1; i < Math.min(5, last); i++) {
-    if (lowest[i]! - startHeight > 0.5 && lowest[i]! > ground[i]! + RADIUS + 0.2) blocked = true;
+    if (own[i]! - startHeight > 0.5 && own[i]! > ground[i]! + RADIUS + 0.2) blocked = true;
     heights[i] = lerp(startHeight, heights[i]!, smoothstep(i, 0, 5));
     heights[last - i] = lerp(endHeight, heights[last - i]!, smoothstep(i, 0, 5));
   }

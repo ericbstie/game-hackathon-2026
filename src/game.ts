@@ -29,8 +29,6 @@ import { listenFrom, setAir } from "./sound";
 import { SUN_AT } from "./world/sun";
 import { World } from "./world/world";
 
-/** where you start, as a direction from the middle of the planet: a short walk from the volcano */
-const START = vec(-0.31, 0.915, 0.2);
 /** how close by a tank opens, and how far off a building says what it is doing, in metres */
 const REACH = 8.5;
 const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -71,8 +69,8 @@ export class Game {
       this.buildings.shake(position, strength);
     };
     const [planet] = world.planets;
-    const volcano = planet!.spots.find(({ kind }) => kind === "volcano")!;
-    this.player.stand(planet!, START, volcano.position.clone().addScaledVector(volcano.up, -4));
+    const [deposit] = planet!.spots;
+    this.player.stand(planet!, planet!.start, deposit!.position.clone().addScaledVector(deposit!.up, 3));
     this.warmUp(models);
   }
   static async load(screen: Screen, parent: HTMLElement) {

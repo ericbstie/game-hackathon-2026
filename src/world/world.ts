@@ -8,7 +8,11 @@ import { CELLS, DysonSphere, SPHERE_RADIUS } from "./sphere";
 import { Sun, SUN_AT, SUN_RADIUS } from "./sun";
 import { Tiles } from "./tiles";
 
-const PLANETS = { cinder: vec() };
+/** The first is where you start. */
+const PLANETS = [
+  { name: "marble", centre: vec(), isSlate: true },
+  { name: "cinder", centre: vec(185, 345, -165) },
+];
 /** You can put something in orbit from this far off, in metres. */
 const REACH = 120;
 
@@ -33,7 +37,7 @@ export class World {
     const [sky, sun, ...planets] = await Promise.all([
       loadCube("sky"),
       Sun.load(scene),
-      ...Object.entries(PLANETS).map(([name, centre]) => Planet.load(name, centre)),
+      ...PLANETS.map(({ name, centre, isSlate }) => Planet.load(name, centre, isSlate)),
     ]);
     scene.background = sky;
     return new World(scene, planets, sun);
@@ -54,7 +58,7 @@ export class World {
     if (position.distanceTo(planet.centre) > planet.radius + 40) return null;
     const up = planet.upAt(position);
     const point = planet.surface(up);
-    return { point, up, normal: planet.ground.normalAt(point.clone().sub(planet.centre)) };
+    return { point, up, normal: planet.normalAt(point) };
   }
   /** The orbit that a ray points at, about `near` metres off or further; null when that is too far away. */
   orbitAt(ray: THREE.Ray, near: number) {

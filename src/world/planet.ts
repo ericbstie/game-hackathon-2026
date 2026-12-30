@@ -1,9 +1,12 @@
 import * as THREE from "three";
 import { loadTexture, setLevel, type Outline } from "../assets";
 import { groundMaterial, loadModel } from "../look/paint";
+import { loadSlab } from "../look/slab";
 import { vec, Y } from "../math";
 import { atmosphere } from "./atmosphere";
 import { Ground, type PlanetFile, type SpotKind } from "./ground";
+import { layOut } from "./layout";
+import { Slabs } from "./slabs";
 import { Smoke } from "./smoke";
 
 /** Something to bump into. Its place is measured from the middle of the planet; the outline is in model units. */
@@ -30,11 +33,16 @@ export interface Spot extends Place {
   smoke?: Smoke;
 }
 
+const SLABS = ["slab1", "slab2", "slab3", "slab4", "slab5", "slab6"];
+
 export class Planet {
   readonly group = new THREE.Group();
   readonly solids: Solid[] = [];
   readonly spots: Spot[] = [];
-  private readonly models: THREE.Object3D[] = [];
+  private slabs = new Slabs();
+  private readonly models: { model: THREE.Object3D; near: number; tall: number }[] = [];
+  /** where someone starts, from its middle */
+  start = vec(0, 1, 0);
   private readonly pieces;
   private level = -1;
 
@@ -54,7 +62,7 @@ export class Planet {
     this.group.add(atmosphere(file.radius, file.air, file.radius + file.heightMin - 1));
   }
 
-  static async load(name: string, centre: THREE.Vector3) {
+  static async load(name: string, centre: THREE.Vector3, isSlate = false) {
     const path = `planets/${name}`;
     const [ground, map, normalMap, emissiveMap, strokes] = await Promise.all([
       Ground.load(name),
@@ -76,8 +84,33 @@ export class Planet {
       strokes,
     );
     const planet = new Planet(ground.file, ground, centre, paint);
+    if (isSlate) await planet.laySlabs();
     await Promise.all(ground.file.spots.map((spot) => planet.addSpot(spot)));
     return planet;
+  }
+
+  private async laySlabs() {
+    const kinds = await Promise.all(SLABS.map(loadSlab));
+    const shapes = Object.fromEntries(SLABS.map((name, i) => [name, kinds[i]!.layers]));
+    const { laid, slabs, deposits, start } = layOut(shapes, this.radius, (direction) =>
+      this.ground.radiusAt(direction),
+    );
+    this.slabs = slabs;
+    this.start = start;
+    for (const { name, slab } of laid)
+      this.show(kinds[SLABS.indexOf(name)]!.model.clone(), slab.position, slab.turn, 45, slab.reach);
+    await Promise.all(
+      deposits.map(({ position, up }) =>
+        this.addSpot({ kind: "outcrop", position: position.toArray(), up: up.toArray(), scale: 1.6 }),
+      ),
+    );
+  }
+  /** Puts a model on it that is drawn in full from less than `near` metres, and reaches no further than `tall` metres. */
+  private show(model: THREE.Object3D, at: THREE.Vector3, turn: THREE.Quaternion, near: number, tall: number) {
+    model.position.copy(at);
+    model.quaternion.copy(turn);
+    this.group.add(model);
+    this.models.push({ model, near, tall });
   }
 
   private async addSpot({ kind, position, up: upwards, scale }: PlanetFile["spots"][number]) {
@@ -92,19 +125,17 @@ export class Planet {
     }
     if (kind === "volcano") return;
     const { model, solid } = await loadModel(kind);
-    model.position.copy(at);
-    model.quaternion.copy(turn);
     model.scale.setScalar(scale);
-    this.group.add(model);
-    this.models.push(model);
+    this.show(model, at, turn, 26, solid.top * scale);
     this.solids.push({ ...solid, at, up, scale });
   }
 
   get radius() {
     return this.file.radius;
   }
-  radiusAt(direction: THREE.Vector3) {
-    return this.ground.radiusAt(direction);
+  /** How far the ground is from the middle, in a direction. With `below`, slabs that are higher than that don't count. */
+  radiusAt(direction: THREE.Vector3, below = Infinity) {
+    return Math.max(this.ground.radiusAt(direction), this.slabs.topAt(direction, below)?.far ?? 0);
   }
   upAt(position: THREE.Vector3) {
     return vec().subVectors(position, this.centre).normalize();
@@ -117,10 +148,26 @@ export class Planet {
       .multiplyScalar(this.radiusAt(up) + high)
       .add(this.centre);
   }
+  /** The way the slab faces that is on top here; null where there is none. */
+  slabAt(point: THREE.Vector3) {
+    const up = this.upAt(point);
+    const top = this.slabs.topAt(up);
+    return top && top.far > this.ground.radiusAt(up) ? top.normal.clone() : null;
+  }
+  /** The way the ground faces here. */
+  normalAt(point: THREE.Vector3) {
+    return this.slabAt(point) ?? this.ground.normalAt(vec().subVectors(point, this.centre));
+  }
   raycast(ray: THREE.Ray) {
-    const hit = this.ground.raycast(new THREE.Ray(ray.origin.clone().sub(this.centre), ray.direction));
-    hit?.point.add(this.centre);
-    return hit;
+    const local = new THREE.Ray(ray.origin.clone().sub(this.centre), ray.direction);
+    const slab = this.slabs.raycast(local);
+    const hit = this.ground.raycast(local, Math.min(60, slab?.far ?? 60));
+    if (hit) hit.point.add(this.centre);
+    return hit ?? (slab && { point: ray.at(slab.far, vec()), normal: slab.normal });
+  }
+  /** Moves someone whose eyes are at `eyes`, from the middle of the planet, and `tall` metres above their feet. */
+  move(eyes: THREE.Vector3, velocity: THREE.Vector3, dt: number, tall: number) {
+    this.slabs.move(eyes, velocity, dt, tall);
   }
 
   removeSolids(solids: Solid[]) {
@@ -135,9 +182,17 @@ export class Planet {
       this.level = level;
       for (const { mesh, levels } of this.pieces) mesh.geometry.setIndex(levels[level]!);
     }
-    for (const model of this.models) {
-      const far = model.position.distanceTo(vec().subVectors(eye, this.centre));
-      setLevel(model, far < 26 ? 0 : far < 80 ? 1 : 2);
+    const from = vec().subVectors(eye, this.centre);
+    // how far around the planet you can see, as an angle, and how much further what sticks out comes up over the horizon
+    const lowest = this.radius + this.file.heightMin;
+    const over = (far: number) => Math.acos(Math.min(1, lowest / far));
+    const horizon = over(from.length());
+    for (const { model, near, tall } of this.models) {
+      const middle = model.position.length();
+      model.visible = from.angleTo(model.position) < horizon + over(middle + tall) + tall / middle;
+      if (!model.visible) continue;
+      const far = model.position.distanceTo(from);
+      setLevel(model, far < near ? 0 : far < near * 3 ? 1 : 2);
     }
     for (const { smoke } of this.spots) smoke?.update(time);
   }

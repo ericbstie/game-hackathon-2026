@@ -13,8 +13,12 @@ const JUMP = 6.6;
 /** the highest step you walk up without jumping, and how wide you are */
 const STEP = 0.55;
 const GIRTH = 0.38;
+/** the deepest step you walk down without falling */
+const DROP = 0.5;
 /** steeper than this and you have to fly */
 const CLIFF = 1.6;
+/** in flight you go over what is no higher than this above your feet; of anything higher you hit the side */
+const HOP = 5;
 const LOOK = 0.0021;
 // the speed limit in flight rises with how far off the nearest thing is
 const CRUISE = { floor: 13, gain: 0.62, top: 62 };
@@ -123,12 +127,12 @@ export class Player {
     flatten(this.head, this.look).normalize();
   }
 
-  /** How steep the ground is that `way` leads to, just ahead. */
+  /** How steep the way up is just ahead. Slabs don't count, they stop you themselves. */
   private slope(planet: Planet, at: THREE.Vector3, way: THREE.Vector3) {
     const ahead = vec()
       .copy(at)
       .addScaledVector(way, 0.6 / way.length());
-    return (planet.radiusAt(ahead) - planet.radiusAt(this.up)) / 0.6;
+    return (planet.ground.radiusAt(ahead) - (at.length() - EYE)) / 0.6;
   }
 
   /** Pushes `at` (your eyes, from the middle of the planet) out of solid things, and returns the height of what is under your feet. */
@@ -184,7 +188,8 @@ export class Player {
     const { up, velocity } = this;
     const at = vec().subVectors(this.position, planet.centre);
     up.copy(at).normalize();
-    const high = Math.max(0, at.length() - EYE - planet.radiusAt(up));
+    const reach = at.length() - EYE + STEP;
+    const high = Math.max(0, at.length() - EYE - planet.radiusAt(up, reach));
     this.pull = this.grounded ? 1 : 1 - smoothstep(high, 32, 115);
     this.applyTurn(dt);
 
@@ -206,7 +211,7 @@ export class Player {
     // move, carrying your view around the curve of the planet when you are close to it
     const elevation = this.elevation;
     const before = up.clone();
-    at.addScaledVector(velocity, dt);
+    planet.move(at, velocity, dt, EYE);
     const unpushed = at.clone();
     const under = high < 25 ? this.bump(planet, at, dt) : 0;
     const push = vec().subVectors(at, unpushed);
@@ -220,10 +225,10 @@ export class Player {
       const curve = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(before, up), carry);
       for (const v of [this.look, this.head, velocity]) v.applyQuaternion(curve);
     }
-    const floor = Math.max(planet.radiusAt(up), under);
     const feet = at.length() - EYE;
+    const floor = Math.max(planet.radiusAt(up, Math.max(reach, feet + STEP)), under);
     if (this.grounded) {
-      if (feet - floor > Math.max(0.16, this.speed * dt * 1.5)) {
+      if (feet - floor > Math.max(DROP, this.speed * dt * 1.5)) {
         this.grounded = this.jumped = false;
         this.air = 0.3;
       } else {
@@ -314,7 +319,7 @@ export class Player {
     const soon = vec().copy(at).addScaledVector(velocity, 0.38);
     const building = velocity.lengthSq() > 30 ? this.bump(planet, soon, 0, false) : 0;
     const room = thrust && elevation > -0.9 && rise >= 0 ? 2.1 : 0;
-    const missing = Math.max(planet.radiusAt(soon), building) + EYE + room - soon.length();
+    const missing = Math.max(planet.radiusAt(soon, soon.length() - EYE + HOP), building) + EYE + room - soon.length();
     if (missing > 0 && high < 40) velocity.addScaledVector(up, Math.min(missing * 9, 60) * dt * (thrust ? 1.6 : 0.5));
     return thrust;
   }

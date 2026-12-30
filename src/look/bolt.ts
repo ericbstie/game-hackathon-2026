@@ -5,6 +5,7 @@ import { TAU, vec, type XYZ } from "../math";
 import { SUN } from "../world/sun";
 import { daylight, DAYLIGHT } from "./daylight";
 import { lookThrough, seen } from "./glass";
+import { JAG, LEMON } from "./lemon";
 import { asExtra, inkMaterial, NOISE } from "./paint";
 
 /** A straight piece with six sides, in metres from the foot of the bolt. */
@@ -24,17 +25,10 @@ export interface Bolt {
 
 const SIDES = 6;
 /** how many pulls can be seen at once */
-const PULLS = 3;
+const PULLS = 4;
 
-/** Lightning in four flat colours, for `t` from 0 to 1. */
-export const LEMON = /* glsl */ `
-vec3 lemon(float t){ vec3 c=mix(vec3(.80,.30,.045),vec3(1.,.66,.035),smoothstep(.20,.26,t));
-  c=mix(c,vec3(1.,.90,.17),smoothstep(.44,.50,t)); return mix(c,vec3(1.,1.,.76),smoothstep(.72,.78,t)); }`;
-
-/** A jagged line with a corner every `size` metres, which is another one every tick. */
-export const JAG = /* glsl */ `
-vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx)*2.-1.; }
-vec3 corners(float s, float size, float tick, float who){ float i=floor(s/size); return mix(h33(vec3(i,tick,who)),h33(vec3(i+1.,tick,who)),fract(s/size)); }
+/** Where the charge is, in times the thickness of the glass: a corner every metre, with smaller ones between them. */
+const PATH = /* glsl */ `
 vec3 jag(float s, float tick, float who){ return .72*corners(s,.85,tick,who)+.34*corners(s+7.,.27,tick,who+5.); }`;
 
 const time = { value: 0 };
@@ -52,7 +46,7 @@ void main(){ at=position; out_=normal; vFrom=from; vTo=to; vAcross=across; vEdge
 const FRAGMENT = /* glsl */ `
 uniform float time, reach, own; uniform vec2 pulls[${PULLS}]; uniform vec3 sun; uniform mat4 modelMatrix, modelViewMatrix, projectionMatrix; uniform sampler2D behind;
 varying vec3 at, eye, vFrom, vTo, vAcross, out_; varying vec4 vEdges, vRun; varying float day;
-${NOISE} ${LEMON} ${JAG} ${DAYLIGHT}
+${NOISE} ${LEMON} ${JAG} ${PATH} ${DAYLIGHT}
 float dice(float a, float b){ return h33(vec3(a,b,own)).x*.5+.5; }
 
 // how much charge there is this far along the bolt, for the one of this number

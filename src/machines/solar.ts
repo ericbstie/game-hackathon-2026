@@ -1,10 +1,11 @@
 // The solar station: it goes around the sun and projects the Dyson sphere around it. A carrier comes alongside, and what is in
-// it is pumped out while the sphere grows. Nothing is delivered to it yet, so the sphere never waits for that.
+// it is pumped out while the sphere grows. Nothing is delivered to it yet, so the sphere never waits for that. Once the sphere is
+// complete, the lever on the station turns it on, and that blocks the sun.
 import * as THREE from "three";
 import { HEXAGONS } from "../balance";
 import { clamp, ease, TAU, vec, type XYZ, Y } from "../math";
 import { COLOURS, type Resource } from "../resources";
-import { playAt } from "../sound";
+import { play, playAt } from "../sound";
 import type { Frame, Hitbox } from "../world/hitbox";
 import type { DysonSphere } from "../world/sphere";
 import { addArm, addWindows, Arm, CARRIER, CARRIER_HITBOXES, Engines, HOLD, PORT, type Reach, ROOM } from "./carrier";
@@ -19,6 +20,15 @@ const LEAN = new THREE.Quaternion().setFromAxisAngle(vec(1, 0, 0), TAU / 12);
 export const PROJECTOR: XYZ = [0, 2.05, 0];
 const LENS = vec(0, 0, 1.34);
 const SUN_UP = TAU / 12;
+
+/** Where the lever turns, how far up its grip is from there, and how it stands before and after you pull it towards you. */
+const HINGE: XYZ = [0, 0.47, 1.85];
+const GRIP = vec(0, 0.475, 0);
+const LEVER = { up: 0.3, down: -1.36 };
+/** seconds in which it gives way a little, in which it comes down, and until its flash leaves for the sphere */
+const GIVES = 0.16;
+const FALLS = 0.44;
+const SPARKS = 0.35;
 
 const DOCK = { x: 3.1, top: -0.12, face: 1.86, arm: -0.31 };
 const SIZE = CARRIER / SCALE;
@@ -76,6 +86,7 @@ const PROJECTOR_HITBOXES: Hitbox[] = [
   box([0, 0, 1.28], [0.8, 0.42, 0.28]),
   box([0, 0, 1.28], [0.58, 0.8, 0.28]),
 ];
+const LEVER_HITBOXES: Hitbox[] = [box([0, 0.2, 0], [0.18, 0.2, 0.05]), tube([-0.21, 0.475, 0], [0.21, 0.475, 0], 0.06)];
 const WING: XYZ = [-3.14, 0.1, 0];
 export const SOLAR_HITBOXES: Hitbox[] = [
   // the spindle, with its fins and blades
@@ -93,11 +104,11 @@ export const SOLAR_HITBOXES: Hitbox[] = [
     box([side * 0.835, -0.96, -0.15], [0.06, 0.36, 0.33]),
     box([side * 0.835, -1.65, -0.35], [0.05, 0.4, 0.13]),
   ]),
-  // the ring with its spokes, and the desk of the lever
+  // the ring with its spokes, and what the lever stands on
   ...around(6, (turn, at) => box(at(1.56, -0.08, 0), [0.24, 0.32, 1.02], turn)),
   ...around(6, (_, at) => tube(at(0, -0.1, 0.8), at(0, -0.1, 1.4), 0.11)),
-  box([0, 0.36, 1.72], [0.17, 0.16, 0.18]),
-  tube([0, 0.45, 1.73], [0, 0.73, 1.86], 0.05),
+  box([0, 0.24, 1.72], [0.25, 0.12, 0.27]),
+  box([0, 0.42, 1.85], [0.21, 0.12, 0.07]),
   // the dock with its arm
   box([1.58, 0.65, -0.31], [0.28, 0.6, 0.36]),
   tube([0.8, ARM.y / SCALE, DOCK.arm], [ARM.to / SCALE, ARM.y / SCALE, DOCK.arm], 0.17),
@@ -133,22 +144,41 @@ const PARKED_HITBOXES = CARRIER_HITBOXES.map((hitbox) => {
   );
 });
 
-/** Points the projector at the sun, puts the carrier at the dock with the arm on it, and leans it all towards the sun. */
-export function fitSolar(model: THREE.Object3D, carrier: THREE.Object3D) {
+/** Points the projector at the sun, puts the lever and the carrier in their places, and leans it all towards the sun. */
+export function fitSolar(model: THREE.Object3D, carrier: THREE.Object3D, lever: THREE.Object3D) {
   const projector = model.getObjectByName("projector")!;
   projector.rotation.set(-SUN_UP, 0, 0, "YXZ");
   addWindows(carrier);
   carrier.position.copy(PARKED);
   carrier.scale.setScalar(SIZE);
+  lever.position.set(...HINGE);
+  lever.rotation.x = LEVER.up;
   const station = new THREE.Group();
-  station.add(...model.children, carrier);
+  station.add(...model.children, carrier, lever);
   addArm(station, ARM, SCALE);
   station.quaternion.copy(LEAN);
   model.add(station);
 }
 
+/** A lamp of its own for a part that glows. */
+function lampOf(part: THREE.Object3D) {
+  const glass = part.children.find(
+    (child): child is THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> =>
+      child instanceof THREE.Mesh && child.material instanceof THREE.MeshBasicMaterial,
+  )!;
+  return (glass.material = glass.material.clone());
+}
+
 export class SolarStation implements Machine {
   eaten = 0;
+  /** where the grip of the lever is */
+  readonly lever = vec();
+  private readonly switch_: THREE.Object3D;
+  private readonly switchLamp: THREE.MeshBasicMaterial;
+  private readonly switchAt = { position: vec(...HINGE).applyQuaternion(LEAN), turn: new THREE.Quaternion() };
+  /** seconds since the lever was pulled */
+  private pulled: number | null = null;
+  private heard = 0;
   private readonly projector: THREE.Object3D;
   private readonly carrier: THREE.Object3D;
   private readonly lamp: THREE.MeshBasicMaterial;
@@ -179,11 +209,9 @@ export class SolarStation implements Machine {
     private readonly harden: (hitboxes: Hitbox[], part?: Frame) => void,
   ) {
     this.projector = model.getObjectByName("projector")!;
-    const glass = this.projector.children.find(
-      (part): part is THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> =>
-        part instanceof THREE.Mesh && part.material instanceof THREE.MeshBasicMaterial,
-    )!;
-    this.lamp = glass.material = glass.material.clone();
+    this.lamp = lampOf(this.projector);
+    this.switch_ = model.getObjectByName("lever")!;
+    this.switchLamp = lampOf(this.switch_);
     this.projector.rotation.x = -TAU / 4;
     this.carrier = model.getObjectByName("carrier")!;
     this.carrier.visible = false;
@@ -192,6 +220,7 @@ export class SolarStation implements Machine {
     for (let i = 0; i < ROOM; i++) this.hold.add(i % 2 ? "ore" : "magma", 0);
     this.arm = new Arm(model, ARM, SCALE);
     this.harden(PROJECTOR_HITBOXES, this.aim);
+    this.harden(LEVER_HITBOXES, this.switchAt);
     this.shine();
   }
 
@@ -202,12 +231,25 @@ export class SolarStation implements Machine {
   get words() {
     if (!this.isDocked) return "The carrier is coming in";
     if (!this.isAimed) return "Turning to the sun";
-    if (this.sphere.isComplete) return "The Dyson sphere is complete";
+    if (this.sphere.isShut) return "The Dyson sphere is on";
+    if (this.pulled !== null) return "Turning on the Dyson sphere";
+    if (this.sphere.isComplete) return "The Dyson sphere is complete. Pull the lever";
     return `Projecting the Dyson sphere, ${Math.floor(this.sphere.share * 100)}%`;
+  }
+
+  /** Whether the lever does something: only once, when the sphere is complete. */
+  get canPull() {
+    return this.isAimed && this.sphere.isComplete && this.pulled === null;
+  }
+  pull() {
+    if (!this.canPull) return;
+    this.pulled = 0;
+    this.sphere.onShut = (_, share) => this.hearShut(share);
   }
 
   update(dt: number, eye: THREE.Vector3) {
     this.time += dt;
+    this.throw(dt);
     this.comeIn(dt);
     this.pump(dt);
     this.turn(dt);
@@ -217,6 +259,39 @@ export class SolarStation implements Machine {
   }
   remove() {
     this.sphere.stop();
+  }
+
+  /** The lever gives way a little, comes down into its jaws and bounces there. Then the projector sends its flash. */
+  private throw(dt: number) {
+    const { rotation } = this.switch_;
+    if (this.pulled === null) {
+      this.switchLamp.color.setScalar(this.canPull ? 1.05 + 0.5 * Math.sin(this.time * 4) : 0.3);
+    } else {
+      const before = this.pulled;
+      const now = (this.pulled += dt);
+      const passes = (moment: number) => before < moment && now >= moment;
+      const hit = GIVES + FALLS;
+      if (now < GIVES) rotation.x = LEVER.up + 0.09 * Math.sin((now / GIVES) * Math.PI);
+      else if (now < hit) rotation.x = LEVER.up + (LEVER.down - LEVER.up) * ((now - GIVES) / FALLS) ** 2.4;
+      else rotation.x = LEVER.down + 0.16 * Math.exp(-9 * (now - hit)) * Math.abs(Math.sin(19 * (now - hit)));
+      this.switchLamp.color.setScalar(now < hit ? 1 : 1.15 + 2.5 * Math.exp(-3 * (now - hit)));
+      if (passes(hit)) playAt("throw", this.lever, 1.5);
+      if (passes(hit + SPARKS)) {
+        this.light = 4;
+        this.kicked += 3;
+        playAt("charge", this.lens, 2);
+        this.sphere.turnOn();
+      }
+    }
+    this.switch_.localToWorld(this.lever.copy(GRIP));
+    this.switchAt.turn.copy(LEAN).multiply(this.switch_.quaternion);
+  }
+  /** One sound for every few hexagons, lower and lower, and a deep one for the last. */
+  private hearShut(share: number) {
+    if (share === 1) return play("blackout", 1);
+    if (this.time - this.heard < 0.085) return;
+    this.heard = this.time;
+    play("shutter", 1 - share);
   }
 
   /** The carrier swings in from the side, and the arm reaches out to it. */

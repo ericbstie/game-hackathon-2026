@@ -1,9 +1,9 @@
 // The hexagons of the Dyson sphere: panes of glass with a thick rim. A ray of light draws the rim, petals grow from its sides,
-// and once those snap shut it is solid.
+// and once those snap shut it is solid. When the sphere is turned on, dark petals fall shut behind the glass in the same way.
 import * as THREE from "three";
 import { loadTexture } from "../assets";
-import { NOISE } from "../look/paint";
-import { clamp, TAU, vec, type XYZ } from "../math";
+import { FIRE, NOISE } from "../look/paint";
+import { clamp, smoothstep, TAU, vec, type XYZ } from "../math";
 import type { Cell } from "./sphere";
 import { SUN_AT } from "./sun";
 
@@ -13,6 +13,9 @@ const SHUT = 0.8;
 /** seconds until all of them have gone out */
 const FADE = 1.4;
 const NEVER = 1e9;
+/** seconds in which the dark petals of a hexagon fall shut, and how deep behind the glass they meet, in metres */
+const SLAM = 0.75;
+const SINK = 2.2;
 /** How much red, green and blue the glass lets through. Less of the green, or the sun turns to mud behind it. */
 const TINT = new THREE.Color().setRGB(0.76, 0.5, 0.68, THREE.LinearSRGBColorSpace);
 
@@ -28,9 +31,11 @@ const PANE = 1.2;
 /** how many tiles can be drawn at once, how many shivers can run through the sphere at once, and the last, large one */
 const RAYS = 6;
 const WAVES = 5;
+/** how far the light that falls through an open hexagon reaches, in times the size of the sphere */
+const SHAFT = 1.9;
 
 export class Tiles {
-  /** For every cell: which way its middle is, and when it was begun. */
+  /** For every cell: which way its middle is, and when it was begun. On the next row: when it falls shut. */
   private readonly states: THREE.DataTexture;
   private readonly places: Map<Cell, number>;
   private readonly open = new Set<Cell>();
@@ -40,7 +45,9 @@ export class Tiles {
   private readonly tint: THREE.Color;
   private readonly glass;
   private readonly rays;
+  private readonly shafts;
   private readonly uniforms;
+  private isShutting = false;
 
   constructor(
     scene: THREE.Scene,
@@ -48,8 +55,11 @@ export class Tiles {
     private readonly radius: number,
   ) {
     this.places = new Map(cells.map((cell, i) => [cell, i]));
-    const states = Float32Array.from(cells.flatMap(({ middle }) => [...middle.toArray(), NEVER]));
-    this.states = new THREE.DataTexture(states, cells.length, 1, THREE.RGBAFormat, THREE.FloatType);
+    const states = Float32Array.from([
+      ...cells.flatMap(({ middle }) => [...middle.toArray(), NEVER]),
+      ...cells.flatMap(() => [NEVER, 0, 0, 0]),
+    ]);
+    this.states = new THREE.DataTexture(states, cells.length, 2, THREE.RGBAFormat, THREE.FloatType);
     this.states.needsUpdate = true;
     this.uniforms = {
       states: { value: this.states },
@@ -59,20 +69,28 @@ export class Tiles {
       /** where a shiver starts, and when */
       waves: { value: Array.from({ length: WAVES }, () => new THREE.Vector4(0, 1, 0, -NEVER)) },
       last: { value: new THREE.Vector4(0, 1, 0, NEVER) },
+      /** how much of it has fallen shut, where the station is that turned it on, and since when all of it is on */
+      dark: { value: 0 },
+      station: { value: vec(0, 1, 0) },
+      on: { value: NEVER },
     };
     void loadTexture("planets/strokes.jpg").then((strokes) => (this.uniforms.strokes.value = strokes));
-    const clear = this.makeGlass(false);
+    const clear = this.makeGlass("PANE");
     this.tint = clear.blendColor;
+    this.shafts = new THREE.Mesh(this.makeShafts(), this.makeLight(true));
     this.glass = new THREE.Group().add(
-      new THREE.Mesh(this.makePanes(), clear),
-      new THREE.Mesh(this.makeRims(), this.makeGlass(true)),
+      new THREE.Mesh(this.makePetals(0), clear),
+      new THREE.Mesh(this.makeRims(), this.makeGlass("RIM")),
+      new THREE.Mesh(this.makePetals(SINK), this.makeGlass("PLATE")),
+      this.shafts,
     );
     this.glass.position.copy(SUN_AT);
-    this.glass.children.forEach((mesh, i) => (mesh.renderOrder = i - 1.5));
+    // the glass goes over the dark petals, and the light that falls through over everything
+    this.glass.children.forEach((mesh, i) => (mesh.renderOrder = [-1.5, -0.5, 0, 5][i]!));
     const ray = new THREE.BufferGeometry();
     ray.setAttribute("position", new THREE.BufferAttribute(new Float32Array(RAYS * 36 * 3), 3));
     ray.setAttribute("light", new THREE.BufferAttribute(new Float32Array(RAYS * 36 * 2), 2));
-    this.rays = new THREE.Mesh(ray, this.makeLight());
+    this.rays = new THREE.Mesh(ray, this.makeLight(false));
     this.rays.frustumCulled = false;
     this.rays.renderOrder = 6;
     scene.add(this.glass, this.rays);
@@ -89,6 +107,21 @@ export class Tiles {
   isClosed(cell: Cell) {
     return this.age(cell) >= SHUT;
   }
+  /** Lets the dark petals behind it fall shut. */
+  shut(cell: Cell) {
+    this.isShutting = true;
+    this.setShut(cell, this.uniforms.time.value);
+  }
+  /** How far the dark petals behind it are shut, from 0 to 1. */
+  shutness(cell: Cell) {
+    if (!this.isShutting) return 0;
+    const at = (this.states.image.data as Float32Array)[(this.cells.length + this.places.get(cell)!) * 4]!;
+    return clamp((this.uniforms.time.value - at) / SLAM, 0, 1) * this.uniforms.show.value;
+  }
+  /** A flash that runs over the whole sphere, starting here. */
+  flash(from: THREE.Vector3) {
+    this.uniforms.last.value.set(...from.toArray(), this.uniforms.time.value);
+  }
   /** Lets them all go out. */
   clear() {
     this.isGoing = true;
@@ -97,8 +130,12 @@ export class Tiles {
     this.isGoing = false;
     this.count = 0;
     this.open.clear();
-    this.uniforms.last.value.w = NEVER;
-    for (const cell of this.cells) this.setBegun(cell, NEVER);
+    this.uniforms.last.value.w = this.uniforms.on.value = NEVER;
+    this.isShutting = false;
+    for (const cell of this.cells) {
+      this.setBegun(cell, NEVER);
+      this.setShut(cell, NEVER);
+    }
   }
   private age(cell: Cell) {
     return this.uniforms.time.value - (this.states.image.data as Float32Array)[this.places.get(cell)! * 4 + 3]!;
@@ -107,14 +144,24 @@ export class Tiles {
     (this.states.image.data as Float32Array)[this.places.get(cell)! * 4 + 3] = time;
     this.states.needsUpdate = true;
   }
+  private setShut(cell: Cell, time: number) {
+    (this.states.image.data as Float32Array)[(this.cells.length + this.places.get(cell)!) * 4] = time;
+    this.states.needsUpdate = true;
+  }
 
   /** `lens` is where the light comes from. */
   update(dt: number, lens: THREE.Vector3 | null) {
-    const { time, show, waves, last } = this.uniforms;
+    const { time, show, waves, last, dark, station, on } = this.uniforms;
     time.value += dt;
     if (this.isGoing) show.value = Math.max(0, show.value - dt / FADE);
     this.glass.visible = show.value > 0;
     this.tint.setRGB(1, 1, 1).lerp(TINT, show.value);
+    dark.value = this.cells.reduce((sum, cell) => sum + this.shutness(cell), 0) / this.cells.length;
+    if (dark.value === 1 && on.value === NEVER) on.value = time.value;
+    if (lens) station.value.subVectors(lens, SUN_AT).normalize();
+    // you only see the light fall through once there is little of it left
+    this.shafts.visible = this.isShutting && dark.value > 0.5 && dark.value < 1;
+    this.shafts.material.uniforms.bright!.value = smoothstep(dark.value, 0.5, 0.98);
     this.rays.visible = !!lens && !this.isGoing && this.open.size > 0;
     if (this.rays.visible) this.shine(lens!);
     for (const cell of this.open) {
@@ -222,10 +269,11 @@ export class Tiles {
     geometry.boundingSphere = new THREE.Sphere(vec(), this.radius * 1.2);
     return geometry;
   }
-  private makePanes() {
+  /** `sink` is how deep in the sphere the petals meet. */
+  private makePetals(sink: number) {
     return this.makeGeometry((cell, point) => {
       const ring = this.ring(cell, PANE);
-      const tip = this.centre(cell.corners);
+      const tip = this.centre(cell.corners).addScaledVector(cell.middle, -sink);
       const n = ring.length;
       ring.forEach((a, i) => {
         const b = ring[(i + 1) % n]!;
@@ -269,27 +317,52 @@ export class Tiles {
     });
   }
 
-  private makeGlass(isRim: boolean) {
+  /** The light that falls out through each hexagon: its walls, from the glass outwards. `inside` is how far out. */
+  private makeShafts() {
+    return this.makeGeometry((cell, point) => {
+      const ring = this.ring(cell, PANE);
+      const n = ring.length;
+      ring.forEach((a, i) => {
+        const b = ring[(i + 1) % n]!;
+        for (const [from, out] of [
+          [a, 0],
+          [b, 0],
+          [a, 1],
+          [a, 1],
+          [b, 0],
+          [b, 1],
+        ] as const)
+          point(from, vec(), [out, from === a ? 0 : 1, 0], [0, i / n]);
+      });
+    });
+  }
+
+  private makeGlass(kind: "PANE" | "RIM" | "PLATE") {
     return new THREE.ShaderMaterial({
-      ...(!isRim && {
+      ...(kind === "PANE" && {
         blending: THREE.CustomBlending,
         blendSrc: THREE.OneFactor,
         blendDst: THREE.ConstantColorFactor,
       }),
-      transparent: true,
-      depthWrite: isRim,
-      side: isRim ? THREE.FrontSide : THREE.DoubleSide,
+      transparent: kind !== "PLATE",
+      depthWrite: kind !== "PANE",
+      side: kind === "RIM" ? THREE.FrontSide : THREE.DoubleSide,
       forceSinglePass: true,
       uniforms: this.uniforms,
-      defines: isRim ? { RIM: "" } : {},
-      vertexShader: `attribute vec3 lever, inside, part; uniform sampler2D states; uniform float time; uniform vec4 waves[${WAVES}], last;
-        varying vec3 at, w; varying float age, around, luck, flash, slant; varying vec3 mid, way;
+      defines: { [kind]: "" },
+      vertexShader: `attribute vec3 lever, inside, part; uniform sampler2D states; uniform float time, show; uniform vec4 waves[${WAVES}], last;
+        varying vec3 at, w; varying float age, around, luck, flash, slant, shut, since_; varying vec3 mid, way;
         float bump(float x){ return exp(-x*x); }
         void main(){
           vec4 state=texelFetch(states,ivec2(int(part.x+.5),0),0); vec3 up=state.xyz; age=time-state.w;
           at=inside; around=part.z; slant=part.y; luck=fract(part.x*.6180340); mid=up;
+          since_=time-texelFetch(states,ivec2(int(part.x+.5),1),0).x; shut=clamp(since_/${SLAM.toFixed(3)},0.,1.)*show; since_=max(since_-${SLAM.toFixed(3)},0.);
           vec3 p=position;
-          #ifdef RIM
+          #ifdef PLATE
+            // these hang down at the back, and swing up against the glass
+            float turn=-1.9*(1.-shut*shut*shut)+.10*exp(-10.*since_)*sin(30.*since_);
+            p+=(lever*cos(turn)+up*length(lever)*sin(turn))*smoothstep(0.,.45,shut);
+          #elif defined(RIM)
             float k=clamp((age-${(DRAWN * 0.6).toFixed(3)})/.5,0.,1.); p+=lever*(1.-.65*exp(-6.*k)*cos(11.*k)*(1.-k));
           #else
             // the petals stand up, grow and fall shut, with a bounce
@@ -304,17 +377,39 @@ export class Tiles {
           float since=time-last.w; if(since>0.){ float far=acos(clamp(dot(up,last.xyz),-1.,1.));
             float ring=bump((far-since*1.15)/.16); p+=up*ring*2.2; flash+=ring*2.; }
           vec4 world=modelMatrix*vec4(p,1.); w=world.xyz; way=w-cameraPosition;
+          #ifdef PLATE
+            if(shut<=0.) age=-1.;
+          #endif
           gl_Position=age>0.&&age<1e6?projectionMatrix*viewMatrix*world:vec4(2.,2.,2.,1.); }`,
-      fragmentShader: `uniform sampler2D strokes; uniform float show, time; varying vec3 at, w, mid, way; varying float age, around, luck, flash, slant; ${NOISE}
+      fragmentShader: `uniform sampler2D strokes; uniform float show, time, dark, on; uniform vec3 station; varying vec3 at, w, mid, way; varying float age, around, luck, flash, slant, shut, since_; ${NOISE} ${FIRE}
         const vec3 SUN=vec3(${SUN_AT.toArray()
           .map((x) => x.toFixed(3))
           .join()});
         // a line of ink of so many metres, that never gets thinner than a pixel, and goes away far off
         float ink(float d, float wide){ float px=fwidth(d); return (1.-smoothstep(wide,wide+px,d))*(1.-smoothstep(.1,.5,px)); }
+        // once it is on, power runs from its far side to the station
+        float power(vec3 up){ float since=time-on-1.6; if(since<0.) return 0.; float x=acos(clamp(dot(up,station),-1.,1.))/3.1416+fract(since/7.)*1.5-1.1;
+          return exp(-x*x*160.); }
         void main(){
           vec3 look=-normalize(way), n=normalize(cross(dFdx(way),dFdy(way)));
           float ahead=abs(dot(n,look)), young=exp(-max(age-${SHUT},0.)*1.6), lit=min(1.,flash);
-          #ifdef RIM
+          #ifdef PLATE
+            float s=texture2D(strokes,vec2(at.x,at.y)*.045+luck*5.+around*2.).g-.5, side=1.-at.y/at.z, crease=(at.z*side*slant-abs(at.x))/sqrt(1.+slant*slant);
+            // the sky lights them a little, each side of a hexagon in its own way
+            vec3 up=normalize(cross(dFdx(w),dFdy(w))); up*=sign(dot(up,mid));
+            float t=.5+.5*dot(up,normalize(vec3(-.35,.75,.55)))+.55*s;
+            vec3 c=mix(vec3(.030,.034,.095),vec3(.075,.085,.185),smoothstep(.38,.42,t)); c=mix(c,vec3(.15,.19,.31),smoothstep(.74,.78,t));
+            float rib=abs(fract(at.y/2.7+.12*s)-.5)*2.7; c*=1.-.55*ink(rib,.07); c+=vec3(.05,.08,.12)*ink(abs(rib-.22),.05);
+            c+=vec3(.07,.11,.15)*ink(crease,.10);
+            c*=mix(1.,.16,dark);
+            // light squeezes through where they meet, and cools down
+            float hot=exp(-crease*mix(.35,2.6,shut))*exp(-since_*2.4)*step(.02,side);
+            c+=fire(.15+.75*hot)*smoothstep(.12,.5,hot);
+            if(dot(up,look)<0.) c=fire(.42+.5*s+.25*ahead)*.9;
+            c+=vec3(.12,.85,.80)*power(mid)*(.05+.9*ink(crease,.10));
+            gl_FragColor=vec4(c,1.);
+            #include <colorspace_fragment>
+          #elif defined(RIM)
             float drawn=age/${DRAWN}; if(around>drawn) discard;
             float tip=drawn<1.3?exp(-(drawn-around)*9.):0.;
             float s=texture2D(strokes,vec2(at.x*.05+luck*7.,at.y*.11+luck*3.)).g-.5;
@@ -324,7 +419,12 @@ export class Tiles {
             float edge=min(at.y,at.z-at.y)+.05*(n3(w*1.7)-.5);
             c=mix(c,vec3(.10,.30,.42),.8*ink(edge,.045));
             c=mix(c,vec3(1.),min(1.,young*.6+lit*.8+tip));
-            gl_FragColor=vec4(c*c,mix(.66,.95,min(1.,tip+young*.6+lit*.5))*show);
+            // shut, it is dark metal, which stays hot for a moment
+            vec3 metal=mix(vec3(.16,.19,.32),vec3(.36,.45,.60),step(.45,ahead+.9*s))*(1.-.6*ink(edge,.045))*mix(1.,.40,dark);
+            float hot=exp(-since_*1.7)*smoothstep(.6,1.,shut); metal=mix(metal,sqrt(fire(.35+.5*hot+.4*s)),hot*.85);
+            metal=mix(metal,vec3(.55,1.,.95),min(1.,power(mid)*.8+lit*.6*shut));
+            c=mix(c,metal,smoothstep(.35,.9,shut));
+            gl_FragColor=vec4(c*c,mix(mix(.66,.95,min(1.,tip+young*.6+lit*.5)),1.,smoothstep(.35,.9,shut))*show);
             #include <colorspace_fragment>
           #else
             float s=texture2D(strokes,vec2(at.x,at.y)*.05+luck*7.+around*3.,1.5).g-.5;
@@ -338,12 +438,29 @@ export class Tiles {
             c+=vec3(.16,.26,.24)*ink(crease,.04)*(.25+2.*young)*step(.02,side);
             float snap=max(age-${SHUT},0.), ring=step(.001,snap)*step(abs(at.z-at.y-snap*26.),1.2+2.6*s);
             c+=vec3(.42,.62,.56)*min(1.,max(ring,max(lit*.7,age<${SHUT}?.7:young*.35)));
-            gl_FragColor=vec4(c*show,1.);
+            gl_FragColor=vec4(c*show*mix(1.,mix(.35,.05,dark),shut),1.);
           #endif
         }`,
     });
   }
-  private makeLight() {
+  private makeLight(isSunlight: boolean) {
+    if (isSunlight)
+      return new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: { ...this.uniforms, bright: { value: 0 } },
+        vertexShader: `attribute vec3 inside, part; uniform sampler2D states; uniform float time, show; varying vec3 f; varying float open;
+        void main(){ vec3 up=texelFetch(states,ivec2(int(part.x+.5),0),0).xyz; float shut=clamp((time-texelFetch(states,ivec2(int(part.x+.5),1),0).x)/${SLAM.toFixed(3)},0.,1.)*show;
+          vec3 p=position; open=1.-shut*shut*shut; p=mix(up*dot(p,up),p,open); p*=1.+inside.x*${(SHAFT - 1).toFixed(2)}; f=vec3(inside.xy,part.z*6.+part.x*7.);
+          gl_Position=open>0.?projectionMatrix*modelViewMatrix*vec4(p,1.):vec4(2.,2.,2.,1.); }`,
+        fragmentShader: `uniform float bright, time; varying vec3 f; varying float open; ${NOISE}
+        void main(){ float streak=n3(vec3(f.y*5.+f.z*3.,f.x*1.4-time*.25,f.z)), out_=1.-f.x;
+          gl_FragColor=vec4(vec3(1.,.66,.30)*bright*open*out_*out_*(.10+.22*smoothstep(.45,.62,streak)),1.);
+          #include <colorspace_fragment>
+        }`,
+      });
     return new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,

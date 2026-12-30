@@ -41,7 +41,10 @@ export async function loadStructure({ id, moving, spouts, scale }: Structure): P
   if (id === "store") fitStore(model);
   if (id === "teleporter") fitTeleporter(model, (await loadModel("halo")).model);
   if (id === "station") fitStation(model, (await loadModel("carrier")).model);
-  if (id === "solar") fitSolar(model, (await loadModel("carrier")).model);
+  if (id === "solar") {
+    const [carrier, lever] = await Promise.all([loadModel("carrier"), loadModel("lever")]);
+    fitSolar(model, carrier.model, lever.model);
+  }
   return { model, solid };
 }
 

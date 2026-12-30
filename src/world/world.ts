@@ -107,7 +107,7 @@ export class World {
     for (const orbit of this.orbits) orbit.move(dt);
   }
   update(time: number, eye: THREE.Vector3) {
-    this.sun.update(time, eye);
+    this.sun.update(time, eye, this.sphere.sunAt(eye));
     for (const planet of this.planets) planet.update(time, eye);
   }
 }

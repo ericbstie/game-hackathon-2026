@@ -47,6 +47,7 @@ export class Input {
     });
     addEventListener("blur", () => {
       game.keys.clear();
+      this.isEscaping = false;
       if (game.isPlaying && !game.inventory.isOpen) this.leave();
     });
     addEventListener("contextmenu", (event) => event.preventDefault());
@@ -126,11 +127,7 @@ export class Input {
     this.steppedAt = now;
     if (inventory.isOpen) inventory.close();
     else if (!builder.back()) this.pause();
-    setTimeout(() => {
-      // you may have let go of it while the keys went somewhere else
-      this.isEscaping = false;
-      if (this.isLoose) this.lock();
-    }, COOLDOWN);
+    setTimeout(() => this.isLoose && this.lock(), COOLDOWN);
   }
 
   private keyDown(event: KeyboardEvent) {

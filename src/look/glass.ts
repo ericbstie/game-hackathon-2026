@@ -14,7 +14,8 @@ const SIDES = 12;
 const COLOURS = 8;
 const BOUNCES = 3;
 
-const seen = { behind: { value: null as THREE.Texture | null }, size: { value: new THREE.Vector2() } };
+/** What was drawn before the glass, to look at through it. */
+export const seen = { behind: { value: null as THREE.Texture | null }, size: { value: new THREE.Vector2() } };
 
 const VERTEX = /* glsl */ `
 varying vec3 at, eye; varying vec2 which; varying float day; ${DAYLIGHT}
@@ -283,7 +284,7 @@ function glints(corners: THREE.Vector3[], always = false) {
 
 const COPY = new THREE.Vector2();
 /** Keeps what has been drawn so far, for the glass to look through. */
-function lookThrough(renderer: THREE.WebGLRenderer) {
+export function lookThrough(renderer: THREE.WebGLRenderer) {
   renderer.getDrawingBufferSize(COPY);
   const old = seen.behind.value;
   if (!old || !seen.size.value.equals(COPY)) {

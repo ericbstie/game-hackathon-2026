@@ -131,6 +131,10 @@ export class DysonSphere implements Obstacle {
     return best;
   }
 
+  /** How much sunlight still gets to a place, from 1 to 0. A stand-in until the sphere can shut. */
+  sunAt(_point: THREE.Vector3) {
+    return 1;
+  }
   distanceTo(point: THREE.Vector3) {
     if (!this.closed.size) return Infinity;
     const far = point.distanceTo(SUN_AT);

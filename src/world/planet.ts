@@ -3,6 +3,7 @@ import { loadTexture, setLevel, type Outline } from "../assets";
 import { loadDeposit } from "../look/glass";
 import { groundMaterial, loadModel } from "../look/paint";
 import { loadMarble, loadSlab } from "../look/slab";
+import { loadWhale } from "../look/whale";
 import { vec, Y } from "../math";
 import { atmosphere } from "./atmosphere";
 import { Carving } from "./carving";
@@ -93,6 +94,7 @@ export class Planet {
   private readonly rocks: Rocks;
   private readonly pieces;
   private readonly isSlate: boolean;
+  private readonly moving: { update(time: number): void }[] = [];
   private level = -1;
 
   private constructor(
@@ -123,19 +125,26 @@ export class Planet {
     this.group.add(atmosphere(file.radius, file.air, file.radius + file.heightMin - 1));
   }
 
-  static async load(name: string, centre: THREE.Vector3, { isSlate = false, carving = "" } = {}) {
+  static async load(name: string, centre: THREE.Vector3, { isSlate = false, hasWhale = false } = {}) {
     const ground = await Ground.load(name);
     const slate = isSlate ? await laySlabs(ground) : undefined;
+    const whale = hasWhale ? { ...(await Carving.load("whale")), ...(await loadWhale()) } : undefined;
     const planet = new Planet(
       ground.file,
       ground,
       centre,
       await (isSlate ? loadMarble() : loadPaint(name)),
       slate,
-      carving ? await Carving.load(carving) : undefined,
+      whale?.rock,
     );
     for (const { model, slab } of slate?.laid ?? []) planet.show(model, slab.position, slab.turn, 45, slab.reach);
-    await Promise.all([...ground.file.spots, ...(slate?.spots ?? [])].map((spot) => planet.addSpot(spot)));
+    if (whale) {
+      planet.show(whale.model, whale.rock.position, whale.rock.turn, 70, whale.rock.reach);
+      planet.moving.push(whale);
+    }
+    await Promise.all(
+      [...ground.file.spots, ...(slate?.spots ?? []), ...(whale?.spots ?? [])].map((spot) => planet.addSpot(spot)),
+    );
     return planet;
   }
   /** Puts a model on it that is drawn in full from less than `near` metres, and reaches no further than `tall` metres. */
@@ -253,5 +262,6 @@ export class Planet {
       setLevel(model, far < near ? 0 : far < near * 3 ? 1 : 2);
     }
     for (const { smoke } of this.spots) smoke?.update(time);
+    for (const thing of this.moving) thing.update(time);
   }
 }

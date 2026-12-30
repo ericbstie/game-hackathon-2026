@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { inflate, loadJson } from "../assets";
 import { clamp, vec, type XYZ } from "../math";
+import type { PlanetFile } from "./ground";
 import { type Cut, GIRTH, type Rock } from "./rocks";
 
 export interface CarvingFile {
@@ -15,6 +16,8 @@ export interface CarvingFile {
   /** metres that 1 stands for in `distances`, which are less than 0 inside the rock; x goes fastest, then y */
   unit: number;
   distances: string;
+  /** what grows on it, measured from where it is itself */
+  spots: PlanetFile["spots"];
 }
 
 /** The furthest that a ray looks, in metres. */
@@ -28,11 +31,11 @@ export class Carving implements Rock {
   private readonly back: THREE.Quaternion;
   /** the middle of the box from the middle of the planet, and how far its corners are from there */
   private readonly middle: THREE.Vector3;
-  private readonly reach: number;
+  readonly reach: number;
   private readonly spread: number;
 
   constructor(
-    private readonly file: Omit<CarvingFile, "distances">,
+    private readonly file: Omit<CarvingFile, "distances" | "spots">,
     private readonly distances: Int8Array,
   ) {
     const { position, quaternion, low, size, cell } = file;
@@ -50,8 +53,19 @@ export class Carving implements Rock {
     this.spread = Math.sqrt(Math.max(0, 1 - (this.reach / this.middle.length()) ** 2));
   }
   static async load(name: string) {
-    const { distances, ...file } = await loadJson<CarvingFile>(`planets/${name}.json`);
-    return new Carving(file, new Int8Array(await inflate(distances)));
+    const file = await loadJson<CarvingFile>(`planets/${name}.json`);
+    const rock = new Carving(file, new Int8Array(await inflate(file.distances)));
+    const spots = file.spots.map(({ position, up, ...spot }) => ({
+      ...spot,
+      position: vec(...position)
+        .applyQuaternion(rock.turn)
+        .add(rock.position)
+        .toArray(),
+      up: vec(...up)
+        .applyQuaternion(rock.turn)
+        .toArray(),
+    }));
+    return { rock, spots };
   }
 
   /** How far a point is from the surface, or less when it is further than a few metres. Less than 0 is inside. */

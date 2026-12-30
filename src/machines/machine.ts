@@ -34,6 +34,10 @@ export interface Tank extends Machine, Source {
   /** how many lumps it holds */
   space: number;
   isOpen: boolean;
+  /** how much more of something you can put in by hand */
+  roomFor(resource: Resource): number;
+  /** You put some in by hand, or took it out when it is less than nothing. */
+  handle(resource: Resource, by: number): void;
   /** for one that mixes: what it is making of what is in it, and how far it is with one, from 0 to 1 */
   making?: Recipe;
   progress?: number;

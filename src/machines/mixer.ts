@@ -11,7 +11,7 @@ import { COLOURS, nameOf, noCounts, type Resource } from "../resources";
 import { playAt } from "../sound";
 import { Layers } from "./layers";
 import type { Tank } from "./machine";
-import { Vat } from "./vat";
+import { isIngredient, Vat } from "./vat";
 
 /** The sides that its input pipes come up on. */
 export const MIXER_INLETS = [100, 180, 260].map((degrees) => (degrees / 360) * TAU);
@@ -234,14 +234,23 @@ export class Mixer implements Tank {
   wants(resource: Resource, coming: Resource[]) {
     return this.vat.wants(resource, [...this.arriving, ...coming]);
   }
+  /** Only what it can mix, because anything else would fill it up with one click. */
+  roomFor(resource: Resource) {
+    return isIngredient(resource) ? this.vat.roomFor(resource, this.arriving) : 0;
+  }
+  handle(resource: Resource, by: number) {
+    this.counts[resource] += by;
+    if (by > 0) this.busy = 1;
+    this.shake(1);
+    playAt("splash", this.body.getWorldPosition(vec()));
+  }
   take(resource: Resource, input: number) {
     this.eaten++;
     this.rising.push({ resource, input, s: this.risers[input]!.length, age: 0 });
   }
   get words() {
     const { total, missing } = this.vat;
-    if (!this.eaten) return "Connect ore";
-    if (!total) return "Empty";
+    if (!total) return this.eaten ? "Empty" : "Connect ore";
     if (this.making) return `Making ${nameOf(this.making.makes).toLowerCase()}`;
     if (total >= MIXER_ROOM) return this.hasSent ? "Full. What is in it has nowhere to go" : "Full. Connect its output";
     if (missing) return `Waiting for ${missing === "ore" && this.counts.ore ? "more ore" : missing}`;

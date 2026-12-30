@@ -68,6 +68,7 @@ export class Game {
     this.buildings = new Buildings(scene, this.dust, models, world);
     this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, bag, models, tools, story);
     this.overlay = new Overlay(parent, bag, screen.camera, isStill);
+    this.overlay.onPick = (resource) => inventory.put(resource);
     inventory.onSieve = () => this.buildings.pipes.reconsider();
     this.buildings.onTeleport = (resource) => bag.add({ [resource]: 1 }, null);
     this.player = new Player(world);
@@ -164,7 +165,9 @@ export class Game {
     this.buildings.update(dt, camera.position);
     this.meet();
     this.inventory.update();
-    this.overlay.update(this.inventory.isOpen ? null : builder.change);
+    const { inventory } = this;
+    if (inventory.isOpen) this.overlay.update(inventory.change, (resource) => inventory.fits(resource));
+    else this.overlay.update(builder.change, null);
     this.stardust.update(camera.position, player.velocity, player.high, isStill);
     this.dust.update(dt);
     if (this.isPlaying) {

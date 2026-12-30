@@ -7,7 +7,7 @@ import { FULL, TAKES } from "./machine";
 const HALF = MIXER_ROOM / 2;
 /** how many of those stay behind when there is nothing to mix them with, unless you ask for exactly that */
 const KEEP = 3;
-const isIngredient = (resource: Resource) => RECIPES.some(({ from }) => from.includes(resource));
+export const isIngredient = (resource: Resource) => RECIPES.some(({ from }) => from.includes(resource));
 
 export class Vat {
   readonly counts = noCounts();
@@ -27,10 +27,14 @@ export class Vat {
   get total() {
     return sum(this.counts);
   }
-  wants(resource: Resource, coming: Resource[]) {
+  /** How much more of something it takes. */
+  roomFor(resource: Resource, coming: Resource[]) {
     const same = this.counts[resource] + coming.filter((other) => other === resource).length;
     const most = isIngredient(resource) ? HALF : MIXER_ROOM;
-    return this.total + coming.length < MIXER_ROOM && same < most ? TAKES : FULL;
+    return Math.max(0, Math.min(MIXER_ROOM - this.total - coming.length, most - same));
+  }
+  wants(resource: Resource, coming: Resource[]) {
+    return this.roomFor(resource, coming) ? TAKES : FULL;
   }
   /** What could leave, from the bottom up. */
   offers() {

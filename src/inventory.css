@@ -53,10 +53,7 @@
   min-height: 44px;
   cursor: pointer;
 }
-.inventory button:disabled {
-  cursor: default;
-}
-.inventory button:not(:disabled, [aria-pressed="true"]):hover {
+.inventory button:not([aria-pressed="true"]):hover {
   filter: brightness(1.25);
 }
 .inventory button:focus-visible {

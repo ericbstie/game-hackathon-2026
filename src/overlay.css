@@ -26,20 +26,23 @@
   flex-flow: row-reverse wrap-reverse;
   gap: 12px 16px;
   max-width: 330px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
   pointer-events: none;
+  transition: 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
+  transition-property: right, bottom;
 }
-.bag li {
+.bag button {
   --paint: var(--night);
   --dab: var(--patch);
   display: grid;
   justify-items: center;
   width: 60px;
-  padding-bottom: 5px;
+  padding: 0 0 5px;
+  border: 0;
+  background: none;
+  color: inherit;
+  transition: translate 0.12s;
 }
-.bag li::before {
+.bag button::before {
   top: 20px;
 }
 .bag img {
@@ -50,9 +53,6 @@
 .bag b {
   order: 2;
   font: 900 27px/1 var(--title);
-}
-.bag span {
-  display: none;
 }
 .bag i {
   --paint: var(--night);
@@ -65,6 +65,35 @@
 }
 .bag .short :is(b, i) {
   color: #ff8b7c;
+}
+/* a tank is open: your things come and stand beside it, and what fits in can be clicked */
+.looking .bag {
+  pointer-events: auto;
+  right: max(20px, 2.6vh, 50vw - 740px);
+  bottom: max(14px, 2.4vh, 50vh - 346px);
+}
+/* where they would stand in front of it, there is room to scroll it up */
+@media (max-width: 1160px) {
+  .looking .inventory {
+    padding-bottom: 116px;
+  }
+}
+.bag button:enabled {
+  cursor: pointer;
+}
+.bag button:enabled:is(:hover, :focus-visible) {
+  translate: 0 -5px;
+  filter: brightness(1.25);
+}
+.bag button:enabled:active {
+  translate: 0 0;
+}
+.bag button:focus-visible {
+  outline: 3px solid var(--glow);
+  border-radius: 14px;
+}
+.looking .bag button:disabled :is(img, b) {
+  opacity: 0.4;
 }
 .flying {
   position: fixed;

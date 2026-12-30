@@ -1,8 +1,9 @@
 // What you see when you open a mixing chamber or a storage tank: its layers, how much there is of everything, and the filters
-// of its entries. From a storage tank you can also take things with you.
+// of its entries. A click on a layer takes it with you, and a click on something in your bag puts it in.
 import type { Bag } from "./bag";
 import type { Tank } from "./machines/machine";
 import { Store } from "./machines/store";
+import type { Change } from "./overlay";
 import { pictureOf } from "./pictures";
 import { CSS, nameOf, RECIPES, type Resource, SHINE, sum } from "./resources";
 import { play } from "./sound";
@@ -81,9 +82,29 @@ export class Inventory {
 
   /** Goes round the buttons, and never out to the browser's own, where the keys of the game would do nothing. */
   tab(isBack: boolean) {
-    const buttons = [...this.element.querySelectorAll<HTMLElement>("button:enabled:not(.none)")];
+    const buttons = [...document.querySelectorAll<HTMLElement>(".inventory button:not(.none), .bag button:enabled")];
     const at = buttons.indexOf(document.activeElement as HTMLElement);
     buttons.at(isBack ? Math.max(at, 0) - 1 : (at + 1) % buttons.length)?.focus();
+  }
+
+  private layerOf(resource: Resource) {
+    return this.element.querySelector<HTMLElement>(`[data-layer=${resource}]`);
+  }
+  /** How much of something in your bag a click would put in. */
+  fits(resource: Resource) {
+    return this.tank ? Math.min(this.bag.counts[resource], this.tank.roomFor(resource)) : 0;
+  }
+  put(resource: Resource) {
+    const count = this.fits(resource);
+    if (!count) return;
+    this.bag.pay({ [resource]: count }, this.layerOf(resource)?.getBoundingClientRect() ?? null);
+    this.tank!.handle(resource, count);
+  }
+  /** What a click on the layer that you point at would take out. */
+  get change(): Change | null {
+    const layer = this.element.querySelector<HTMLElement>("[data-layer]:is(:hover, :focus-visible)");
+    const resource = layer?.dataset.layer as Resource | undefined;
+    return resource && this.tank ? { some: { [resource]: this.tank.counts[resource] }, way: 1 } : null;
   }
 
   private build(name: string, tank: Tank) {
@@ -92,7 +113,7 @@ export class Inventory {
     const isStore = tank instanceof Store;
     const layers = kinds.map(
       (resource) =>
-        `<button type="button" data-layer="${resource}" ${isStore ? "" : "disabled"} style="--stuff:${CSS[resource]}">${pictureOf(resource)}<span>${nameOf(resource)}</span><b></b></button>`,
+        `<button type="button" data-layer="${resource}" style="--stuff:${CSS[resource]}">${pictureOf(resource)}<span>${nameOf(resource)}</span><b></b></button>`,
     );
     // with two there is nothing to choose
     const [into, out] = (kinds.length > 2 ? WAYS : []).map(
@@ -125,9 +146,8 @@ export class Inventory {
     } else if (layer) {
       const resource = layer as Resource;
       const count = tank.counts[resource];
-      for (let i = 0; i < count; i++) tank.draw(resource);
+      tank.handle(resource, -count);
       this.bag.add({ [resource]: count }, button.getBoundingClientRect());
-      play("set");
     }
   }
 
@@ -157,7 +177,7 @@ export class Inventory {
     element.querySelector("p")!.hidden = total > 0;
     for (const resource of this.resources) {
       const count = counts[resource];
-      const layer = element.querySelector<HTMLButtonElement>(`[data-layer=${resource}]`)!;
+      const layer = this.layerOf(resource)!;
       layer.classList.toggle("none", !count);
       layer.style.flexBasis = `${(count / Math.max(space, total)) * 100}%`;
       const number = layer.querySelector("b")!;

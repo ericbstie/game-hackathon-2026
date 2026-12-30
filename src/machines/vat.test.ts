@@ -35,6 +35,14 @@ test("makes only what may leave", () => {
   expect(run(fill({ ore: 2, magma: 2 }, "dense"), 10)).toEqual(["dense"]);
 });
 
+test("has room for so much of each half, less what is on its way", () => {
+  const vat = fill({ ore: 9, obsidian: 20 });
+  expect(vat.roomFor("ore", [])).toBe(MIXER_ROOM / 2 - 9);
+  expect(vat.roomFor("magma", [])).toBe(MIXER_ROOM - 29);
+  expect(vat.roomFor("magma", ["ore", "magma"])).toBe(MIXER_ROOM - 31);
+  expect(fill({ dense: MIXER_ROOM + 1 }).roomFor("ore", [])).toBe(0);
+});
+
 test("never fills up with one half, so the other can still come in", () => {
   const vat = fill({ ore: MIXER_ROOM / 2 });
   expect(vat.wants("ore", [])).toBe(FULL);

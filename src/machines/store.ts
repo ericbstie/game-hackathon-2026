@@ -46,6 +46,14 @@ export class Store implements Tank {
   draw(resource: Resource) {
     this.hold.take(0.5, resource);
   }
+  roomFor() {
+    return Math.max(0, SPACE - this.hold.count);
+  }
+  handle(resource: Resource, by: number) {
+    this.counts[resource] += by;
+    this.shake(1);
+    playAt("splash", this.model.getWorldPosition(vec()), 0.6);
+  }
   shake(strength: number) {
     this.hold.shake(strength);
   }

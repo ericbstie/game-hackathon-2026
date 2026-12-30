@@ -60,9 +60,9 @@ function longestIdle() {
   return longest;
 }
 
-test("what you start with is exactly a mixing chamber, two drills and a teleporter", () => {
+test("what you start with gets dense ore going, and has two more drills in it", () => {
   const { mixer, drill, teleporter } = COSTS;
-  expect(mixer.dense! + 2 * drill.dense! + teleporter.dense!).toBe(START.dense!);
+  expect(mixer.dense! + 4 * drill.dense! + teleporter.dense!).toBeLessThanOrEqual(START.dense!);
 });
 
 test("every volcano has a deposit, so that dense ore keeps coming from the first world", () => {

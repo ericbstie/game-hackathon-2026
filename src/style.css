@@ -11,7 +11,7 @@
   --night: #1d1430;
   --brass: #c39a5a;
   --glow: #ffb35c;
-  --wash: color-mix(in srgb, var(--night) 78%, var(--ink));
+  --wash: oklch(from var(--night) calc(l + 0.15) calc(c * 1.5) h);
   --title: "Londrina Solid", Impact, sans-serif;
   --text: "Alegreya Sans", system-ui, sans-serif;
   /* painted by art/ui.py */

@@ -48,7 +48,7 @@ Dark plum with a brass border, cream text and few words. Icons are pictures of t
 
 ## Never
 
-- Smooth gradients, photo textures, or metal and glass that look real.
+- Smooth gradients, photo textures, or metal and glass that look real. The ore on [Prism](../005-prism/DECISION.md) is the one exception.
 - Flat areas in one colour.
 - Decoration that says nothing about what a thing does or how it was made.
 

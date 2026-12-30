@@ -13,11 +13,11 @@ import type { Resource, Some } from "./resources";
 
 const A_MINUTE = 60;
 /** the ore deposits of the first world */
-const MARBLE = 5;
+const PRISM = 5;
 const ofCinder = (kind: string) => cinder.spots.filter((spot) => spot.kind === kind).length;
 /** what comes out in a minute, with enough mixing chambers, when a drill on the first world takes this long for a lump */
 const income = (pairs: number, every: number): Some => ({
-  dense: (MARBLE * A_MINUTE) / every / 2,
+  dense: (PRISM * A_MINUTE) / every / 2,
   obsidian: (pairs * A_MINUTE) / DIGGING,
 });
 const secondsFor = (cost: Some, income: Some) =>

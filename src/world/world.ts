@@ -10,7 +10,7 @@ import { Tiles } from "./tiles";
 
 /** The first is where you start. */
 const PLANETS = [
-  { name: "marble", centre: vec(), isSlate: true },
+  { name: "prism", centre: vec(), isSlate: true },
   { name: "cinder", centre: vec(185, 345, -165) },
 ];
 /** You can put something in orbit from this far off, in metres. */

@@ -12,7 +12,7 @@ from kit.sphere import mix, ramp, smooth
 LABEL, AIR = "Cinder", "#e0603c"
 RADIUS, TILE, GRID = 56, 1024, 128
 
-"""Where you come in from the marble world."""
+"""Where you come in from Prism."""
 FRONT = unit(vec(-0.436, -0.813, 0.389))
 
 

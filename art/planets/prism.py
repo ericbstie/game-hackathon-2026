@@ -1,12 +1,12 @@
-"""The marble world, as far as it shows between the slabs that art/slabs.py makes: pieces that broke off them. It has no
-paint of its own, because it gets that of the slabs."""
+"""Prism, as far as it shows between the slabs that art/slabs.py makes: pieces that broke off them. It has no paint of its
+own, because it gets that of the slabs."""
 
 import numpy as np
 from scipy.spatial import cKDTree
 
 from kit.shapes import F, layered_noise, noise, unit
 
-LABEL, AIR = "Marble", "#b9c4e6"
+LABEL, AIR = "Prism", "#b9c4e6"
 RADIUS, TILE, GRID = 60, 512, 128
 
 random = np.random.default_rng(8)

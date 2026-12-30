@@ -11,9 +11,12 @@ import type { Structure } from "./structures";
 const PAINT = "assets/ui/";
 const OUTER = 182;
 const INNER = 82;
-const PICTURE = { far: 132, size: 92 };
-/** the price under a picture: how far down, and how wide one resource is */
-const PRICE = { down: 30, wide: 48 };
+/** The picture is a little above a point so `far` out, and the price below it. */
+const LAYOUT = { far: 132, size: 79, up: 14, down: 30 };
+/** With two resources only the inner side of the picture has room for the price, in two lines. */
+const TWO = { far: 156, size: 60, inside: 109 };
+/** how wide the picture of a resource and a digit are, and how tall a line is */
+const PRICE = { coin: 25, digit: 10.5, line: 25 };
 /** how far the mouse moves before it points at a segment, in pixels, and the furthest it can go */
 const START = 28;
 const EDGE = 90;
@@ -77,20 +80,22 @@ export class Circle {
     const at = (r: number, a: number) => `${(Math.sin(a) * r).toFixed(1)},${(-Math.cos(a) * r).toFixed(1)}`;
     const from = (i - 0.5) * step;
     const to = (i + 0.5) * step;
-    const { far } = PICTURE;
-    const size = entriesOf(cost).length ? PICTURE.size * 0.86 : PICTURE.size;
-    const [x, y] = [Math.sin(i * step) * far, -Math.cos(i * step) * far];
     const entries = entriesOf(cost);
-    const up = entries.length ? size * 0.68 : size / 2;
-    const prices = entries.map(([resource, count], n) => {
-      const left = (n - entries.length / 2) * PRICE.wide;
-      return `<circle cx="${left + 11}" r="11" fill="${CSS[resource]}"/><image class="coin" href="${urlOf(resource)}" x="${left - 1}" y="-12" width="24" height="24"/><text x="${left + 25}" y="7">${count}</text>`;
-    });
+    const on = (far: number, down = 0) => [Math.sin(i * step) * far, down - Math.cos(i * step) * far] as const;
+    const isLong = entries.length > 1;
+    const { size } = isLong ? TWO : LAYOUT;
+    const [x, y] = isLong ? on(TWO.far) : on(LAYOUT.far, -LAYOUT.up);
+    const [left, top] = isLong ? on(TWO.inside) : on(LAYOUT.far, LAYOUT.down);
+    const wide = PRICE.coin + PRICE.digit * Math.max(...entries.map(([, count]) => String(count).length));
+    const prices = entries.map(
+      ([resource, count], n) =>
+        `<g transform="translate(${-wide / 2} ${(n - (entries.length - 1) / 2) * PRICE.line})"><circle cx="11" r="11" fill="${CSS[resource]}"/><image class="coin" href="${urlOf(resource)}" x="-1" y="-12" width="24" height="24"/><text x="25" y="7">${count}</text></g>`,
+    );
     const part = `<path d="M${at(OUTER, from)} A${OUTER} ${OUTER} 0 0 1 ${at(OUTER, to)} L${at(INNER, to)} A${INNER} ${INNER} 0 0 0 ${at(INNER, from)} Z"/>`;
     return `<clipPath id="part${i}">${part}</clipPath><g class="glow" fill="url(#glow)">${part}</g>
       <image class="lit" href="${PAINT}wheel-on.webp" x="-200" y="-200" width="400" height="400" clip-path="url(#part${i})"/>
-      <image class="thing" href="${picture}" x="${x - size / 2}" y="${y - up}" width="${size}" height="${size}"/>
-      <g transform="translate(${x} ${y + PRICE.down}) scale(${entries.length > 1 ? 0.72 : 1})">${prices.join("")}</g>`;
+      <image class="thing" href="${picture}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>
+      <g transform="translate(${left} ${top}) scale(${isLong ? 0.8 : 1})">${prices.join("")}</g>`;
   }
 
   get isOpen() {

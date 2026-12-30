@@ -4,19 +4,23 @@ import type { Buildings } from "./building/buildings";
 import type { Structure } from "./building/structures";
 import { isTank } from "./machines/machine";
 import { entriesOf, type Resource, type Some } from "./resources";
+import type { SpotKind } from "./world/ground";
 import type { Planet } from "./world/planet";
 
 type Id = Structure["id"];
 
 /** What each building waits for. */
 const WAITS: Partial<Record<Id, (story: Story, buildings: Buildings, ground?: Planet) => boolean>> = {
-  extractor: (_, __, ground) => hasVolcano(ground),
-  store: (_, __, ground) => hasVolcano(ground),
+  // the tip to save up for one comes after the second drill, wherever you are
+  extractor: (_, { all }, ground) =>
+    has(ground, "volcano") || all.filter(({ structure }) => structure.gives).length > 1,
+  turbine: (_, __, ground) => has(ground, "geyser"),
+  store: (_, __, ground) => has(ground, "volcano"),
   filter: ({ met }) => met.has("obsidian"),
   station: (_, buildings) => stands(buildings, "filter"),
   solar: (_, buildings) => stands(buildings, "station"),
 };
-const hasVolcano = (planet?: Planet) => !!planet?.spots.some(({ kind }) => kind === "volcano");
+const has = (planet: Planet | undefined, wanted: SpotKind) => !!planet?.spots.some(({ kind }) => kind === wanted);
 const stands = ({ all }: Buildings, id: Id) => all.some(({ structure }) => structure.id === id);
 
 export class Story {

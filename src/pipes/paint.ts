@@ -1,6 +1,7 @@
 // Paint for pipes: it lets coloured lumps travel through, and makes a new pipe grow out of its start.
 import * as THREE from "three";
 import { inked, inkMaterial, paintMaterial } from "../look/paint";
+import { PEARL } from "../look/pearl";
 import { vec, Y } from "../math";
 import { along, lineThrough } from "./line";
 import { kit, RADIUS, Shape } from "./shape";
@@ -39,10 +40,10 @@ function living(material: THREE.Material, uniforms: Record<string, THREE.IUnifor
       )
       .replace("#include <begin_vertex>", "vec3 transformed=body;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec4 vGlow;")
+      .replace("#include <common>", `#include <common>\nvarying vec4 vGlow; ${PEARL}`)
       .replace(
         "#include <opaque_fragment>",
-        `{ float k=clamp(vGlow.a,0.,1.), l=dot(outgoingLight,vec3(.3,.5,.2)); vec3 c=vGlow.rgb/max(vGlow.a,.001);
+        `{ float k=clamp(vGlow.a,0.,1.), l=dot(outgoingLight,vec3(.3,.5,.2)); vec3 c=sheen(vGlow.rgb/max(vGlow.a,.001),dot(normal,normalize(vec3(-.45,.75,.62))));
         k=smoothstep(.08,.75,k+(l-.5)*.22); outgoingLight=mix(outgoingLight,c*(.62+.62*l)+c*c*.25,k*.92); }
       #include <opaque_fragment>`,
       );

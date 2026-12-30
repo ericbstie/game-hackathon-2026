@@ -169,6 +169,7 @@
 }
 /* as thick as there is much of it, but never too thin to read or to click */
 .inventory .layers button {
+  isolation: isolate;
   position: relative;
   flex: 0 1 0;
   min-height: 48px;
@@ -217,6 +218,27 @@
   background-blend-mode: hard-light;
   mask: var(--wave) 0 0 / 300px 32px;
   animation: inventory-wave 14s linear infinite;
+}
+/* obsidian is black, with a pearly sheen that drifts over it */
+.inventory [data-layer="obsidian"]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--pearl) 0 0 / 450px 260px;
+  animation: inventory-sheen 40s linear infinite;
+}
+.inventory .layers [data-layer="obsidian"]::before {
+  background-color: #4b3787;
+}
+.inventory [data-layer="obsidian"] :is(span, b) {
+  -webkit-text-stroke: 6px var(--stuff);
+  paint-order: stroke;
+}
+@keyframes inventory-sheen {
+  to {
+    background-position: -450px 0;
+  }
 }
 @keyframes inventory-wave {
   to {
@@ -292,7 +314,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .inventory .layers button::before {
+  .inventory .layers button::before,
+  .inventory .layers button::after {
     animation: none;
   }
 }

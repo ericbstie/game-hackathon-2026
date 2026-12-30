@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { vec } from "../math";
 import { asExtra, NOISE } from "../look/paint";
 import { RAINBOW } from "../look/glass";
-import { COLOURS, type Resource } from "../resources";
+import { PEARL } from "../look/pearl";
+import { LIGHTS, type Resource } from "../resources";
 import { type Machine, TAKES } from "./machine";
 
 /** the well, in model units */
@@ -37,8 +38,9 @@ class Streak {
   private readonly uniforms = {
     age: { value: 0 },
     colour: { value: new THREE.Color() },
-    /** whether it is in all colours of the rainbow, as glass is */
+    /** whether it is in all colours of the rainbow, as glass is, or in those of a pearl */
     split: { value: 0 },
+    pearly: { value: 0 },
   };
   readonly mesh = asExtra(
     new THREE.Mesh(
@@ -47,11 +49,11 @@ class Streak {
         uniforms: this.uniforms,
         vertexShader:
           "varying vec3 at; void main(){ at=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-        fragmentShader: `uniform float age, split; uniform vec3 colour; varying vec3 at; ${NOISE} ${RAINBOW}
+        fragmentShader: `uniform float age, split, pearly; uniform vec3 colour; varying vec3 at; ${NOISE} ${RAINBOW} ${PEARL}
           void main(){ vec2 round_=normalize(at.xz); float head=age*${(HIGH * 1.35).toFixed(1)}, back=head-at.y;
             float there=smoothstep(0.,.25,back)*smoothstep(4.2,.6,back)*(1.-.5*age), stroke=n3(vec3(round_*3.4,at.y*.9-age*4.));
             if(stroke>there*.95) discard;
-            vec3 c=mix(colour,rainbow(fract(atan(round_.x,round_.y)*.32+at.y*.12))*1.1,split);
+            float turn=atan(round_.x,round_.y)*.32+at.y*.12; vec3 c=mix(mix(colour,rainbow(fract(turn))*1.1,split),pearl(turn),pearly);
             gl_FragColor=vec4(mix(c,vec3(1.,.98,.93),smoothstep(.32,.24,stroke)*.8),1.);
             #include <colorspace_fragment>
           }`,
@@ -66,8 +68,9 @@ class Streak {
   }
   start(resource: Resource) {
     this.uniforms.age.value = 0;
-    this.uniforms.colour.value.copy(COLOURS[resource]);
+    this.uniforms.colour.value.copy(LIGHTS[resource]);
     this.uniforms.split.value = resource === "ore" ? 1 : 0;
+    this.uniforms.pearly.value = resource === "obsidian" ? 1 : 0;
     this.mesh.visible = true;
   }
   update(dt: number) {
@@ -110,7 +113,7 @@ export class Teleporter implements Machine {
   }
   take(resource: Resource) {
     this.streaks[this.eaten++ % STREAKS]!.start(resource);
-    this.flash.material.color.copy(COLOURS[resource]).lerp(new THREE.Color("white"), 0.35);
+    this.flash.material.color.copy(LIGHTS[resource]).lerp(new THREE.Color("white"), 0.35);
     this.flash.material.opacity = 1;
     for (const [i, one] of this.rings.entries()) one.hop = i * 0.055;
     this.send(resource);

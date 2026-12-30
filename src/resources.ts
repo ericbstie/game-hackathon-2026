@@ -2,12 +2,18 @@
 import * as THREE from "three";
 
 /** In the order they settle, from the bottom up. */
-export const CSS = { obsidian: "#6238c4", dense: "#3d95ff", magma: "#ff8436", ore: "#cfeef5", steam: "#c9b8f0" };
+export const CSS = { obsidian: "#17111f", dense: "#3d95ff", magma: "#ff8436", ore: "#cfeef5", steam: "#c9b8f0" };
 export type Resource = keyof typeof CSS;
+/** The light that comes from them: for what glows, and for whatever has to stand out from something dark. */
+export const SHINE: Record<Resource, string> = { ...CSS, obsidian: "#d9b4ea" };
 export const RESOURCES = Object.keys(CSS) as Resource[];
-export const COLOURS = Object.fromEntries(
-  RESOURCES.map((resource) => [resource, new THREE.Color(CSS[resource])]),
-) as Record<Resource, THREE.Color>;
+const coloursOf = (css: Record<Resource, string>) =>
+  Object.fromEntries(RESOURCES.map((resource) => [resource, new THREE.Color(css[resource])])) as Record<
+    Resource,
+    THREE.Color
+  >;
+export const COLOURS = coloursOf(CSS);
+export const LIGHTS = coloursOf(SHINE);
 export type Counts = Record<Resource, number>;
 export const noCounts = () => Object.fromEntries(RESOURCES.map((resource) => [resource, 0])) as Counts;
 export const sum = (counts: Counts) => RESOURCES.reduce((total, resource) => total + counts[resource], 0);

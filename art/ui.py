@@ -433,7 +433,48 @@ def liquid():
     canvas.save("wave")
 
 
+def pearl():
+    """The sheen on obsidian: a few ribbons that swell and run out, with bands of colour beside each other as in rainbow
+    obsidian. In between it stays black."""
+    wide, high = 900, 520
+    canvas = Canvas(wide, high, NIGHT)
+    # each band: where it lies across the ribbon, half its width, how far it is ahead of the others, and its colour
+    bands = (
+        (0.00, 1.00, 0.0, "#2f2158"),
+        (-0.10, 0.74, 0.1, "#5f4a96"),
+        (0.60, 0.17, 0.5, "#9ee8d8"),
+        (-0.30, 0.36, 0.2, "#b9a4ff"),
+        (0.12, 0.27, -0.3, "#f2b8d4"),
+        (-0.06, 0.08, -0.1, "#fff2e6"),
+    )
+    for middle, thick, start in ((60, 40, 0.3), (165, 26, 3.4), (275, 34, 2.0), (375, 24, 5.4), (460, 34, 4.2)):
+        x = np.arange(0, wide, 7.0)
+        turn = x / wide * 2 * np.pi
+        line = middle + 20 * np.sin(turn + start) + 9 * np.sin(3 * turn + 2 * start)
+        slope = np.arctan2(np.roll(line, -1) - np.roll(line, 1), 14)
+        for across, half, ahead, colour in bands:
+            # it swells once or twice on its way, and is gone in between
+            swell = 0.55 * np.sin(turn - start + ahead) + 0.55 * np.sin(2 * turn + 3 * start + ahead) + 0.1
+            there = np.flatnonzero(swell + random.normal(0, 0.05, len(x)) > 0.08 + 0.3 * (1 - half))
+            size = thick * np.sqrt(np.maximum(swell[there], 0.05))
+            n = len(there)
+            seamless(
+                canvas,
+                x[there],
+                line[there] + (across + random.normal(0, 0.06, n)) * size,
+                slope[there],
+                random.uniform(22, 46, n),
+                half * size * np.minimum(1, 0.35 + swell[there]) + 1,
+                rgb(colour)[0] * random.uniform(0.92, 1.03, (n, 1)),
+                1,
+                0.3,
+                0.12,
+                high=high,
+            )
+    canvas.save("pearl", 80)
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for paint in (panel, glass, pipe, dabs, patches, wheel, liquid):
+    for paint in (panel, glass, pipe, dabs, patches, wheel, liquid, pearl):
         paint()

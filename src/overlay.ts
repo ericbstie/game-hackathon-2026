@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import type { Bag, Where } from "./bag";
 import { pictureOf, urlOf } from "./pictures";
-import { CSS, nameOf, type Resource, RESOURCES, type Some } from "./resources";
+import { nameOf, type Resource, RESOURCES, SHINE, type Some } from "./resources";
 import { play } from "./sound";
 
 /** What a click would take out of the bag, or put in it. */
@@ -72,7 +72,7 @@ export class Overlay {
     for (let i = 0; i < count; i++) {
       const share = Math.floor((by * (i + 1)) / count) - Math.floor((by * i) / count);
       const picture = Object.assign(document.createElement("img"), { className: "stuff flying", src: urlOf(resource) });
-      picture.style.setProperty("--stuff", CSS[resource]);
+      picture.style.setProperty("--stuff", SHINE[resource]);
       this.parent.append(picture);
       const row = this.rows[resource].querySelector("img")!.getBoundingClientRect();
       const here = { x: row.x + row.width / 2, y: row.y + row.height / 2 };

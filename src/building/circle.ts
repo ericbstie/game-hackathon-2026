@@ -2,7 +2,7 @@
 import type { Bag } from "../bag";
 import { TAU } from "../math";
 import { priceOf, urlOf } from "../pictures";
-import { CSS, entriesOf, shortOf, sum } from "../resources";
+import { entriesOf, SHINE, shortOf, sum } from "../resources";
 import { play } from "../sound";
 import type { Story } from "../story";
 import type { Structure } from "./structures";
@@ -89,7 +89,7 @@ export class Circle {
     const wide = PRICE.coin + PRICE.digit * Math.max(...entries.map(([, count]) => String(count).length));
     const prices = entries.map(
       ([resource, count], n) =>
-        `<g transform="translate(${-wide / 2} ${(n - (entries.length - 1) / 2) * PRICE.line})"><circle cx="11" r="11" fill="${CSS[resource]}"/><image class="coin" href="${urlOf(resource)}" x="-1" y="-12" width="24" height="24"/><text x="25" y="7">${count}</text></g>`,
+        `<g transform="translate(${-wide / 2} ${(n - (entries.length - 1) / 2) * PRICE.line})"><circle cx="11" r="11" fill="${SHINE[resource]}"/><image class="coin" href="${urlOf(resource)}" x="-1" y="-12" width="24" height="24"/><text x="25" y="7">${count}</text></g>`,
     );
     const part = `<path d="M${at(OUTER, from)} A${OUTER} ${OUTER} 0 0 1 ${at(OUTER, to)} L${at(INNER, to)} A${INNER} ${INNER} 0 0 0 ${at(INNER, from)} Z"/>`;
     return `<clipPath id="part${i}">${part}</clipPath><g class="glow" fill="url(#glow)">${part}</g>

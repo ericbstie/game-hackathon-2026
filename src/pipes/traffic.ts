@@ -4,7 +4,7 @@ import type { Building } from "../building/building";
 import type { Dust } from "../effects";
 import { FULL, IF_NEEDED, TAKES } from "../machines/machine";
 import { vec } from "../math";
-import { COLOURS, passes, type Resource } from "../resources";
+import { COLOURS, LIGHTS, passes, type Resource } from "../resources";
 import { playAt } from "../sound";
 import { along } from "./line";
 import { type Goal, type Hub, type Network, type Node, type Run, SPILL, type Step } from "./network";
@@ -129,7 +129,7 @@ export class Traffic {
         .clone()
         .multiplyScalar(2.5 + i * 0.9)
         .addScaledVector(vec().randomDirection(), 1.1);
-      this.dust.puff(at, velocity, 0.55 + 0.2 * (i % 3), 0.8 + 0.1 * i, COLOURS[lump.resource]);
+      this.dust.puff(at, velocity, 0.55 + 0.2 * (i % 3), 0.8 + 0.1 * i, LIGHTS[lump.resource]);
     }
     playAt("spill", at);
   }

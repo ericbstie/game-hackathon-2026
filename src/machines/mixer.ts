@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { MIXER_ROOM } from "../balance";
 import { asExtra, NOISE } from "../look/paint";
+import { PEARL } from "../look/pearl";
 import { GLINT, wetMaterial } from "../look/wet";
 import { clamp, ease, lerp, TAU, vec } from "../math";
 import { enliven, type LivePipe } from "../pipes/paint";
@@ -193,7 +194,11 @@ export class Mixer implements Tank {
     this.stirrer = model.getObjectByName("stirrer")!;
     const inlets = model.children.filter((o) => o.userData.inlet !== undefined) as THREE.Mesh[];
     this.risers = inlets.map(enliven);
-    const paint = wetMaterial({ key: "drops", shine: GLINT(0.4, 0.94, 0.96) });
+    const paint = wetMaterial({
+      key: "drops",
+      head: PEARL,
+      shine: `outgoingLight+=sheen(diffuseColor.rgb,dot(normal,normalize(vec3(-.45,.75,.62))))-diffuseColor.rgb; ${GLINT(0.4, 0.94, 0.96)}`,
+    });
     this.blobs = asExtra(new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), paint, MOST_DROPS), "liquid");
     this.blobs.frustumCulled = false;
     for (let i = 0; i < MOST_DROPS; i++) this.blobs.setColorAt(i, WHITE);

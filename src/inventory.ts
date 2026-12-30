@@ -4,7 +4,7 @@ import type { Bag } from "./bag";
 import type { Tank } from "./machines/machine";
 import { Store } from "./machines/store";
 import { pictureOf } from "./pictures";
-import { CSS, nameOf, type Resource, RECIPES, sum } from "./resources";
+import { CSS, nameOf, RECIPES, type Resource, SHINE, sum } from "./resources";
 import { play } from "./sound";
 
 const WAYS = [
@@ -97,11 +97,11 @@ export class Inventory {
     // with two there is nothing to choose
     const [into, out] = (kinds.length > 2 ? WAYS : []).map(
       ({ way, title }) =>
-        `<div class="sieve ${way}" role="group" aria-label="${title}"><h2>${title}</h2><button type="button" data-way="${way}">Anything</button>${kinds.map((resource) => `<button type="button" data-way="${way}" data-pass="${resource}" style="--stuff:${CSS[resource]}">${pictureOf(resource)}${nameOf(resource)}</button>`).join("")}</div>`,
+        `<div class="sieve ${way}" role="group" aria-label="${title}"><h2>${title}</h2><button type="button" data-way="${way}">Anything</button>${kinds.map((resource) => `<button type="button" data-way="${way}" data-pass="${resource}" style="--stuff:${SHINE[resource]}">${pictureOf(resource)}${nameOf(resource)}</button>`).join("")}</div>`,
     );
     const recipes = RECIPES.filter(({ from }) => !isStore && from.every((r) => this.resources.includes(r))).map(
       ({ from: [a, b], makes }) =>
-        `<div class="recipe" data-makes="${makes}" role="img" aria-label="${nameOf(a)} and ${b} make ${nameOf(makes)}" style="--stuff:${CSS[makes]}">${pictureOf(a)}<span>+</span>${pictureOf(b)}<s><u></u></s>${pictureOf(makes)}</div>`,
+        `<div class="recipe" data-makes="${makes}" role="img" aria-label="${nameOf(a)} and ${b} make ${nameOf(makes)}" style="--stuff:${SHINE[makes]}">${pictureOf(a)}<span>+</span>${pictureOf(b)}<s><u></u></s>${pictureOf(makes)}</div>`,
     );
     return `<header><b>${name}</b><span></span></header>
       <section>${into ?? ""}<div class="tank"><i></i><i></i><div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div></div>${out ?? ""}</section>

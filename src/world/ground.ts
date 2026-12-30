@@ -18,7 +18,7 @@ export interface PlanetFile {
   spots: { kind: SpotKind; position: [number, number, number]; up: [number, number, number]; scale: number }[];
 }
 /** The places in the world that something can be built on. */
-export type SpotKind = "volcano" | "outcrop" | "geyser";
+export type SpotKind = "volcano" | "outcrop" | "geyser" | "bolt";
 
 /** what lies deeper in the ground than this stays there, in metres */
 const DEEPEST = 3;

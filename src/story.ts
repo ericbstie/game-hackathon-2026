@@ -24,13 +24,12 @@ const WAITS: Partial<Record<Id, (now: Now) => boolean>> = {
   turbine: ({ ground }) => has(ground, "geyser"),
   store: ({ ground }) => has(ground, "volcano"),
   fastdrill: ({ met }) => met.has("obsidian"),
-  // later than the drill, so they don't come together
-  filter: ({ bag }) => bag.counts.obsidian > 0,
-  station: ({ buildings }) => stands(buildings, "filter"),
-  solar: ({ buildings }) => stands(buildings, "station"),
+  station: ({ ground }) => has(ground, "bolt"),
+  harvester: ({ ground }) => has(ground, "bolt"),
+  filter: ({ met }) => met.has("cube"),
+  solar: ({ buildings: { all } }) => all.some(({ structure, machine }) => structure.id === "filter" && machine?.eaten),
 };
 const has = (planet: Planet | undefined, wanted: SpotKind) => !!planet?.spots.some(({ kind }) => kind === wanted);
-const stands = ({ all }: Buildings, id: Id) => all.some(({ structure }) => structure.id === id);
 
 export class Story {
   /** the resources that you have had or seen in a machine */

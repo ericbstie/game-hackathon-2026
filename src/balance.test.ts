@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import cinder from "../assets/planets/cinder.json";
-import { COSTS, DIGGING, FAST_DIGGING, MIXING, START } from "./balance";
+import { CHARGING, COSTS, CUBING, DIGGING, FAST_DIGGING, FILTERING, MIXING, START } from "./balance";
 import type { Building } from "./building/building";
 import type { Structure } from "./building/structures";
 import type { Dust } from "./effects";
@@ -9,7 +9,7 @@ import { Vat } from "./machines/vat";
 import { vec } from "./math";
 import { type Hub, Network, type Node, type Run } from "./pipes/network";
 import { Traffic } from "./pipes/traffic";
-import type { Resource } from "./resources";
+import { entriesOf, type Resource, type Some } from "./resources";
 
 const A_MINUTE = 60;
 /** the ore deposits of the first world */
@@ -18,35 +18,41 @@ const ofCinder = (kind: string) => cinder.spots.filter((spot) => spot.kind === k
 
 /** How long it takes someone quick to place a building and its pipes, and as long again to find the next deposit. A guess. */
 const BUILDING = 20;
-type Step = { id: Structure["id"]; travel: number };
-const near = (id: Step["id"]): Step => ({ id, travel: 0 });
-const far = (id: Step["id"], travel = 1): Step => ({ id, travel });
-/** Someone who builds out Prism, then Cinder, and then goes on to the sun. */
+/** `adds` is what comes in each second once it stands, and what goes out for good when it is less than nothing. */
+type Step = { id: Structure["id"]; travel: number; adds: Some };
+const near = (id: Step["id"], adds: Some = {}): Step => ({ id, travel: 0, adds });
+const far = (id: Step["id"], travel = 1): Step => ({ id, travel, adds: {} });
+const repeat = (times: number, steps: (i: number) => Step[]) =>
+  Array.from({ length: times }, (_, i) => steps(i)).flat();
+const DENSE = { dense: 1 / MIXING };
+const FILTERS = 3;
+/** Someone who builds out Prism and Cinder, brings a filter to every world with a bolt for each, and then goes to the sun. */
 const PLAY: Step[] = [
-  ...[near("mixer"), near("drill"), near("drill"), near("teleporter")],
-  ...Array.from({ length: PRISM / 2 - 1 }, () => [far("drill"), far("drill"), near("mixer")]).flat(),
-  ...Array.from({ length: ofCinder("volcano") }, (_, i) => [
+  ...[near("mixer"), near("drill"), near("drill"), near("teleporter", DENSE)],
+  ...repeat(PRISM / 2 - 1, () => [far("drill"), far("drill"), near("mixer", DENSE)]),
+  ...repeat(ofCinder("volcano"), (i) => [
     far("drill", i ? 1 : 2),
-    ...[near("extractor"), near("mixer"), near("teleporter")],
-  ]).flat(),
-  ...[near("filter"), near("station"), far("solar", 2)],
+    ...[near("extractor"), near("mixer"), near("teleporter", { obsidian: 1 / MIXING })],
+  ]),
+  ...repeat(FILTERS, (i) => [
+    ...[far("harvester", 2), near("harvester"), near("mixer", { dense: -4 / CUBING })],
+    ...(i ? [] : [near("station")]),
+    ...(i < 2 ? [far("station", 2)] : []),
+    near("filter"),
+  ]),
+  far("solar", 2),
 ];
 /** The longest time that this player has nothing to do but wait, in seconds. */
 function longestIdle() {
   const bag = { dense: 0, obsidian: 0, ...START } as Record<Resource, number>;
-  const stand = { drill: 0, mixer: 0, teleporter: 0 } as Record<Step["id"], number>;
+  const flow = { dense: 0, obsidian: 0 } as Record<Resource, number>;
   const pass = (seconds: number) => {
-    const pairs = Math.max(0, stand.teleporter - 1);
-    const drills = Math.min(stand.drill, PRISM);
-    const mixers = Math.min(stand.mixer, PRISM / 2);
-    const most = Math.min(drills / DIGGING / 2, mixers / MIXING);
-    bag.dense += stand.teleporter ? most * seconds : 0;
-    bag.obsidian += (pairs * seconds) / DIGGING;
+    for (const [resource] of entriesOf(flow)) bag[resource] += flow[resource] * seconds;
   };
   let longest = 0;
-  for (const { id, travel } of PLAY) {
+  for (const { id, travel, adds } of PLAY) {
     pass(travel * BUILDING);
-    const cost = Object.entries(COSTS[id]) as [Resource, number][];
+    const cost = entriesOf(COSTS[id]);
     let idle = 0;
     for (; cost.some(([resource, count]) => bag[resource] < count); idle++) {
       if (idle > 60 * A_MINUTE) throw new Error(`never enough for the ${id}`);
@@ -55,7 +61,7 @@ function longestIdle() {
     longest = Math.max(longest, idle);
     for (const [resource, count] of cost) bag[resource] -= count;
     pass(BUILDING);
-    stand[id] = (stand[id] ?? 0) + 1;
+    for (const [resource, count] of entriesOf(adds)) flow[resource] += count;
   }
   return longest;
 }
@@ -71,6 +77,10 @@ test("every volcano has a deposit, so that dense ore keeps coming from the first
 
 test("someone who builds out every world never waits for a minute", () => {
   expect(longestIdle()).toBeLessThan(A_MINUTE);
+});
+
+test("one bolt keeps a universe filter running", () => {
+  expect(FILTERING).toBeGreaterThan(Math.max(CUBING, CHARGING));
 });
 
 type Feed = [gives: Resource, every: number];

@@ -136,6 +136,17 @@ export class Player {
       .addScaledVector(way, 0.6 / way.length());
     return (planet.ground.radiusAt(ahead) - (at.length() - EYE)) / 0.6;
   }
+  /** Turns `way` along the foot of a cliff that it runs into. Returns how steep it is that way. */
+  private slide(planet: Planet, at: THREE.Vector3, way: THREE.Vector3) {
+    const slope = this.slope(planet, at, way);
+    if (slope < CLIFF) return slope;
+    const ahead = vec()
+      .copy(at)
+      .addScaledVector(way, 0.6 / way.length());
+    const down = flatten(planet.ground.normalAt(ahead), this.up).normalize();
+    way.addScaledVector(down, Math.max(0, -way.dot(down)));
+    return way.length() > 0.1 ? this.slope(planet, at, way) : 0;
+  }
 
   /** Pushes `at` (your eyes, from the middle of the planet) out of solid things, and returns the height of what is under your feet. */
   private bump(planet: Planet, at: THREE.Vector3, dt: number, push = true) {
@@ -260,7 +271,7 @@ export class Player {
 
   private walk(dt: number, planet: Planet, at: THREE.Vector3, wanted: THREE.Vector3, rise: number) {
     if (wanted.length() > 0.1) {
-      const slope = this.slope(planet, at, wanted);
+      const slope = this.slide(planet, at, wanted);
       if (slope > 0) wanted.multiplyScalar(clamp(1 - (slope - CLIFF) * 3, 0, 1) / Math.sqrt(1 + slope * slope));
     }
     flatten(this.velocity.lerp(wanted, ease(11, dt)), this.up);
@@ -278,7 +289,7 @@ export class Player {
     if (rise <= 0) this.jumped = false;
     const climb = velocity.dot(up);
     flatten(velocity, up).lerp(wanted, ease(wanted.lengthSq() ? 4 : 0.8, dt));
-    if (velocity.length() > 0.5 && high < 1.2 && this.slope(planet, at, velocity) > CLIFF) velocity.set(0, 0, 0); // bumped into a cliff
+    if (velocity.length() > 0.5 && high < 1.2 && this.slide(planet, at, velocity) > CLIFF) velocity.set(0, 0, 0); // bumped into a cliff
     velocity.addScaledVector(up, Math.max(climb - GRAVITY * dt, -26));
     if (rise > 0 && (this.air > 0.2 || !this.jumped)) {
       this.flying = this.did.fly = true;

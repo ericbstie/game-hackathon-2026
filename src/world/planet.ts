@@ -139,7 +139,7 @@ export class Planet {
     );
     for (const { model, slab } of slate?.laid ?? []) planet.show(model, slab.position, slab.turn, 45, slab.reach);
     if (whale) {
-      planet.show(whale.model, whale.rock.position, whale.rock.turn, 70, whale.rock.reach);
+      planet.show(whale.model, whale.rock.position, whale.rock.turn, 90, whale.rock.reach);
       planet.moving.push(whale);
     }
     await Promise.all(

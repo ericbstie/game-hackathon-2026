@@ -177,7 +177,7 @@ export class Buildings {
 }
 
 function sourceOf({ structure, machine }: Building): Source | undefined {
-  if (isTank(machine)) return machine;
+  if (machine instanceof Mixer || machine instanceof Store) return machine;
   const { gives, every } = structure;
   const draw = () => machine instanceof Engine && machine.stroke();
   return gives && { offers: () => [gives], every, draw };

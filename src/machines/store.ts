@@ -4,7 +4,7 @@ import { vec } from "../math";
 import { type Resource, RESOURCES } from "../resources";
 import { playAt } from "../sound";
 import { Hold, holdWindow } from "./hold";
-import { FULL, TAKES, type Tank } from "./machine";
+import { FULL, type Source, TAKES, type Tank } from "./machine";
 
 /** lumps it holds */
 const SPACE = 240;
@@ -13,7 +13,7 @@ export function fitStore(model: THREE.Object3D) {
   model.add(holdWindow());
 }
 
-export class Store implements Tank {
+export class Store implements Tank, Source {
   eaten = 0;
   readonly sieves = { in: new Set<Resource>(), out: new Set<Resource>() };
   readonly space = SPACE;

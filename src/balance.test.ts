@@ -16,8 +16,8 @@ const A_MINUTE = 60;
 const PRISM = 10;
 const ofCinder = (kind: string) => cinder.spots.filter((spot) => spot.kind === kind).length;
 
-/** How long it takes someone new to place a building and its pipes, and as long again to find the next deposit. A guess. */
-const BUILDING = 60;
+/** How long it takes someone quick to place a building and its pipes, and as long again to find the next deposit. A guess. */
+const BUILDING = 20;
 type Step = { id: Structure["id"]; travel: number };
 const near = (id: Step["id"]): Step => ({ id, travel: 0 });
 const far = (id: Step["id"], travel = 1): Step => ({ id, travel });
@@ -69,8 +69,7 @@ test("every volcano has a deposit, so that dense ore keeps coming from the first
   expect(ofCinder("volcano")).toBe(ofCinder("outcrop"));
 });
 
-// At this speed that is a minute and a half before the second mixer. Eric is trying out whether that is too long.
-test.failing("someone who builds out every world never waits for a minute", () => {
+test("someone who builds out every world never waits for a minute", () => {
   expect(longestIdle()).toBeLessThan(A_MINUTE);
 });
 

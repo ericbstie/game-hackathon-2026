@@ -35,6 +35,8 @@ import { World } from "./world/world";
 const REACH = 8.5;
 /** how high above a planet you still stand on it */
 const GROUNDED = 3;
+/** while a mixer or a storage tank is open */
+const NO_KEYS = new Set<string>();
 const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export class Game {
@@ -145,10 +147,9 @@ export class Game {
   update(dt: number) {
     this.time += dt;
     const { player, camera, builder } = this;
-    const isMoving = this.isPlaying && !this.inventory.isOpen;
     this.world.move(dt);
     player.ride();
-    if (isMoving) player.update(dt, this.keys);
+    if (this.isPlaying) player.update(dt, this.inventory.isOpen ? NO_KEYS : this.keys);
     player.aim(camera, isStill);
     listenFrom(camera.position);
     this.world.update(this.time, camera.position);
@@ -158,7 +159,7 @@ export class Game {
     builder.note = this.inventory.isOpen ? "" : this.describe(tank);
     builder.update(
       dt,
-      isMoving ? { moved: player.moved, turned: player.swing } : { moved: 0, turned: new THREE.Vector2() },
+      this.isPlaying ? { moved: player.moved, turned: player.swing } : { moved: 0, turned: new THREE.Vector2() },
     );
     this.buildings.update(dt, camera.position);
     this.meet();

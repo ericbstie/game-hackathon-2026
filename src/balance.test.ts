@@ -13,7 +13,7 @@ import type { Resource } from "./resources";
 
 const A_MINUTE = 60;
 /** the ore deposits of the first world */
-const PRISM = 5;
+const PRISM = 10;
 const ofCinder = (kind: string) => cinder.spots.filter((spot) => spot.kind === kind).length;
 
 /** How long it takes someone new to place a building and its pipes, and as long again to find the next deposit. A guess. */
@@ -24,7 +24,7 @@ const far = (id: Step["id"], travel = 1): Step => ({ id, travel });
 /** Someone who builds out Prism, then Cinder, and then goes on to the sun. */
 const PLAY: Step[] = [
   ...[near("mixer"), near("drill"), near("drill"), near("teleporter")],
-  ...[far("drill"), far("drill"), near("mixer"), far("drill"), near("mixer")],
+  ...Array.from({ length: PRISM / 2 - 1 }, () => [far("drill"), far("drill"), near("mixer")]).flat(),
   ...Array.from({ length: ofCinder("volcano") }, (_, i) => [
     far("drill", i ? 1 : 2),
     ...[near("extractor"), near("mixer"), near("teleporter")],
@@ -38,7 +38,7 @@ function longestIdle() {
   const pass = (seconds: number) => {
     const pairs = Math.max(0, stand.teleporter - 1);
     const drills = Math.min(stand.drill, PRISM);
-    const mixers = Math.min(stand.mixer, Math.ceil(PRISM / 2));
+    const mixers = Math.min(stand.mixer, PRISM / 2);
     const most = Math.min(drills / DIGGING / 2, mixers / MIXING);
     bag.dense += stand.teleporter ? most * seconds : 0;
     bag.obsidian += (pairs * seconds) / DIGGING;
@@ -69,7 +69,7 @@ test("every volcano has a deposit, so that dense ore keeps coming from the first
   expect(ofCinder("volcano")).toBe(ofCinder("outcrop"));
 });
 
-// At this speed that is more than four minutes before the filter. Eric is trying out whether that is too long.
+// At this speed that is a minute and a half before the second mixer. Eric is trying out whether that is too long.
 test.failing("someone who builds out every world never waits for a minute", () => {
   expect(longestIdle()).toBeLessThan(A_MINUTE);
 });

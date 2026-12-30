@@ -2,15 +2,15 @@
 import type { Structure } from "./building/structures";
 import type { Some } from "./resources";
 
-export const START: Some = { dense: 75 };
+export const START: Some = { dense: 150 };
 
 /** You get all of it back when you remove it. */
 export const COSTS: Record<Structure["id"], Some> = {
-  drill: { dense: 6 },
+  drill: { dense: 20 },
   fastdrill: { dense: 45, obsidian: 25 },
   mixer: { dense: 45 },
-  teleporter: { dense: 3 },
-  store: { dense: 15 },
+  teleporter: { dense: 20 },
+  store: { dense: 20 },
   extractor: { dense: 40 },
   turbine: { dense: 40 },
   filter: { dense: 300, obsidian: 150 },

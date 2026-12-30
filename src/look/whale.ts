@@ -78,7 +78,8 @@ function stoneMaterial(strokes: THREE.Texture, lamps: Lamps) {
           vec3 red=mix(vec3(.42,.02,.07),vec3(1.,.17,.03),smoothstep(.12,.55,hot));
           float patch_=smoothstep(.60,.66,edge+hot*.55), bright=smoothstep(.86,.91,edge+hot*.55);
           outgoingLight=mix(outgoingLight,outgoingLight*vec3(.55,.30,.34),glow);
-          outgoingLight+=red*glow*(.05+.42*patch_)+vec3(1.,.42,.10)*glow*bright*.5+vec3(1.,.55,.22)*worn*glow*.5+vec3(1.,.25,.05)*crack*smoothstep(.02,.35,hot)*.55; }
+          vec3 warmth=red*glow*(.05+.42*patch_)+vec3(1.,.42,.10)*glow*bright*.5+vec3(1.,.55,.22)*worn*glow*.5+vec3(1.,.25,.05)*crack*smoothstep(.02,.35,hot)*.55;
+          outgoingLight+=warmth; totalEmissiveRadiance+=warmth; }
         #include <opaque_fragment>`,
       );
   };

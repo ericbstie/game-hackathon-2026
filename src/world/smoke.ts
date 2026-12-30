@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { hazeMaterial } from "../look/daylight";
 import { brushDab } from "../look/paint";
 import { vec } from "../math";
 
@@ -28,9 +29,7 @@ export class Smoke {
     this.reset();
     dab ??= brushDab(["#ffffff", "#e4d4e4", "#c4b4cc", "#fff4e8"], 0.34);
     this.puffs = Array.from({ length: this.kind.puffs }, (_, i) => {
-      const puff = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: dab!, color: this.kind.colour, transparent: true, depthWrite: false }),
-      );
+      const puff = new THREE.Sprite(hazeMaterial({ map: dab!, color: this.kind.colour }));
       puff.renderOrder = 4;
       this.group.add(puff);
       return { puff, phase: i / this.kind.puffs };

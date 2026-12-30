@@ -11,13 +11,14 @@ import { Dust, Stardust } from "./effects";
 import { Hud } from "./hud";
 import { Inventory } from "./inventory";
 import { markForRemoval } from "./look/hologram";
+import { letIn, NIGHT_SKY } from "./look/daylight";
 import { lightFrom, updateInk } from "./look/paint";
 import { Filter } from "./machines/filter";
 import { isTank } from "./machines/machine";
 import { Mixer } from "./machines/mixer";
 import { SolarStation } from "./machines/solar";
 import { Station } from "./machines/station";
-import { smoothstep, vec } from "./math";
+import { lerp, smoothstep, vec } from "./math";
 import { lineThrough } from "./pipes/line";
 import { LivePipe } from "./pipes/paint";
 import { loadPipeKit, Shape } from "./pipes/shape";
@@ -33,6 +34,8 @@ import { World } from "./world/world";
 
 /** how close by a tank opens, and how far off a building says what it is doing, in metres */
 const REACH = 8.5;
+/** how far beside the grip of a lever you can look, in metres */
+const LEVER = 1.2;
 /** how high above a planet you still stand on it */
 const GROUNDED = 3;
 /** while a mixer or a storage tank is open */
@@ -155,7 +158,13 @@ export class Game {
     this.world.update(this.time, camera.position);
     this.world.sphere.update(dt, camera.position);
     const tank = this.tankInReach();
-    builder.key = tank && !this.inventory.isOpen ? "<kbd>E</kbd> Open" : "";
+    builder.key = this.inventory.isOpen
+      ? ""
+      : this.leverInReach()
+        ? "<kbd>E</kbd> Pull"
+        : tank
+          ? "<kbd>E</kbd> Open"
+          : "";
     builder.note = this.inventory.isOpen ? "" : this.describe(tank);
     builder.update(
       dt,
@@ -180,8 +189,11 @@ export class Game {
   }
   draw() {
     const { renderer } = this.screen;
+    const { sphere, planets } = this.world;
     updateInk(this.time, this.camera, innerHeight);
     lightFrom(SUN_AT, this.camera);
+    const day = letIn((point) => sphere.sunAt(point), planets, this.camera);
+    this.scene.backgroundIntensity = lerp(NIGHT_SKY, 1, day);
     renderer.render(this.scene, this.camera);
     lightFrom(null, this.camera);
     this.hand.render(renderer);
@@ -191,13 +203,24 @@ export class Game {
     const { story, bag, buildings, player, world } = this;
     story.update(bag, buildings, player.high < GROUNDED ? world.nearest(player.position) : undefined);
   }
-  /** Opens the mixing chamber or the storage tank in front of you. */
-  openTank() {
-    const { machine, structure } = this.tankInReach() ?? {};
-    if (!structure || !isTank(machine)) return;
+  /** Pulls the lever in front of you, or opens the mixing chamber or the storage tank there. */
+  interact() {
+    const lever = this.leverInReach();
+    if (lever) return lever.pull();
+    const tank = this.tankInReach();
+    if (!tank || !isTank(tank.machine)) return;
     this.builder.release();
     this.builder.closeCircle();
-    this.inventory.open(structure.name, machine);
+    this.inventory.open(tank.structure.name, tank.machine);
+  }
+  private leverInReach() {
+    const to = vec();
+    for (const { machine } of this.buildings.all) {
+      if (!(machine instanceof SolarStation) || !machine.canPull) continue;
+      const far = to.subVectors(machine.lever, this.camera.position).length();
+      if (far < REACH && to.angleTo(this.player.look) < Math.atan(LEVER / far)) return machine;
+    }
+    return null;
   }
   private tankInReach() {
     return this.nearestAimed(REACH, ({ machine, structure: { heights, scale, girth } }) =>

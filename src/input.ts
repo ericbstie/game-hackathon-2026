@@ -157,7 +157,7 @@ export class Input {
     else if (code === "KeyB") builder.toggleCircle();
     else if (code === "KeyX" || code === "KeyQ") builder.setTool(null);
     else if (code === "KeyE") {
-      game.openTank();
+      game.interact();
       // you need the mouse to choose something
       if (inventory.isOpen) document.exitPointerLock();
     }

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { hazeMaterial } from "./look/daylight";
 import { brushDab } from "./look/paint";
 import { ease, flatten, smoothstep, TAU, vec } from "./math";
 
@@ -10,7 +11,7 @@ export class Dust {
   constructor(scene: THREE.Scene, count = 90) {
     const map = brushDab(["#fff3e2", "#e6d2d2", "#c7b2c4", "#fbe6cf"], 0.34);
     this.puffs = Array.from({ length: count }, () => {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
+      const sprite = new THREE.Sprite(hazeMaterial({ map }));
       sprite.visible = false;
       sprite.renderOrder = 5;
       scene.add(sprite);

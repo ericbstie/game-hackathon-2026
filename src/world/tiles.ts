@@ -79,9 +79,9 @@ export class Tiles {
     this.tint = clear.blendColor;
     this.shafts = new THREE.Mesh(this.makeShafts(), this.makeLight(true));
     this.glass = new THREE.Group().add(
-      new THREE.Mesh(this.makePetals(0), clear),
+      new THREE.Mesh(this.makePetals(PANE, 0), clear),
       new THREE.Mesh(this.makeRims(), this.makeGlass("RIM")),
-      new THREE.Mesh(this.makePetals(SINK), this.makeGlass("PLATE")),
+      new THREE.Mesh(this.makePetals(0, SINK), this.makeGlass("PLATE")),
       this.shafts,
     );
     this.glass.position.copy(SUN_AT);
@@ -160,8 +160,9 @@ export class Tiles {
     if (dark.value === 1 && on.value === NEVER) on.value = time.value;
     if (lens) station.value.subVectors(lens, SUN_AT).normalize();
     // you only see the light fall through once there is little of it left
-    this.shafts.visible = this.isShutting && dark.value > 0.5 && dark.value < 1;
-    this.shafts.material.uniforms.bright!.value = smoothstep(dark.value, 0.5, 0.98);
+    const open = this.cells.length * (1 - dark.value);
+    this.shafts.visible = this.isShutting && dark.value > 0.6 && open > 0;
+    this.shafts.material.uniforms.bright!.value = smoothstep(dark.value, 0.6, 0.9) * Math.min(1, 6 / open);
     this.rays.visible = !!lens && !this.isGoing && this.open.size > 0;
     if (this.rays.visible) this.shine(lens!);
     for (const cell of this.open) {
@@ -269,10 +270,10 @@ export class Tiles {
     geometry.boundingSphere = new THREE.Sphere(vec(), this.radius * 1.2);
     return geometry;
   }
-  /** `sink` is how deep in the sphere the petals meet. */
-  private makePetals(sink: number) {
+  /** `inset` is how far from the seams they start, and `sink` how deep in the sphere they meet. */
+  private makePetals(inset: number, sink: number) {
     return this.makeGeometry((cell, point) => {
-      const ring = this.ring(cell, PANE);
+      const ring = this.ring(cell, inset);
       const tip = this.centre(cell.corners).addScaledVector(cell.middle, -sink);
       const n = ring.length;
       ring.forEach((a, i) => {
@@ -401,12 +402,12 @@ export class Tiles {
             vec3 c=mix(vec3(.030,.034,.095),vec3(.075,.085,.185),smoothstep(.38,.42,t)); c=mix(c,vec3(.15,.19,.31),smoothstep(.74,.78,t));
             float rib=abs(fract(at.y/2.7+.12*s)-.5)*2.7; c*=1.-.55*ink(rib,.07); c+=vec3(.05,.08,.12)*ink(abs(rib-.22),.05);
             c+=vec3(.07,.11,.15)*ink(crease,.10);
-            c*=mix(1.,.16,dark);
+            c*=mix(1.,.08,dark);
             // light squeezes through where they meet, and cools down
             float hot=exp(-crease*mix(.35,2.6,shut))*exp(-since_*2.4)*step(.02,side);
             c+=fire(.15+.75*hot)*smoothstep(.12,.5,hot);
             if(dot(up,look)<0.) c=fire(.42+.5*s+.25*ahead)*.9;
-            c+=vec3(.12,.85,.80)*power(mid)*(.05+.9*ink(crease,.10));
+            c+=vec3(.12,.85,.80)*power(mid)*(.03+.6*ink(crease,.10));
             gl_FragColor=vec4(c,1.);
             #include <colorspace_fragment>
           #elif defined(RIM)
@@ -420,9 +421,9 @@ export class Tiles {
             c=mix(c,vec3(.10,.30,.42),.8*ink(edge,.045));
             c=mix(c,vec3(1.),min(1.,young*.6+lit*.8+tip));
             // shut, it is dark metal, which stays hot for a moment
-            vec3 metal=mix(vec3(.16,.19,.32),vec3(.36,.45,.60),step(.45,ahead+.9*s))*(1.-.6*ink(edge,.045))*mix(1.,.40,dark);
+            vec3 metal=mix(vec3(.16,.19,.32),vec3(.36,.45,.60),step(.45,ahead+.9*s))*(1.-.6*ink(edge,.045))*mix(1.,.26,dark);
             float hot=exp(-since_*1.7)*smoothstep(.6,1.,shut); metal=mix(metal,sqrt(fire(.35+.5*hot+.4*s)),hot*.85);
-            metal=mix(metal,vec3(.55,1.,.95),min(1.,power(mid)*.8+lit*.6*shut));
+            metal=mix(metal,vec3(.55,1.,.95),min(1.,power(mid)*.6+lit*.6*shut));
             c=mix(c,metal,smoothstep(.35,.9,shut));
             gl_FragColor=vec4(c*c,mix(mix(.66,.95,min(1.,tip+young*.6+lit*.5)),1.,smoothstep(.35,.9,shut))*show);
             #include <colorspace_fragment>
@@ -457,7 +458,7 @@ export class Tiles {
           gl_Position=open>0.?projectionMatrix*modelViewMatrix*vec4(p,1.):vec4(2.,2.,2.,1.); }`,
         fragmentShader: `uniform float bright, time; varying vec3 f; varying float open; ${NOISE}
         void main(){ float streak=n3(vec3(f.y*5.+f.z*3.,f.x*1.4-time*.25,f.z)), out_=1.-f.x;
-          gl_FragColor=vec4(vec3(1.,.66,.30)*bright*open*out_*out_*(.10+.22*smoothstep(.45,.62,streak)),1.);
+          gl_FragColor=vec4(vec3(1.,.42,.10)*bright*open*out_*out_*(gl_FrontFacing?1.:.2)*(.05+.17*smoothstep(.45,.62,streak)),1.);
           #include <colorspace_fragment>
         }`,
       });

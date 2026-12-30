@@ -42,10 +42,11 @@ def main(name):
     ]
     file["heights"] = base64.b64encode(zlib.compress(packed, 9)).decode()
     (OUT / f"{name}.json").write_text(json.dumps(file, separators=(",", ":")))
-    pictures, tile = atlas(planet), planet.TILE
-    save(f"{name}_base.jpg", pictures[..., COLOUR], 86)
-    save(f"{name}_normal.jpg", pictures[..., NORMAL], 84, (tile * 9 // 4, tile * 3 // 2))
-    save(f"{name}_glow.jpg", pictures[..., GLOW], 80, (tile * 3 // 2, tile))
+    if hasattr(planet, "paint"):
+        pictures, tile = atlas(planet), planet.TILE
+        save(f"{name}_base.jpg", pictures[..., COLOUR], 86)
+        save(f"{name}_normal.jpg", pictures[..., NORMAL], 84, (tile * 9 // 4, tile * 3 // 2))
+        save(f"{name}_glow.jpg", pictures[..., GLOW], 80, (tile * 3 // 2, tile))
     save("strokes.jpg", close_up(), 88)
 
 

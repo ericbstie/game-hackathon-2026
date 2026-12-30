@@ -1,7 +1,6 @@
 // The universe filter at work: what arrives lights up the holes in its blades, from the bottom to the tips, and it burns
 // that down again.
 import * as THREE from "three";
-import { BURNING } from "../balance";
 import type { Dust } from "../effects";
 import { asExtra } from "../look/paint";
 import { ease, smoothstep, vec } from "../math";
@@ -37,6 +36,8 @@ const LOWEST = Math.min(...HOLES.map((hole) => hole.y));
 const heightOf = ({ y, top }: (typeof HOLES)[number]) => (y - LOWEST) / (top - 0.3 - LOWEST);
 
 const ROOM = 12;
+/** the share of it that burns each second: three machines, each sending a lump every 2.4 seconds, keep it full */
+const THIRST = 1.25 / ROOM;
 const GLOW = new THREE.Color("#5cf0dc");
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -120,7 +121,7 @@ export class Filter implements Machine {
 
   update(dt: number, eye: THREE.Vector3) {
     this.time += dt;
-    this.tank -= (this.tank / ROOM) * BURNING * dt;
+    this.tank -= this.tank * THIRST * dt;
     if (this.tank < 0.05) this.tank = 0;
     this.level += (Math.min(1, (this.tank / ROOM) * 1.06) - this.level) * ease(3, dt);
     for (const pulse of this.pulses) pulse.up += dt / 1.25;

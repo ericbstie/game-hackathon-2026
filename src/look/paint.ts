@@ -104,7 +104,7 @@ vec3 pearl(float t){ const vec3 rose=vec3(.90,.42,.62), lilac=vec3(.46,.34,1.), 
   t=fract(t)*4.; vec3 c=mix(rose,lilac,smoothstep(.2,.7,t)); c=mix(c,mint,smoothstep(1.2,1.7,t)); c=mix(c,night,smoothstep(2.2,2.7,t));
   return mix(c,rose,smoothstep(3.3,3.8,t)); }
 void shimmer(inout vec3 light, float edge, vec3 at, vec3 soft, vec3 normal, vec3 toEye){
-  const vec3 lamp=vec3(-.420,.700,.578); vec3 n=normalize(mix(soft,normal,.45)); float rough=n3(at*vec3(26.,7.,26.))-.5;
+  const vec3 lamp=vec3(-.420,.700,.578); vec3 n=normalize(mix(soft,normal,.45)); float grain=1.-smoothstep(.35,1.1,26.*length(fwidth(at))), rough=grain*(n3(at*vec3(26.,7.,26.))-.5);
   float s=dot(n,normalize(toEye+lamp))+.05*rough, facing=saturate(dot(n,toEye)), layers=dot(at,vec3(.35,.8,.25))+.55*n3(at*1.7);
   vec3 shown=pearl(.95*s+.5*soft.y-.45*soft.x+.36*layers+.05*rough);
   // in steps: black, then deep violet, and pale colours only where it faces the light

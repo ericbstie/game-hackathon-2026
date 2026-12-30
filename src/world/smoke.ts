@@ -3,7 +3,7 @@ import { brushDab } from "../look/paint";
 import { vec } from "../math";
 
 const KINDS = {
-  volcano: { puffs: 14, rise: 18, size: 8, pace: 0.06, colour: "#d8a8a8", high: 0.5 },
+  volcano: { puffs: 24, rise: 46, size: 11, pace: 0.03, colour: "#d8a8a8", high: 0.5 },
   geyser: { puffs: 8, rise: 5, size: 1.8, pace: 0.18, colour: "#f4f0ff", high: 0.4 },
 };
 const WIND = vec(0.7, 0.1, 0.7);
@@ -54,7 +54,7 @@ export class Smoke {
         .addScaledVector(this.up, age * rise)
         .addScaledVector(WIND, age * age * rise * 0.22 + Math.sin(age * 9 + phase * 20) * this.size * 0.12);
       puff.scale.setScalar(this.size * (0.35 + age));
-      puff.material.opacity = Math.min(age * 6, 1) * (1 - age) * 0.8;
+      puff.material.opacity = Math.min(age * 6, 1) * (1 - age * age) * 0.75;
       puff.material.rotation = phase * 9 + age;
     }
   }

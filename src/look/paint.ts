@@ -86,6 +86,9 @@ function toon(shader: Shader, bands: Bands, edge: number, gloss?: THREE.Texture)
     );
 }
 
+/** The light on the ground, for materials that bring their own colour. */
+export const groundPaint = (shader: Shader, edge = 0.25) => toon(shader, GROUND, edge);
+
 /** Paint for models. */
 export function paintMaterial({ map, normalMap, gloss }: Pack, edge = 0.55) {
   const material = new THREE.MeshToonMaterial({ map, normalMap });
@@ -98,7 +101,7 @@ export function paintMaterial({ map, normalMap, gloss }: Pack, edge = 0.55) {
 export function groundMaterial(parameters: THREE.MeshToonMaterialParameters, strokes: THREE.Texture) {
   const material = new THREE.MeshToonMaterial(parameters);
   material.onBeforeCompile = (shader) => {
-    toon(shader, GROUND, 0.25);
+    groundPaint(shader);
     shader.uniforms.strokes = { value: strokes };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 at, out_;")
@@ -132,8 +135,8 @@ export function updateInk(time: number, camera: THREE.PerspectiveCamera, pixels:
 }
 
 /** The ink line: the back of the model pushed outwards. Its width wanders, and it breaks here and there. */
-export function inkMaterial(map: THREE.Texture) {
-  const material = new THREE.MeshBasicMaterial({ map, side: THREE.BackSide });
+export function inkMaterial(map?: THREE.Texture) {
+  const material = new THREE.MeshBasicMaterial({ side: THREE.BackSide, ...(map ? { map } : { color: "#4a5068" }) });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, ink);
     shader.vertexShader = shader.vertexShader
@@ -151,7 +154,7 @@ export function inkMaterial(map: THREE.Texture) {
         "if(wander<.50) discard; outgoingLight=diffuseColor.rgb*.10+vec3(.013,.006,.022);\n#include <opaque_fragment>",
       );
   };
-  material.customProgramCacheKey = () => "ink";
+  material.customProgramCacheKey = () => (map ? "ink" : "plain ink");
   return material;
 }
 

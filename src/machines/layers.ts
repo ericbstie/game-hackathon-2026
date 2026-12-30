@@ -19,7 +19,9 @@ export class Layers {
     vec3 hueAt(int k, vec3 q){ vec3 c=hues[k]; float a=n3(q*3.6+20.), b=n3(q*vec3(7.,7.,9.)+40.);
       if(k==${RESOURCES.indexOf("magma")}){ // cracks of light, and crust that drifts on it
         c=mix(c,vec3(1.,.60,.10),1.-smoothstep(.035,.075,abs(a-.5))); return mix(c,vec3(.075,.018,.040),smoothstep(.63,.655,a+.10*(b-.5))); }
-      if(k==${RESOURCES.indexOf("ore")}) return mix(c,vec3(.80,1.,.94),smoothstep(.76,.79,b)); // grains that sparkle
+      if(k==${RESOURCES.indexOf("ore")}){ // splinters of glass, each in a colour of the rainbow
+        vec3 split=.5+.5*cos(6.2832*(floor((a*2.6+b*.8)*11.)/11.+vec3(0.,.33,.67))); return mix(mix(c*.86,split,.62*smoothstep(.40,.46,b)),vec3(1.),smoothstep(.66,.69,b)); }
+      if(k==${RESOURCES.indexOf("dense")}) return mix(mix(c,c*.45,smoothstep(.50,.53,a)),vec3(.50,.82,1.),(1.-smoothstep(.012,.030,abs(n3(q*vec3(2.6,2.6,2.)+80.)-.5)))*step(.45,b)); // blocks with lit edges
       if(k==${RESOURCES.indexOf("obsidian")}) return mix(c,vec3(.52,.36,1.),(1.-smoothstep(.015,.035,abs(n3(q*vec3(3.,3.,1.6)+60.)-.5)))*step(.52,b)); // light on edges of glass
       return mix(c,vec3(1.,.96,1.),.6*smoothstep(.56,.62,a)); }`;
 

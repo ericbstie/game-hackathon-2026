@@ -42,8 +42,21 @@ dir = "art"
 tools = { "pypi:uv" = "0.14.0" }
 run = "uv run marble.py"
 
+[tasks.art-glass]
+description = "Model what is made of glass: the ore deposit, ore and dense ore"
+depends = ["install"]
+dir = "art"
+tools = { "pypi:uv" = "0.14.0" }
+run = "uv run glass.py"
+
 [tasks.art-sky]
 description = "Paint the universe around it"
 dir = "art"
 tools = { "pypi:uv" = "0.14.0" }
 run = "uv run sky.py"
+
+[tasks.art-ui]
+description = "Paint what the menus and the rest of the interface are made of"
+dir = "art"
+tools = { "pypi:uv" = "0.14.0" }
+run = "uv run ui.py"

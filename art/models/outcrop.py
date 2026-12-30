@@ -1,4 +1,4 @@
-"""An ore deposit."""
+"""The mound that ore grows from where the ground is dark. Its crystals are glass: art/glass.py."""
 
 from kit import *
 
@@ -17,23 +17,4 @@ def chipped(p):
     return smooth_max(mound(p) + 0.025 * np.abs(noise(p, 4, 2)), -0.06 - p[:, Y], 0.02)
 
 
-gems = crystals(
-    [
-        ((0, 0.34, 0), 0.50, 0.15, (0.06, 1, 0.05)),
-        ((0.24, 0.24, 0.08), 0.34, 0.095, (0.6, 1, 0.1)),
-        ((-0.24, 0.22, 0.12), 0.30, 0.09, (-0.7, 1, 0.3)),
-        ((-0.05, 0.22, -0.27), 0.32, 0.085, (-0.1, 1, -0.7)),
-        ((0.12, 0.18, 0.30), 0.22, 0.065, (0.3, 1, 0.8)),
-    ]
-)
-small = crystals(
-    [
-        ((0.68, 0.16, -0.22), 0.16, 0.05, (0.4, 1, -0.3)),
-        ((-0.66, 0.18, 0.34), 0.14, 0.045, (-0.5, 1, 0.4)),
-        ((0.42, 0.17, 0.50), 0.11, 0.038, (0.2, 1, 0.5)),
-    ]
-)
-
 model.part("rock", chipped, "grey_stone", 2230, 0.014)
-model.part("gems", gems, "crystal", 1360, 0.007)
-model.part("small gems", small, "crystal", 430, 0.006)

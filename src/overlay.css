@@ -32,13 +32,15 @@
   pointer-events: none;
 }
 .bag li {
+  --paint: var(--night);
+  --dab: var(--patch);
   display: grid;
   justify-items: center;
-  width: 52px;
-  text-shadow:
-    0 1px 3px var(--night),
-    0 0 6px var(--night),
-    0 0 10px var(--night);
+  width: 60px;
+  padding-bottom: 5px;
+}
+.bag li::before {
+  top: 20px;
 }
 .bag img {
   order: 1;
@@ -53,6 +55,8 @@
   display: none;
 }
 .bag i {
+  --paint: var(--night);
+  --dab: var(--key);
   height: 24px;
   font: 900 21px/1 var(--title);
 }

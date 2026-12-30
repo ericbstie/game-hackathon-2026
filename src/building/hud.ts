@@ -33,6 +33,10 @@ export class BuildHud {
   setTool(tool: Tool | null) {
     this.slots.forEach((element, i) => element.classList.toggle("on", TOOLS[i] === tool));
   }
+  /** There is something new behind it. */
+  glow(tool: Tool, isOn: boolean) {
+    this.slots[TOOLS.indexOf(tool)]!.classList.toggle("fresh", isOn);
+  }
   /** `words` is HTML. */
   say(words: string, state: State) {
     if (words !== this.shown) this.words.innerHTML = this.shown = words;

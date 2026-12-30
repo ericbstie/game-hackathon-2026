@@ -58,11 +58,14 @@ the whale when you land, and also from the first world."""
 WHALE_APART, WHALE_WAY = 37, 2.44
 WHALE = np.cos(WHALE_WAY) * EAST[0] + np.sin(WHALE_WAY) * NORTH[0]
 WHALE = unit(np.cos(WHALE_APART / RADIUS) * VOLCANOES[0] + np.sin(WHALE_APART / RADIUS) * WHALE).astype(F)
-"""Room for a space station and a universe filter."""
+"""Room for a space station, and beside it for a universe filter."""
 FIELD = along(FRONT, -0.24, 16)
+FILTER = along(FIELD, 0.4, 16)
 """What is level: a place, how far around it, and where the slopes begin."""
 LEVEL = (
-    [(pair.deposit, 2.5, 4.75) for pair in PAIRS] + [(pair.mixer, 3.6, 6.0) for pair in PAIRS] + [(FIELD, 8.2, 13.0)]
+    [(pair.deposit, 2.5, 4.75) for pair in PAIRS]
+    + [(pair.mixer, 3.6, 6.0) for pair in PAIRS]
+    + [(FIELD, 8.2, 13.0), (FILTER, 4.4, 7.0)]
 )
 """Where each old crater is, and how wide."""
 CRATERS = [

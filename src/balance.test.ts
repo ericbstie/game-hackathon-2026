@@ -9,7 +9,7 @@ import { Vat } from "./machines/vat";
 import { vec } from "./math";
 import { type Hub, Network, type Node, type Run } from "./pipes/network";
 import { Traffic } from "./pipes/traffic";
-import type { Resource, Some } from "./resources";
+import type { Resource } from "./resources";
 
 const A_MINUTE = 60;
 /** the ore deposits of the first world */

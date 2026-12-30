@@ -1,21 +1,22 @@
-// The engine of the obsidian drill: every lump that leaves is a stroke of the next of its two cylinders. It throws its
-// cap up, puffs out of its exhaust and drives the crown of blades on.
+// The engine of a drill: every lump that leaves drives on what digs. On the obsidian drill it is also a stroke of the next
+// of its two cylinders, which throws its cap up and puffs out of its exhaust.
 import * as THREE from "three";
 import type { Dust } from "../effects";
 import { ease, TAU, vec, Y, type XYZ } from "../math";
 import { FULL, type Machine } from "./machine";
 
-/** The cylinders in model units: where the cap rests and the way it goes up, and the mouth of the exhaust. */
+/** The cylinders of the obsidian drill in model units: where the cap rests and the way it goes up, and the mouth of the exhaust. */
 const CYLINDERS: { cap: XYZ; way: XYZ; exhaust: XYZ }[] = [
   { cap: [0.232, 2.16, 0.402], way: [0.31, 1, 0.537], exhaust: [-0.036, 2.47, 0.777] },
   { cap: [-0.232, 2.16, -0.402], way: [-0.31, 1, -0.537], exhaust: [-0.691, 2.47, -0.357] },
 ];
-/** how fast the crown turns when it has nothing to do, while it digs, and right after a stroke, in radians per second */
-const IDLE = 0.5;
-const DIGS = 3.2;
-const STROKE = 7.5;
-/** seconds after its last stroke that it slows down */
-const PATIENCE = 1.6;
+/** How fast what digs turns, in radians per second. */
+const SPEEDS = {
+  drill: { idle: 0, digs: 1.7, stroke: 2.8 },
+  fastdrill: { idle: 0.5, digs: 3.2, stroke: 7.5 },
+};
+/** seconds after its last lump that it slows down */
+const PATIENCE = 3;
 
 export function fitEngine(model: THREE.Object3D, cap: THREE.Object3D) {
   for (const [i, { cap: at, way }] of CYLINDERS.entries()) {
@@ -31,25 +32,22 @@ export class Engine implements Machine {
   eaten = 0;
   private strokes = 0;
   private since = Infinity;
-  private speed = IDLE;
-  private readonly crown;
+  private speed = 0;
+  private readonly digger;
   private readonly cylinders;
 
   constructor(
     private readonly model: THREE.Object3D,
     private readonly dust: Dust,
+    private readonly kind: keyof typeof SPEEDS,
   ) {
-    this.crown = model.children.find(({ userData }) => userData.spin)!;
-    this.crown.rotation.y = Math.random() * TAU;
-    this.cylinders = CYLINDERS.map(({ cap, way, exhaust }, i) => ({
-      cap: model.getObjectByName(`cap${i}`)!,
-      rest: vec(...cap),
-      way: vec(...way).normalize(),
-      exhaust: vec(...exhaust),
-      high: 0,
-      speed: 0,
-      puffs: false,
-    }));
+    this.digger = model.children.find(({ userData }) => userData.spin)!;
+    this.digger.rotation.y = Math.random() * TAU;
+    this.cylinders = CYLINDERS.flatMap(({ cap: rest, way, exhaust }, i) => {
+      const cap = model.getObjectByName(`cap${i}`);
+      const at = { rest: vec(...rest), way: vec(...way).normalize(), exhaust: vec(...exhaust) };
+      return cap ? [{ cap, ...at, high: 0, speed: 0, puffs: false }] : [];
+    });
   }
 
   wants() {
@@ -58,17 +56,17 @@ export class Engine implements Machine {
   take() {}
 
   stroke() {
-    const cylinder = this.cylinders[this.strokes++ % this.cylinders.length]!;
-    cylinder.speed = 3.4;
-    cylinder.puffs = true;
-    this.speed = STROKE;
+    const cylinder = this.cylinders[this.strokes++ % this.cylinders.length];
+    if (cylinder) [cylinder.speed, cylinder.puffs] = [3.4, true];
+    this.speed = SPEEDS[this.kind].stroke;
     this.since = 0;
   }
 
   update(dt: number, eye: THREE.Vector3) {
     this.since += dt;
-    this.speed += ((this.since < PATIENCE ? DIGS : IDLE) - this.speed) * ease(2.6, dt);
-    this.crown.userData.spin = this.speed;
+    const { idle, digs } = SPEEDS[this.kind];
+    this.speed += ((this.since < PATIENCE ? digs : idle) - this.speed) * ease(2.6, dt);
+    this.digger.userData.spin = this.speed;
     if (this.model.position.distanceTo(eye) > 160) return;
     for (const cylinder of this.cylinders) {
       const { cap, rest, way, exhaust } = cylinder;

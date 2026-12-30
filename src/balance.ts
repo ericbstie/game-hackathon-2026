@@ -13,9 +13,9 @@ export const COSTS: Record<Structure["id"], Some> = {
   store: { dense: 5 },
   extractor: { dense: 40 },
   turbine: { dense: 40 },
-  filter: { dense: 60, obsidian: 25 },
-  station: { dense: 50 },
-  solar: { dense: 60, obsidian: 25 },
+  filter: { dense: 100, obsidian: 50 },
+  station: { dense: 100 },
+  solar: { dense: 120, obsidian: 75 },
 };
 
 /** seconds between two lumps from anything that digs or pumps */

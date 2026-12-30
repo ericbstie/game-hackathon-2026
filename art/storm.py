@@ -111,7 +111,7 @@ class Bolt:
         radii[1:] = np.maximum(radii[1:], thick * np.linspace(0.95, 0.6, count))
         self.add(trunk, radii)
         for i in range(1, count):
-            for _ in range(2 if i > 1 else 1):
+            for _ in range(3 if i > 1 else 2):
                 around, reach = random.uniform(0, 6.3), wide * random.uniform(0.3, 0.75)
                 up = min(trunk[i][1] + random.uniform(0.5, 1.0) * (high - trunk[i][1]) + 4, high + 4)
                 if random.random() < 0.25:  # one that never got there
@@ -119,7 +119,7 @@ class Bolt:
                 end = trunk[i] * (1, 0, 1) + (np.cos(around) * reach, up, np.sin(around) * reach)
                 branch, size = self.jagged(trunk[i], end, radii[i] * 0.55, radii[i] * 0.16, 5, 0.42)
                 self.add(branch, size)
-                for _ in range(2):
+                for _ in range(3):
                     j, way = random.integers(1, 5), end - trunk[i]
                     far = np.linalg.norm(way)
                     to = branch[j] + unit(way / far + random.normal(size=3) * 0.7) * far * random.uniform(0.18, 0.4)
@@ -163,7 +163,7 @@ def bolt(which):
     cloud, size, _, high, thick, _ = STORMS[which]
     out, wide = Bolt(which), WIDE[cloud] * size
     if which:
-        out.roots((0, 0), 8, 9)
+        out.roots((0, 0), 7, 9)
         out.crown(out.rods((0, 0), (0, 0), 3), high, wide, thick, ROD)
         return out
     # the largest came down in three strands, that meet high up

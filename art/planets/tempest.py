@@ -60,9 +60,9 @@ def around_bolt(d, which):
 # ---------- its shape ----------
 def island(d, p):
     """1 on the high ground, 0 where the fog lies."""
-    out = smooth(-0.02, 0.30, layered_noise(p, 0.036, 5) + 0.10 * noise(p, 0.14, 6))
+    out = smooth(0.12, 0.40, layered_noise(p, 0.036, 5) + 0.10 * noise(p, 0.14, 6))
     near = np.min([planet.metres(d, c, RADIUS) / far for c, _, far in LEVEL], axis=0)
-    return np.maximum(out, 1 - smooth(1.02, 1.42, near + 0.20 * noise(p, 0.12, 7)))
+    return np.maximum(out, 1 - smooth(1.0, 1.32, near + 0.42 * layered_noise(p, 0.07, 7)))
 
 
 def ground(d):
@@ -145,7 +145,7 @@ def paint(d, steep, hollow):
     warmth = (1 - smooth(1.0, WARM, far)) + 0.35 * layered_noise(p, 0.22, 33) * (1 - smooth(6, WARM, far))
     warm = ramp("#8c3c78 #d0587c #f48c74 #ffc070 #fff0a0", np.clip(warmth, 0, 1) * 0.95, soft=True)
     colour = mix(colour, warm, smooth(0.28, 0.85, warmth) * 0.85)
-    light = warm * (smooth(0.30, 1.0, warmth) * 0.42)[:, None]
+    light = warm * (smooth(0.30, 1.0, warmth) * 0.95)[:, None]
     glass = veins(d, p)
     lemon = ramp("#e8a02c #ffd23c #fff08c #ffffe0", 0.55 + 0.6 * noise(p, 1.7, 41))
     return mix(colour, lemon, glass), light * (1 - glass)[:, None] + lemon * glass[:, None] * 0.95

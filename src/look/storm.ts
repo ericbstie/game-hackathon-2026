@@ -78,7 +78,7 @@ export async function fogMaterial() {
     await loadStrokes(),
     "",
     `{ vec3 s=sheet(at,9.), big=sheet(at+7.,26.);
-      float t=.50+.7*(n3(at*.10+big)-.5)+big.g+s.g*.6+.22*known.x;
+      float t=.50+.7*(n3(at*.10+big)-.5)+big.g+s.g*.22+.22*known.x;
       diffuseColor.rgb=blend(0x9480c4,0xbea4d6,0xe6c8e0,0xfff0ec,t);
       float ragged=known.x+.9*(n3(at*.45)-.5)+s.g*1.5;
       diffuseColor.a=smoothstep(.05,1.05,ragged)*.94*smoothstep(.8,3.2,length(vViewPosition)); }`,

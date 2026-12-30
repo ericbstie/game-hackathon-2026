@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { loadTexture, setLevel, type Outline } from "../assets";
+import { loadDeposit } from "../look/glass";
 import { groundMaterial, loadModel } from "../look/paint";
 import { vec, Y } from "../math";
 import { atmosphere } from "./atmosphere";
@@ -22,6 +23,11 @@ export interface Place {
   /** none in space */
   planet?: Planet;
 }
+async function loadGeyser() {
+  const { model, solid } = await loadModel("geyser");
+  return { model, bodies: [{ x: 0, z: 0, ...solid }] };
+}
+
 /** A place that something special can be built on. A volcano has no model of its own: it is part of the ground. */
 export interface Spot extends Place {
   planet: Planet;
@@ -91,13 +97,16 @@ export class Planet {
       this.group.add(spot.smoke.group);
     }
     if (kind === "volcano") return;
-    const { model, solid } = await loadModel(kind);
+    const { model, bodies } = await (kind === "outcrop" ? loadDeposit("mound") : loadGeyser());
     model.position.copy(at);
     model.quaternion.copy(turn);
     model.scale.setScalar(scale);
     this.group.add(model);
     this.models.push(model);
-    this.solids.push({ ...solid, at, up, scale });
+    for (const { x, z, top, r } of bodies) {
+      const beside = vec(x, 0, z).multiplyScalar(scale).applyQuaternion(turn).add(at);
+      this.solids.push({ at: beside, up, scale, top, r });
+    }
   }
 
   get radius() {

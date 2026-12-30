@@ -120,7 +120,7 @@ export class Buildings {
       case "store":
         return new Store(model);
       case "teleporter":
-        return new Teleporter((resource) => this.onTeleport(resource));
+        return new Teleporter(model, (resource) => this.onTeleport(resource));
       case "station":
         return new Station(model, this.dust, (bodies) => this.harden(building, bodies));
       case "solar":

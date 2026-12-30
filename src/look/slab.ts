@@ -68,9 +68,10 @@ async function marbleMaterial() {
 }
 
 let paint: ReturnType<typeof marbleMaterial> | undefined;
+export const loadMarble = () => (paint ??= marbleMaterial());
 /** A slab of rock, and its steps from the top down. */
 export async function loadSlab(name: string) {
-  const [{ parts, layers }, material] = await Promise.all([loadShape(name), (paint ??= marbleMaterial())]);
+  const [{ parts, layers }, material] = await Promise.all([loadShape(name), loadMarble()]);
   const model = inked(parts[0]!.geometry, material, inkMaterial());
   model.name = name;
   return { model, layers: layers! };

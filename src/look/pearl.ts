@@ -5,4 +5,4 @@ vec3 pearl(float t){ float s=abs(fract(t)*2.-1.)*3.3; vec3 c=mix(vec3(.482,.371,
 // how the colours have moved from where you are now
 float moved(){ return dot(cameraPosition,vec3(.11,.17,.13)); }
 // what is black gets the sheen where it faces the light, for which lit is 1
-vec3 sheen(vec3 c, float lit){ return mix(c,pearl(lit*2.6+moved()),step(c.r+c.g+c.b,.1)*smoothstep(.74,.77,lit)); }`;
+vec3 sheen(vec3 c, float lit){ return mix(c,pearl(lit*3.4+moved()),step(c.r+c.g+c.b,.1)*smoothstep(.82,.84,lit)); }`;

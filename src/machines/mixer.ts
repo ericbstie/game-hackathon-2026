@@ -74,7 +74,7 @@ const liquid = (layers: Layers) => {
       if(disc) c=mix(c,foam,max(smoothstep(.70-.20*chop,.74-.20*chop,n3(q*3.6+time*.2)),smoothstep(.70,.73,r+.05*lace)));
       else { c=mix(c,foam,1.-smoothstep(0.,.012,vP.w-.018-(.02+.05*chop)*lace));
         // what has just been made shows where the layers meet, and sinks
-        c=mix(c,made,mixing*step(.5,float(k))*smoothstep(.60,.63,n3(q*vec3(3.4,3.4,2.6)+vec3(0.,0.,time*.8))+.24*smoothstep(.13,0.,seam)-.17));
+        c=mix(c,sheen(made,.46+.6*n3(q*2.6+50.)),mixing*step(.5,float(k))*smoothstep(.60,.63,n3(q*vec3(3.4,3.4,2.6)+vec3(0.,0.,time*.8))+.24*smoothstep(.13,0.,seam)-.17));
         // rising bubbles
         vec2 g=vec2((th+turn*.4)/6.28318*34., vP.y*8.-time*1.5); vec2 id=vec2(mod(floor(g.x),34.),floor(g.y)); float w=h3(vec3(id,3.)); vec2 o=fract(g)-.5-.22*vec2(h3(vec3(id,5.))-.5,h3(vec3(id,8.))-.5); float d=length(o), R=.10+.16*h3(vec3(id,1.));
         if(w<.07+.30*chop){ float ring=smoothstep(R,R-.03,d)*(1.-.75*smoothstep(R-.06,R-.10,d)); c=mix(c,foam,ring*smoothstep(.02,.06,vP.w)); } }

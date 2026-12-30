@@ -1,20 +1,12 @@
 // What you see when you open a mixing chamber or a storage tank: its layers, how much there is of everything, and the filters
 // of its entries. From a storage tank you can also take things with you.
-import type * as THREE from "three";
-import { brushStrokes, loadModel, takePictures } from "./look/paint";
+import type { Bag } from "./bag";
+import { brushStrokes } from "./look/paint";
 import type { Tank } from "./machines/machine";
 import { Store } from "./machines/store";
-import { pictureOf } from "./building/hud";
-import { type Pockets, STACK } from "./pockets";
-import { CSS, nameOf, type Resource, RESOURCES, sum } from "./resources";
+import { pictureOf } from "./pictures";
+import { CSS, nameOf, type Resource, RECIPES, sum } from "./resources";
 import { play } from "./sound";
-
-type Pictures = Record<Resource, string>;
-export async function loadPictures(): Promise<Pictures> {
-  const entries = await Promise.all(RESOURCES.map(async (resource) => [resource, (await loadModel(resource)).model]));
-  const objects = Object.fromEntries(entries) as Record<Resource, THREE.Group>;
-  return takePictures(objects, 168, { turn: 0.5, high: 0.3, near: 0.86 });
-}
 
 const WAYS = [
   { way: "in", title: "Lets in" },
@@ -32,20 +24,19 @@ export class Inventory {
 
   constructor(
     parent: HTMLElement,
-    readonly pictures: Pictures,
     /** everything that can be found or made */
     private readonly resources: Resource[],
-    private readonly pockets: Pockets,
+    private readonly bag: Bag,
   ) {
     this.element.className = "inventory";
     this.element.hidden = true;
     this.element.role = "dialog";
     this.element.style.setProperty("--strokes", `url(${brushStrokes()})`);
     parent.append(this.element);
-    this.element.addEventListener("click", ({ target, shiftKey }) => {
+    this.element.addEventListener("click", ({ target }) => {
       if (target === this.element) return this.close();
       const button = (target as Element).closest("button");
-      if (button) this.press(button.dataset, shiftKey);
+      if (button) this.press(button);
     });
   }
 
@@ -82,31 +73,29 @@ export class Inventory {
   }
 
   private build(name: string, tank: Tank) {
-    const picture = (resource: Resource) => pictureOf(this.pictures[resource], CSS[resource]);
     // the top layer first, as they lie on each other
     const kinds = [...this.resources].reverse();
     const isStore = tank instanceof Store;
     const layers = kinds.map(
       (resource) =>
-        `<button type="button" data-layer="${resource}" ${isStore ? `data-take="${resource}"` : "disabled"} style="--stuff:${CSS[resource]}">${picture(resource)}<span>${nameOf(resource)}</span><b></b></button>`,
+        `<button type="button" data-layer="${resource}" ${isStore ? "" : "disabled"} style="--stuff:${CSS[resource]}">${pictureOf(resource)}<span>${nameOf(resource)}</span><b></b></button>`,
     );
     const [into, out] = WAYS.map(
       ({ way, title }) =>
-        `<div class="sieve ${way}" role="group" aria-label="${title}"><h2>${title}</h2><button type="button" data-way="${way}">Anything</button>${kinds.map((resource) => `<button type="button" data-way="${way}" data-pass="${resource}" style="--stuff:${CSS[resource]}">${picture(resource)}${nameOf(resource)}</button>`).join("")}</div>`,
+        `<div class="sieve ${way}" role="group" aria-label="${title}"><h2>${title}</h2><button type="button" data-way="${way}">Anything</button>${kinds.map((resource) => `<button type="button" data-way="${way}" data-pass="${resource}" style="--stuff:${CSS[resource]}">${pictureOf(resource)}${nameOf(resource)}</button>`).join("")}</div>`,
     );
-    const recipes = (tank.recipes ?? []).map(
+    const recipes = RECIPES.filter(({ from }) => !isStore && from.every((r) => this.resources.includes(r))).map(
       ({ from: [a, b], makes }) =>
-        `<div class="recipe" role="img" aria-label="${nameOf(a)} and ${b} make ${makes}" style="--stuff:${CSS[makes]}">${picture(a)}<span>+</span>${picture(b)}<s><u></u></s>${picture(makes)}</div>`,
+        `<div class="recipe" data-makes="${makes}" role="img" aria-label="${nameOf(a)} and ${b} make ${nameOf(makes)}" style="--stuff:${CSS[makes]}">${pictureOf(a)}<span>+</span>${pictureOf(b)}<s><u></u></s>${pictureOf(makes)}</div>`,
     );
-    const pockets = this.pockets.slots.map((_, i) => `<li><button type="button" data-put="${i}"></button></li>`);
     return `<div><header><b>${name}</b><span></span></header>
       <section>${into}<div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div>${out}</section>
-      <footer>${isStore ? `<div class="bar"><ol>${pockets.join("")}</ol></div><small>Click takes one, <kbd>Shift</kbd> a stack</small>` : recipes.join("")}<button type="button" data-close><kbd>E</kbd> Close</button></footer></div>`;
+      <footer>${isStore ? "<small>Click a layer to take it with you</small>" : `<div>${recipes.join("")}</div>`}<button type="button" data-close><kbd>E</kbd> Close</button></footer></div>`;
   }
 
-  private press({ take, way, pass, put, close }: DOMStringMap, isStack: boolean) {
-    const { tank, pockets } = this;
-    const most = isStack ? STACK : 1;
+  private press(button: HTMLElement) {
+    const { tank } = this;
+    const { layer, way, pass, close } = button.dataset;
     if (!tank) return;
     if (close !== undefined) return this.close();
     if (way) {
@@ -118,23 +107,12 @@ export class Inventory {
       this.showSieves(tank);
       this.onSieve();
       play("tick");
-    } else if (take) {
-      const resource = take as Resource;
-      let taken = 0;
-      while (taken < most && tank.counts[resource] && pockets.put(resource)) {
-        tank.draw(resource);
-        taken++;
-      }
-      play(taken ? "set" : "deny");
-    } else if (put) {
-      const slot = pockets.slots[Number(put)];
-      if (!slot) return;
-      let given = 0;
-      while (given < most && sum(tank.counts) < tank.space && pockets.take(Number(put))) {
-        tank.take(slot.resource, given % 2);
-        given++;
-      }
-      if (!given) play("deny");
+    } else if (layer) {
+      const resource = layer as Resource;
+      const count = tank.counts[resource];
+      for (let i = 0; i < count; i++) tank.draw(resource);
+      this.bag.add({ [resource]: count }, button.getBoundingClientRect());
+      play("set");
     }
   }
 
@@ -149,9 +127,12 @@ export class Inventory {
   update() {
     const { tank, element } = this;
     if (!tank) return;
-    element.querySelector<HTMLElement>(".recipe")?.style.setProperty("--done", String(tank.progress));
+    for (const recipe of element.querySelectorAll<HTMLElement>(".recipe")) {
+      const isMaking = tank.making?.makes === recipe.dataset.makes;
+      recipe.style.setProperty("--done", String(isMaking ? tank.progress : 0));
+    }
     const { counts, space } = tank;
-    const now = JSON.stringify([counts, this.pockets.slots]);
+    const now = JSON.stringify(counts);
     if (now === this.shown) return;
     const isFirst = !this.shown;
     this.shown = now;
@@ -169,13 +150,5 @@ export class Inventory {
       if (!isFirst)
         layer.querySelector("img")!.animate([{ scale: 1 }, { scale: 1.2, offset: 0.35 }, { scale: 1 }], 350);
     }
-    this.pockets.slots.forEach((slot, i) => {
-      const button = element.querySelector<HTMLElement>(`[data-put="${i}"]`);
-      if (!button) return;
-      button.innerHTML = slot
-        ? `${pictureOf(this.pictures[slot.resource], CSS[slot.resource])}<b>${slot.count}</b>`
-        : "";
-      button.ariaLabel = slot ? `Put back ${slot.resource}` : "Empty slot";
-    });
   }
 }

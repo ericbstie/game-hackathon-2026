@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { FULL, TAKES } from "./machine";
+import type { Resource, Some } from "../resources";
 import { ROOM, Vat } from "./vat";
 
-const fill = (counts: Partial<Vat["counts"]>) => {
-  const vat = new Vat();
+const fill = (counts: Some, ...out: Resource[]) => {
+  const vat = new Vat(new Set(out));
   Object.assign(vat.counts, counts);
   return vat;
 };
@@ -17,7 +18,20 @@ test("one ore and one magma become one obsidian", () => {
   const vat = fill({ ore: 3, magma: 2 });
   expect(run(vat, 10)).toEqual(["obsidian", "obsidian"]);
   expect(vat.counts).toMatchObject({ ore: 1, magma: 0, obsidian: 2 });
+});
+
+test("two ore become one dense ore, once there is no magma to mix with", () => {
+  const vat = fill({ ore: 6, magma: 1 });
+  expect(run(vat, 10)).toEqual(["obsidian", "dense", "dense"]);
+  expect(vat.counts).toMatchObject({ ore: 1, dense: 2 });
+  expect(vat.missing).toBe("ore");
+});
+
+test("makes only what may leave", () => {
+  const vat = fill({ ore: 5 }, "obsidian");
+  expect(run(vat, 10)).toEqual([]);
   expect(vat.missing).toBe("magma");
+  expect(run(fill({ ore: 2, magma: 2 }, "dense"), 10)).toEqual(["dense"]);
 });
 
 test("never fills up with one half, so the other can still come in", () => {
@@ -28,9 +42,10 @@ test("never fills up with one half, so the other can still come in", () => {
   expect(fill({ obsidian: ROOM }).wants("magma", [])).toBe(FULL);
 });
 
-test("sends out what the filter asks for, and otherwise the bottom first and only what it can spare", () => {
-  const vat = fill({ ore: 5, magma: 1, obsidian: 2 });
-  expect(vat.offers(new Set())).toEqual(["obsidian", "ore"]);
-  expect(vat.offers(new Set(["obsidian"]))).toEqual(["obsidian"]);
-  expect(vat.offers(new Set(["magma"]))).toEqual(["magma"]);
+test("sends out what the filter asks for, and otherwise the bottom first and only what it can't mix", () => {
+  const counts = { ore: 5, magma: 1, obsidian: 2 };
+  expect(fill(counts).offers()).toEqual(["obsidian"]);
+  expect(fill(counts, "obsidian").offers()).toEqual(["obsidian"]);
+  expect(fill(counts, "magma").offers()).toEqual(["magma"]);
+  expect(fill({ magma: 5, dense: 1 }).offers()).toEqual(["dense", "magma"]);
 });

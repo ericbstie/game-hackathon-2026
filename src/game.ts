@@ -1,14 +1,15 @@
 import * as THREE from "three";
+import { Bag } from "./bag";
 import { Builder } from "./building/builder";
 import type { Building } from "./building/building";
 import { Buildings } from "./building/buildings";
 import { Hand } from "./building/hand";
 import { loadStructure, pictureTools, type StructureModel } from "./building/models";
-import { type Tool, TOOLS } from "./building/hud";
+import type { Tool } from "./building/hud";
 import { STRUCTURES, type Structure } from "./building/structures";
 import { Dust, Stardust } from "./effects";
 import { Hud } from "./hud";
-import { Inventory, loadPictures } from "./inventory";
+import { Inventory } from "./inventory";
 import { markForRemoval } from "./look/hologram";
 import { lightFrom, updateInk } from "./look/paint";
 import { Filter } from "./machines/filter";
@@ -16,14 +17,14 @@ import { isTank } from "./machines/machine";
 import { Mixer } from "./machines/mixer";
 import { SolarStation } from "./machines/solar";
 import { Station } from "./machines/station";
-import { Store } from "./machines/store";
 import { smoothstep, vec } from "./math";
 import { lineThrough } from "./pipes/line";
 import { LivePipe } from "./pipes/paint";
 import { loadPipeKit, Shape } from "./pipes/shape";
+import { Overlay } from "./overlay";
+import { loadPictures } from "./pictures";
 import { Player } from "./player";
-import { Pockets } from "./pockets";
-import { CSS, nameOf, RECIPES, RESOURCES } from "./resources";
+import { RECIPES, type Resource, RESOURCES } from "./resources";
 import type { Screen } from "./screen";
 import { listenFrom, setAir } from "./sound";
 import { SUN_AT } from "./world/sun";
@@ -41,11 +42,10 @@ export class Game {
   readonly buildings: Buildings;
   readonly builder: Builder;
   isPlaying = false;
-  /** what you have done, for the tips */
-  readonly did = { look: false, mix: false };
   private readonly dust: Dust;
   private readonly stardust: Stardust;
   private readonly hud = new Hud();
+  private readonly overlay: Overlay;
   private time = 0;
 
   private constructor(
@@ -53,7 +53,7 @@ export class Game {
     readonly scene: THREE.Scene,
     readonly world: World,
     readonly inventory: Inventory,
-    readonly pockets: Pockets,
+    readonly bag: Bag,
     private readonly hand: Hand,
     models: Map<Structure, StructureModel>,
     tools: Record<Tool, string>,
@@ -62,8 +62,10 @@ export class Game {
     this.dust = new Dust(scene);
     this.stardust = new Stardust(scene);
     this.buildings = new Buildings(scene, this.dust, models, world);
-    this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, models, tools);
+    this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, bag, models, tools);
+    this.overlay = new Overlay(parent, bag, screen.camera, isStill);
     inventory.onSieve = () => this.buildings.pipes.reconsider();
+    this.buildings.onTeleport = (resource) => bag.add({ [resource]: 1 }, null);
     this.player = new Player(world);
     this.player.onLand = (strength) => {
       const { position, up } = this.player;
@@ -77,7 +79,7 @@ export class Game {
   }
   static async load(screen: Screen, parent: HTMLElement) {
     const scene = new THREE.Scene();
-    const [world, pictures, hand] = await Promise.all([World.load(scene), loadPictures(), Hand.load(), loadPipeKit()]);
+    const [world, hand] = await Promise.all([World.load(scene), Hand.load(), loadPictures(), loadPipeKit()]);
     // only what has a place somewhere in the world
     const places = new Set<string>([
       "open",
@@ -88,13 +90,12 @@ export class Game {
     const models = new Map(
       await Promise.all(structures.map(async (structure) => [structure, await loadStructure(structure)] as const)),
     );
-    const pockets = new Pockets();
-    const resources = RESOURCES.filter(
-      (resource) =>
-        structures.some(({ gives }) => gives === resource) || RECIPES.some(({ makes }) => makes === resource),
-    );
-    const inventory = new Inventory(parent, pictures, resources, pockets);
-    return new Game(screen, scene, world, inventory, pockets, hand, models, await pictureTools(), parent);
+    const canGet = (resource: Resource): boolean =>
+      structures.some(({ gives }) => gives === resource) ||
+      RECIPES.some(({ from, makes }) => makes === resource && from.every(canGet));
+    const bag = new Bag();
+    const inventory = new Inventory(parent, RESOURCES.filter(canGet), bag);
+    return new Game(screen, scene, world, inventory, bag, hand, models, await pictureTools(), parent);
   }
 
   get camera() {
@@ -153,19 +154,8 @@ export class Game {
       isMoving ? { moved: player.moved, turned: player.swing } : { moved: 0, turned: new THREE.Vector2() },
     );
     this.buildings.update(dt, camera.position);
-    this.did.mix ||= this.buildings.all.some(({ machine }) => machine instanceof Mixer && machine.hasSent);
     this.inventory.update();
-    this.pockets.slots.forEach((slot, i) => {
-      const { hud } = this.builder;
-      if (!slot) return hud.fill(TOOLS.length + i, null);
-      const { resource, count } = slot;
-      hud.fill(TOOLS.length + i, {
-        picture: this.inventory.pictures[resource],
-        name: nameOf(resource),
-        count,
-        colour: CSS[resource],
-      });
-    });
+    this.overlay.update(this.inventory.isOpen ? null : builder.change);
     this.stardust.update(camera.position, player.velocity, player.high, isStill);
     this.dust.update(dt);
     if (this.isPlaying) {
@@ -195,7 +185,6 @@ export class Game {
     this.builder.release();
     this.builder.closeCircle();
     this.inventory.open(structure.name, machine);
-    if (machine instanceof Store && machine.eaten) this.did.look = true;
   }
   private tankInReach() {
     return this.nearestAimed(REACH, ({ machine, structure: { heights, scale, girth } }) =>

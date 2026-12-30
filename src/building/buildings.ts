@@ -8,8 +8,10 @@ import { Mixer } from "../machines/mixer";
 import { SolarStation } from "../machines/solar";
 import { Station } from "../machines/station";
 import { Store } from "../machines/store";
+import { Teleporter } from "../machines/teleporter";
 import { vec } from "../math";
 import { Pipes } from "../pipes/pipes";
+import type { Resource } from "../resources";
 import { playAt } from "../sound";
 import { Hull } from "../world/hitbox";
 import { Orbit } from "../world/orbit";
@@ -37,6 +39,8 @@ export interface Seat {
 export class Buildings {
   readonly all: Building[] = [];
   readonly pipes: Pipes;
+  /** something was sent to you */
+  onTeleport = (_: Resource) => {};
   private readonly effects: BuildEffects;
   private time = 0;
 
@@ -116,6 +120,8 @@ export class Buildings {
         return new Mixer(model);
       case "store":
         return new Store(model);
+      case "teleporter":
+        return new Teleporter((resource) => this.onTeleport(resource));
       case "station":
         return new Station(model, this.dust, (bodies) => this.harden(building, bodies));
       case "solar":

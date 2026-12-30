@@ -3,7 +3,7 @@ import { MIXER_INLETS } from "../machines/mixer";
 import { PROJECTOR, SOLAR_HITBOXES } from "../machines/solar";
 import { DECK, DOCK } from "../machines/station";
 import { TAU, type XYZ } from "../math";
-import type { Resource } from "../resources";
+import type { Resource, Some } from "../resources";
 import type { SpotKind } from "../world/ground";
 import type { Hitbox } from "../world/hitbox";
 
@@ -31,8 +31,11 @@ export interface Body {
   top: number;
 }
 export interface Structure {
-  id: "extractor" | "drill" | "turbine" | "filter" | "mixer" | "store" | "station" | "solar";
+  id: "extractor" | "drill" | "turbine" | "filter" | "mixer" | "store" | "teleporter" | "station" | "solar";
+  /** the model that stands in for it until it has its own */
+  model?: string;
   name: string;
+  cost: Some;
   /** the only kind of place it fits; `open` is any level ground, `orbit` anywhere around the sun */
   place: SpotKind | "open" | "orbit";
   where: string;
@@ -69,9 +72,9 @@ export interface Structure {
 
 type Options = Omit<
   Structure,
-  "ports" | "spouts" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift"
+  "cost" | "ports" | "spouts" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift"
 > &
-  Partial<Pick<Structure, "ports" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift">> & {
+  Partial<Pick<Structure, "cost" | "ports" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift">> & {
     spouts?: (Omit<Spout, "role"> & { role?: Role })[];
   };
 function structure({ spouts = [], ...options }: Options): Structure {
@@ -82,6 +85,7 @@ function structure({ spouts = [], ...options }: Options): Structure {
     return { at: [x / options.scale, y / options.scale, z / options.scale] as XYZ, out, role };
   });
   return {
+    cost: {},
     ports,
     heights: [0.4, lift + 0.6],
     girth: 1.15,
@@ -135,6 +139,7 @@ export const STRUCTURES = [
   structure({
     id: "drill",
     name: "Ore drill",
+    cost: { dense: 2 },
     place: "outcrop",
     where: "an ore deposit",
     scale: 1.6,
@@ -214,6 +219,7 @@ export const STRUCTURES = [
   structure({
     id: "mixer",
     name: "Mixing chamber",
+    cost: { dense: 15 },
     place: "open",
     where: "open, level ground",
     scale: 2.4,
@@ -314,6 +320,28 @@ export const STRUCTURES = [
         role: "out",
       },
     ],
+  }),
+  structure({
+    id: "teleporter",
+    model: "turbine",
+    name: "Teleporter",
+    place: "open",
+    where: "open, level ground",
+    scale: 1.2,
+    front: 0,
+    wide: 1.6,
+    near: 5,
+    spouts: [1, -1].map((k) => ({
+      path: (
+        [
+          [-0.3, 1.25, 0.34],
+          [-0.9, 1.22, 0.45],
+          [-1.5, 1.2, 0.58],
+          [-2.1, 1.2, 0.6],
+        ] as XYZ[]
+      ).map(([x, y, r]): Spout["path"][number] => [x * k, y, 0, r]),
+      out: [-k, 0, 0] as XYZ,
+    })),
   }),
   structure({
     id: "station",

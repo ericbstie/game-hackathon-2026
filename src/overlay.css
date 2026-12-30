@@ -1,0 +1,73 @@
+/* pictures of resources, wherever they are */
+.stuff {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--stuff) 45%, white), var(--stuff) 60%, #0000);
+}
+.price {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15em;
+  margin-left: 0.45em;
+  font: 900 1em/1 var(--title);
+}
+.price img {
+  width: 1.25em;
+  height: 1.25em;
+}
+.price.short {
+  color: #ff8b7c;
+}
+
+/* what is in your bag: a picture with how much there is under it, in the corner */
+.bag {
+  position: fixed;
+  right: max(20px, 2.6vh);
+  bottom: max(14px, 2.4vh);
+  display: flex;
+  flex-flow: row-reverse wrap-reverse;
+  gap: 12px 16px;
+  max-width: 330px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.bag li {
+  display: grid;
+  justify-items: center;
+  width: 52px;
+  text-shadow:
+    0 1px 3px var(--night),
+    0 0 6px var(--night),
+    0 0 10px var(--night);
+}
+.bag img {
+  order: 1;
+  width: 48px;
+  height: 48px;
+}
+.bag b {
+  order: 2;
+  font: 900 27px/1 var(--title);
+}
+.bag span {
+  display: none;
+}
+.bag i {
+  height: 24px;
+  font: 900 21px/1 var(--title);
+}
+.bag .gain {
+  color: #8ff5e8;
+}
+.bag .short :is(b, i) {
+  color: #ff8b7c;
+}
+.flying {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  pointer-events: none;
+}

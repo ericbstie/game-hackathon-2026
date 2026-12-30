@@ -243,21 +243,6 @@
   width: calc(var(--done, 0) * 100%);
   background: color-mix(in srgb, var(--stuff) 70%, white);
 }
-/* the slots of the bar, to put things back */
-.inventory .bar {
-  position: static;
-  transform: none;
-}
-.inventory .bar ol {
-  counter-reset: slot 2;
-}
-.inventory .bar button {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 14px;
-}
 @media (max-width: 680px) {
   .inventory section {
     grid-template-columns: 1fr 1fr;

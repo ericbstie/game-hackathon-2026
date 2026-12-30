@@ -1,4 +1,5 @@
 // Turns the mouse and the keyboard into what the game does.
+import { TOOLS } from "./building/hud";
 import type { Game } from "./game";
 import { mute, unlockSound } from "./sound";
 
@@ -135,7 +136,8 @@ export class Input {
       if (code === "KeyE") return;
     }
     keys.add(code);
-    if (/^Digit[1-5]$/.test(code)) builder.toggle(Number(code.at(-1)) - 1);
+    const tool = TOOLS[Number(code.match(/^Digit(\d)$/)?.[1]) - 1];
+    if (tool) builder.toggle(tool);
     else if (code === "KeyX" || code === "KeyQ") builder.setTool(null);
     else if (code === "KeyE") {
       game.openTank();

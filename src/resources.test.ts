@@ -1,10 +1,19 @@
 import { expect, test } from "bun:test";
-import { nameOf, noCounts, passes, recipeFor, type Sieve } from "./resources";
+import { missingFor, nameOf, noCounts, passes, type Recipe, RECIPES, shortOf, type Sieve } from "./resources";
 
-test("ore and magma make obsidian, and nothing else makes anything", () => {
-  expect(recipeFor({ ...noCounts(), ore: 2, magma: 1 })?.makes).toBe("obsidian");
-  expect(recipeFor({ ...noCounts(), ore: 5, obsidian: 3 })).toBeUndefined();
-  expect(recipeFor(noCounts())).toBeUndefined();
+test("what a recipe still needs, also when it needs two of the same", () => {
+  const [obsidian, dense] = RECIPES as [Recipe, Recipe];
+  expect(missingFor(obsidian, { ...noCounts(), ore: 2, magma: 1 })).toEqual([]);
+  expect(missingFor(obsidian, noCounts())).toEqual(["ore", "magma"]);
+  expect(missingFor(dense, noCounts())).toEqual(["ore", "ore"]);
+  expect(missingFor(dense, { ...noCounts(), ore: 1 })).toEqual(["ore"]);
+  expect(missingFor(dense, { ...noCounts(), ore: 2 })).toEqual([]);
+});
+
+test("what is short of a price", () => {
+  expect(shortOf({ ...noCounts(), dense: 3 }, { dense: 15 })).toEqual({ dense: 12 });
+  expect(shortOf({ ...noCounts(), dense: 15 }, { dense: 15 })).toEqual({});
+  expect(shortOf(noCounts(), {})).toEqual({});
 });
 
 test("a filter lets through what is chosen, or everything when nothing is", () => {
@@ -18,4 +27,5 @@ test("a filter lets through what is chosen, or everything when nothing is", () =
 
 test("names", () => {
   expect(nameOf("obsidian")).toBe("Obsidian");
+  expect(nameOf("dense")).toBe("Dense ore");
 });

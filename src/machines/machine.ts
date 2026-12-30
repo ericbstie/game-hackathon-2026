@@ -32,8 +32,8 @@ export interface Tank extends Machine, Source {
   /** how many lumps it holds */
   space: number;
   isOpen: boolean;
-  /** what it makes of what is in it, and how far it is with one, from 0 to 1 */
-  recipes?: Recipe[];
+  /** for one that mixes: what it is making of what is in it, and how far it is with one, from 0 to 1 */
+  making?: Recipe;
   progress?: number;
 }
 export const isTank = (machine?: Machine): machine is Tank => !!machine?.sieves;

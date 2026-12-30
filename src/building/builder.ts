@@ -1,9 +1,14 @@
 // The tool you hold: aims, shows a hologram of what you are about to build, and builds or removes on a click.
 import * as THREE from "three";
+import type { Bag } from "../bag";
 import { FITS, FITS_SUN, hologram, markForRemoval, REFUSED, toHologram } from "../look/hologram";
+import { isTank } from "../machines/machine";
 import { clamp, ease, TAU, vec, Y } from "../math";
+import type { Change } from "../overlay";
+import { priceOf } from "../pictures";
 import type { Run } from "../pipes/network";
 import { PipeTool, TURN } from "../pipes/tool";
+import { entriesOf, nameOf, RESOURCES, shortOf, type Some } from "../resources";
 import { play } from "../sound";
 import type { Place, Spot } from "../world/planet";
 import type { World } from "../world/world";
@@ -11,7 +16,7 @@ import type { Building } from "./building";
 import type { Buildings, Seat } from "./buildings";
 import { Circle } from "./circle";
 import type { Hand } from "./hand";
-import { BuildHud, type State, type Tool, TOOLS } from "./hud";
+import { BuildHud, type State, type Tool } from "./hud";
 import { Marks } from "./marks";
 import { pictureStructures, type StructureModel } from "./models";
 import type { Clicks } from "./mouse";
@@ -29,6 +34,16 @@ const CENTRE = new THREE.Vector2();
 
 const taken = ({ place }: Structure) => (place === "orbit" ? "The sun" : "This planet") + " already has one";
 
+/** What you get for taking it down: all that it cost, and what is in it. */
+function refundOf({ structure: { cost }, machine }: Building): Some {
+  const inside: Some = isTank(machine) ? machine.counts : {};
+  return Object.fromEntries(
+    RESOURCES.map((resource) => [resource, (cost[resource] ?? 0) + (inside[resource] ?? 0)]).filter(
+      ([, count]) => count,
+    ),
+  );
+}
+
 type Target = { building: Building } | { run: Run };
 const isSameTarget = (a: Target | null, b: Target | null) =>
   a === b ||
@@ -42,8 +57,8 @@ export class Builder {
   /** what the game wants to say about what you look at with nothing picked, and what a key would do to it (both HTML) */
   note = "";
   key = "";
-  /** which slot you hold */
-  private slot: number | null = null;
+  /** what a click would do to what is in the bag */
+  change: Change | null = null;
   private readonly pipeTool: PipeTool;
   private readonly marks: Marks;
   private readonly material = hologram();
@@ -70,12 +85,13 @@ export class Builder {
     private readonly world: World,
     private readonly buildings: Buildings,
     private readonly hand: Hand,
+    private readonly bag: Bag,
     models: Map<Structure, StructureModel>,
     pictures: Record<Tool, string>,
   ) {
     this.hud = new BuildHud(parent, pictures);
     const refusal = (structure: Structure) => (this.isTaken(structure) ? taken(structure) : undefined);
-    this.circle = new Circle(this.hud.element, [...models.keys()], pictureStructures(models), refusal);
+    this.circle = new Circle(this.hud.element, [...models.keys()], pictureStructures(models), refusal, bag);
     this.pipeTool = new PipeTool(scene, buildings.pipes, (ray, near, far) => this.footing(ray, near, far));
     this.marks = new Marks(scene);
     this.ghosts = new Map(
@@ -105,24 +121,20 @@ export class Builder {
   }
 
   // ---------- input ----------
-  /** Takes what is in a slot, or puts it away again. */
-  toggle(slot: number) {
-    this.hold(this.slot === slot ? null : slot);
+  /** Takes out a tool, or puts it away again. */
+  toggle(tool: Tool) {
+    this.setTool(this.tool === tool ? null : tool);
   }
   setTool(tool: Tool | null) {
-    this.hold(tool && TOOLS.indexOf(tool));
-  }
-  private hold(slot: number | null) {
     this.circle.close();
-    if (slot === this.slot) return;
-    this.slot = slot;
-    this.tool = TOOLS[slot ?? -1] ?? null;
+    if (tool === this.tool) return;
+    this.tool = tool;
     this.stopRemoving();
     this.seat = null;
     this.pipeTool.stop();
-    this.hud.setSlot(slot);
-    if (this.tool) this.hand.raise();
-    play(this.tool ? "equip" : slot === null ? "close" : "tick");
+    this.hud.setTool(tool);
+    if (tool) this.hand.raise();
+    play(tool ? "equip" : "close");
   }
   /** Takes what is pointed at on the circle. */
   private choose() {
@@ -175,8 +187,8 @@ export class Builder {
   back() {
     this.stopRemoving();
     if (this.unselect()) return true;
-    if (this.slot === null) return false;
-    this.hold(null);
+    if (!this.tool) return false;
+    this.setTool(null);
     return true;
   }
   /** Turns what is about to be placed. */
@@ -188,7 +200,7 @@ export class Builder {
   }
 
   private build(structure: Structure) {
-    if (!this.seat) {
+    if (!this.seat || !this.bag.pay(structure.cost, this.seat.position)) {
       play("deny");
       return this.hud.refuse();
     }
@@ -200,7 +212,10 @@ export class Builder {
   private remove(target: Target) {
     this.stopRemoving();
     if ("run" in target) this.buildings.pipes.remove(target.run);
-    else this.buildings.remove(target.building);
+    else {
+      this.bag.add(refundOf(target.building), target.building.model.position);
+      this.buildings.remove(target.building);
+    }
     this.pipeTool.forget();
     play("remove");
   }
@@ -320,6 +335,9 @@ export class Builder {
     this.hud.mouse.show(this.tool ? this.clicks : null);
 
     const pick = this.tool === "build" && !this.circle.isOpen ? this.pick : null;
+    const wanted = this.circle.isOpen ? this.circle.chosen : pick;
+    const goes = removal && this.target && "building" in this.target ? this.target.building : null;
+    this.change = goes ? { some: refundOf(goes), way: 1 } : wanted ? { some: wanted.cost, way: -1 } : null;
     const spots = this.world.planets.flatMap((planet) => planet.spots);
     this.marks.update(
       dt,
@@ -342,7 +360,7 @@ export class Builder {
 
   /** Shows where it would stand, and returns what to say about it. */
   private aimBuild(structure: Structure, dt: number) {
-    const say = (words: string) => `<b>${structure.name}</b>${words}`;
+    const say = (words: string) => `<b>${structure.name}${priceOf(structure.cost, this.bag)}</b>${words}`;
     const isNew = (building: Building) =>
       building.structure === structure && this.buildings.ageOf(building) < structure.fresh;
     const before = this.seat;
@@ -370,6 +388,11 @@ export class Builder {
       if (building) return isNew(building) ? "" : "Already built";
       place = spot;
       if (spot) this.seat = this.seatOn(spot, structure, spot);
+    }
+    const short = entriesOf(shortOf(this.bag.counts, structure.cost));
+    if (this.seat && short.length) {
+      this.seat = null;
+      refusal = `Needs ${short.map(([resource, count]) => `${count} more ${nameOf(resource).toLowerCase()}`).join(" and ")}`;
     }
     if (this.seat && (!before || before.spot !== this.seat.spot)) play("valid");
 

@@ -55,16 +55,16 @@ export class Sun {
     });
     return new THREE.Mesh(new THREE.SphereGeometry(SUN_RADIUS, 96, 64), material);
   }
-  /** Rings of short strokes around it, that turn past each other. */
+  /** Rings of short strokes around it, that turn past each other. They shrink back to it as `glow` goes from 1 to 0. */
   private makeHalo() {
     const material = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { time: this.time, edge: { value: 1 } },
+      uniforms: { time: this.time, edge: { value: 1 }, glow: { value: 1 } },
       vertexShader:
         "varying vec2 u; void main(){ u=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
       // three layers of strokes, each in rows around the sun: how wide a row is, how long its strokes are, how many there are
-      fragmentShader: `uniform float time, edge; varying vec2 u; ${NOISE} ${FIRE}
+      fragmentShader: `uniform float time, edge, glow; varying vec2 u; ${NOISE} ${FIRE}
         vec4 strokes(float r, float a, float ragged, float wide, float long_, float many, float seed){
           float ring=(r-1.)/wide+(ragged-.5)*1.6+seed, row=floor(ring), count=floor(6.2832*(1.+max(0.,row-seed)*wide)/long_);
           float pace=(.10+.16*h3(vec3(row,3.,seed)))*(h3(vec3(row,8.,seed))<.5?-1.:1.);
@@ -77,13 +77,13 @@ export class Sun {
           float out_=(r-1.)/${(HALO - 1).toFixed(2)}; if(luck>many*(1.-out_)) return vec4(0.);
           float t=.98-1.0*out_+.44*(light-.5)+.16*(bristle-.5);
           return vec4(mix(vec3(.62,.13,.20),fire(t),smoothstep(-.04,.0,t)),.92-.62*out_); }
-        void main(){ float r=length(u)/${SUN_RADIUS.toFixed(1)}/edge, a=atan(u.y,u.x); if(r<.98) discard;
+        void main(){ float r=length(u)/${SUN_RADIUS.toFixed(1)}/edge, a=atan(u.y,u.x); if(r<.98||glow<=0.) discard; r=1.+(r-1.)/max(glow,.01);
           float ragged=n3(vec3(u/length(u)*3.,time*.12)), out_=(r-1.)/${(HALO - 1).toFixed(2)};
           float veil=.40*smoothstep(1.22,1.19,r+.10*(ragged-.5))+.20*smoothstep(1.48,1.45,r+.16*(ragged-.5))+.10*smoothstep(1.84,1.81,r+.2*(ragged-.5));
           vec4 c=vec4(fire(.66-.55*out_),veil);
           for(int i=0;i<3;i++){ float k=float(i);
             vec4 s=strokes(r,a,ragged,.15-.035*k,.62-.14*k,1.15-.15*k,11.*k); c=vec4(mix(c.rgb,s.rgb,s.a/max(s.a+c.a*(1.-s.a),.001)),s.a+c.a*(1.-s.a)); }
-          gl_FragColor=c;
+          c.a*=smoothstep(0.,.35,glow); gl_FragColor=c;
           #include <colorspace_fragment>
         }`,
     });
@@ -93,8 +93,10 @@ export class Sun {
     return mesh;
   }
 
-  update(time: number, eye: THREE.Vector3) {
+  /** `glow` is how much of its light gets to `eye`, from 1 to 0. */
+  update(time: number, eye: THREE.Vector3, glow = 1) {
     this.time.value = time;
+    this.halo.material.uniforms.glow!.value = glow;
     // the light and its shadows stay around whoever is looking
     const way = vec().subVectors(SUN_AT, eye);
     const far = way.length();

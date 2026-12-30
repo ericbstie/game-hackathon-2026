@@ -59,6 +59,13 @@ export const SPHERE_RADIUS = 120;
 export const CELLS = honeycomb(6);
 /** Closed hexagons are solid from here to here, in metres from the middle of the sun, seams included. */
 const SOLID = { from: 118.6, to: 120.6 };
+/**
+ * How it is turned on, in seconds from when a flash leaves the station for the far side. That side falls shut first, then
+ * the side you see from the station, and at last the hexagon in front of it, which stays open alone for a moment.
+ */
+const SHUT = { far: 1.5, near: 3.3, all: 7.2, last: 1.3 };
+/** what you see of it from the station, as an angle from there */
+const NEAR_SIDE = 0.85;
 
 export class DysonSphere implements Obstacle {
   /** where the light of the projector comes from, while there is one */
@@ -67,9 +74,16 @@ export class DysonSphere implements Obstacle {
   newest: THREE.Vector3 | null = null;
   private readonly begun = new Set<Cell>();
   private readonly closed = new Set<Cell>();
+  private readonly shut = new Set<Cell>();
   private wait = 0;
+  /** seconds since it was turned on */
+  private since: number | null = null;
+  /** a hexagon fell shut; `share` is how many have */
+  onShut = (_at: THREE.Vector3, _share: number) => {};
 
-  constructor(private readonly tiles: Pick<Tiles, "build" | "isClosed" | "clear" | "update">) {}
+  constructor(
+    private readonly tiles: Pick<Tiles, "build" | "isClosed" | "shut" | "shutness" | "flash" | "clear" | "update">,
+  ) {}
 
   /** how many hexagons there are */
   get count() {
@@ -82,6 +96,32 @@ export class DysonSphere implements Obstacle {
     return this.closed.size === CELLS.length;
   }
 
+  get isOn() {
+    return this.since !== null;
+  }
+  /** Whether no light gets out any more. */
+  get isShut() {
+    return this.shut.size === CELLS.length && CELLS.every((cell) => this.tiles.shutness(cell) === 1);
+  }
+  /** How much of the sun still shines on a place, from 1 to 0. */
+  sunAt(point: THREE.Vector3) {
+    if (!this.shut.size && !CELLS.some((cell) => this.tiles.shutness(cell))) return 1;
+    const from = vec().subVectors(point, SUN_AT);
+    const to = vec();
+    let [open, all] = [0, 0];
+    for (const cell of CELLS) {
+      to.copy(cell.middle).multiplyScalar(SPHERE_RADIUS).sub(from);
+      const far = to.length();
+      const facing = -to.dot(cell.middle) / far;
+      // only what has the sun behind it
+      if (facing <= 0 || vec().crossVectors(from, to).length() / far > SUN_RADIUS) continue;
+      const size = facing / far ** 2;
+      all += size;
+      open += size * (1 - this.tiles.shutness(cell));
+    }
+    return all ? open / all : 1;
+  }
+
   /** From now on a projector adds hexagons. `lens` is read again all the time, so it can move. */
   start(lens: THREE.Vector3) {
     this.stop();
@@ -89,15 +129,28 @@ export class DysonSphere implements Obstacle {
   }
   stop() {
     this.lens = this.newest = null;
+    this.since = null;
     this.begun.clear();
     this.closed.clear();
+    this.shut.clear();
     this.tiles.clear();
+  }
+  /** Blocks the sun, for good. */
+  turnOn() {
+    if (!this.lens || !this.isComplete || this.isOn) return;
+    this.since = 0;
+    this.wait = SHUT.last;
+    this.tiles.flash(this.facing(this.lens));
+  }
+  private facing(lens: THREE.Vector3) {
+    return vec().subVectors(lens, SUN_AT).normalize();
   }
 
   /** `guest` is where you are. */
   update(dt: number, guest: THREE.Vector3) {
-    this.wait -= dt;
-    if (this.lens && this.wait <= 0) {
+    if (this.lens && this.since !== null) this.close((this.since += dt), dt, this.lens);
+    else this.wait -= dt;
+    if (this.lens && !this.isComplete && this.wait <= 0) {
       const cell = this.next(this.lens, guest);
       if (cell) {
         this.begun.add(cell);
@@ -110,12 +163,33 @@ export class DysonSphere implements Obstacle {
     for (const cell of this.begun) if (!this.closed.has(cell) && this.tiles.isClosed(cell)) this.closed.add(cell);
     if (this.isComplete) this.newest = null;
   }
+  /** Darkness comes from the far side to the station, wherever that is by now. */
+  private close(since: number, dt: number, lens: THREE.Vector3) {
+    if (since < SHUT.far || this.shut.size === CELLS.length) return;
+    const isFar = since < SHUT.near;
+    const k = isFar
+      ? (since - SHUT.far) / (SHUT.near - SHUT.far)
+      : Math.min(1, (since - SHUT.near) / (SHUT.all - SHUT.near));
+    const edge = isFar ? Math.PI + (NEAR_SIDE - Math.PI) * k : NEAR_SIDE * (1 - k);
+    const facing = this.facing(lens);
+    const open = CELLS.filter((cell) => !this.shut.has(cell))
+      .map((cell) => ({ cell, angle: cell.middle.angleTo(facing) }))
+      .sort((a, b) => b.angle - a.angle);
+    const last = open.pop()!;
+    if (!open.length && (this.wait -= dt) <= 0) this.shutOne(last.cell);
+    for (const { cell, angle } of open) if (angle + 0.1 * jitter(cell.middle) > edge) this.shutOne(cell);
+  }
+  private shutOne(cell: Cell) {
+    this.shut.add(cell);
+    this.tiles.shut(cell);
+    this.onShut(cell.middle.clone().multiplyScalar(SPHERE_RADIUS).add(SUN_AT), this.shut.size / CELLS.length);
+  }
   /** The open cell that is nearest to the projector, so that the sphere is wound around the sun as the station goes around it. */
   private next(lens: THREE.Vector3, guest: THREE.Vector3) {
     // the last one stays open until you are out
     if (this.begun.size === CELLS.length - 1 && guest.distanceTo(SUN_AT) < SOLID.to + BODY) return null;
     const far = lens.distanceTo(SUN_AT);
-    const facing = vec().subVectors(lens, SUN_AT).normalize();
+    const facing = this.facing(lens);
     // beyond this angle the sun is in the way of the light
     const reach = Math.acos(SUN_RADIUS / far) + Math.acos(SUN_RADIUS / SPHERE_RADIUS);
     let best: Cell | null = null;

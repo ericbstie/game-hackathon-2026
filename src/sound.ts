@@ -161,6 +161,24 @@ const SOUNDS = {
     tone(0.1, 170, 80, 0.14, 0.34);
     tone(0.1, 420, 330, 0.06, 0.12, "square");
   },
+  // the end
+  throw(k: number) {
+    tone(0, 120, 34, 0.5, 0.9 * k);
+    tone(0, 230, 150, 0.16, 0.4 * k, "square");
+    tone(0.06, 480, 300, 0.12, 0.2 * k, "square");
+    hiss(0, 4200, 900, 0.12, 0.35 * k);
+    hiss(0.03, 6500, 3000, 0.4, 0.12 * k, "highpass", 0.8, 0.01); // it sparks
+  },
+  shutter(k: number) {
+    const pitch = 90 * 2 ** (k * 1.6);
+    tone(0, pitch * 2, pitch, 0.12, 0.2);
+    hiss(0, 900 + 1600 * k, 260, 0.1, 0.13);
+  },
+  blackout(k: number) {
+    tone(0, 98, 24, 2.6, 0.95 * k);
+    tone(0, 196, 48, 0.9, 0.35 * k, "triangle");
+    hiss(0, 1200, 60, 1.7, 0.6 * k, "lowpass", 0.7);
+  },
   // moving about
   step: () => hiss(0, 420 + Math.random() * 260, 160, 0.09, 0.11, "lowpass", 0.8),
   jump: () => hiss(0, 300, 1300, 0.16, 0.1),

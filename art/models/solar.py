@@ -292,26 +292,51 @@ model.part(
     0.009,
 )
 
-# the lever, on the corner of the ring that points at the sun: you look over it at the sphere
-DESK, BASE = 1.72, ROOF - 0.03
-PIVOT = vec(0, BASE + 0.235, DESK + 0.01)
-WAY = vec(0, np.cos(np.radians(24)), np.sin(np.radians(24)))
+# what the lever turns in, on the corner of the ring that points at the sun, so that you look over it at the sphere. The lever
+# itself is in lever.py. It starts upright, and its blades fall into the jaws on your side.
+TABLE, HINGE = ROOF + 0.10, vec(0, 0.47, 1.85)
+JAWS, BLADES = 1.586, 0.13
 
 
-def desk(p):
+def table(p):
     q = bend(p, 0.003, 4, 8)
-    x, y, z = np.abs(q[:, X]) - 0.17, q[:, Y] - BASE, DESK - q[:, Z]
-    body = smooth_max(smooth_max(x, slanted(z - 0.17, y - 0.15), 0.014), smooth_max(y - 0.26, -z - 0.20, 0.014), 0.014)
-    return smooth_max(body, np.maximum(-0.1 - y, z - 0.21), 0.012)
+    x, y, z = np.abs(q[:, X]) - 0.25, q[:, Y] - TABLE, np.abs(q[:, Z] - 1.72) - 0.27
+    side = smooth_max(smooth_max(x, z, 0.014), (x + z + 0.07) / np.sqrt(2), 0.014)
+    return smooth_max(smooth_max(side, slanted(side + 0.03, y), 0.012), np.maximum(y, -0.24 - y), 0.012)
 
 
-slot = box((0, BASE + 0.27, DESK + 0.02), (0.036, 0.09, 0.13), 0.01)
-model.part("desk", cut(desk, slot, 0.008), "porcelain", 260, 0.008, sharp=1.5, calm=True)
-model.part("slot", box((0, BASE + 0.185, DESK + 0.02), (0.040, 0.01, 0.135), 0.004), "dark", 20, 0.008)
-cheeks = union(*[box((x, BASE + 0.255, DESK + 0.02), (0.017, 0.075, 0.085), 0.008) for x in (-0.068, 0.068)])
-model.part("cheeks", wobble(cheeks, 0.002, 8, 2), "brass", 120, 0.006, sharp=1.5)
-model.part("lever", beam(PIVOT, PIVOT + WAY * 0.29, 0.020), "steel", 60, 0.006, sharp=1.5)
-model.part("knob", wobble(crystal(PIVOT + WAY * 0.32, 0.085, 0.062, WAY), 0.002, 9, 4), "scarf", 120, 0.006, sharp=1.8)
+def plate(p):
+    x, z = np.abs(p[:, X]) - 0.20, np.abs(p[:, Z] - 1.72) - 0.215
+    side = np.maximum(np.maximum(x, z), (x + z + 0.05) / np.sqrt(2))
+    return smooth_max(side, np.abs(p[:, Y] - TABLE - 0.005) - 0.022, 0.008)
+
+
+def cheek(p):
+    y, z = p[:, Y] - HINGE[1], np.abs(p[:, Z] - HINGE[2])
+    outline = np.maximum(np.maximum(z - 0.075, slanted(z - 0.075, y - 0.02)), np.maximum(y - 0.075, -0.16 - y))
+    return smooth_max(outline, np.abs(np.abs(p[:, X]) - 0.192) - 0.017, 0.008)
+
+
+def jaws(p):
+    """Two springs for each blade, that open a little at the top."""
+    y, z = p[:, Y] - TABLE, np.abs(p[:, Z] - JAWS)
+    gap = np.abs(np.abs(np.abs(p[:, X]) - BLADES) - 0.030 - 0.16 * np.maximum(y - 0.17, 0))
+    foot_ = np.maximum(np.abs(np.abs(p[:, X]) - BLADES) - 0.045, np.maximum(y - 0.05, z - 0.062))
+    return smooth_max(np.minimum(np.maximum(gap - 0.010, np.maximum(y - 0.225, z - 0.048)), foot_), -0.05 - y, 0.006)
+
+
+model.part("table", table, "porcelain", 260, 0.009, sharp=1.5, calm=True)
+model.part("plate", wobble(plate, 0.002, 6, 2), "slate", 80, 0.008, sharp=1.5)
+model.part("cheeks", wobble(cheek, 0.002, 7, 2), "porcelain", 160, 0.007, sharp=1.5, calm=True)
+model.part("jaws", wobble(jaws, 0.0015, 8, 4), "brass", 420, 0.006, sharp=1.5)
+# its power goes along the spoke to the projector
+cables = [
+    tube([(x, 0.22, 1.50, 0.034), (x, 0.20, 1.33, 0.034), (x, 0.03, 1.22, 0.034), (x, 0.06, 0.80, 0.034)], 14)
+    for x in (-0.062, 0.062)
+]
+model.part("cables", wobble(union(*cables), 0.002, 6, 7), "slate", 420, 0.008, crisp=False)
+clamps = union(*[box((0, 0.045, z), (0.115, 0.050, 0.022), 0.008) for z in (1.14, 0.965)])
+model.part("clamps", wobble(clamps, 0.002, 7, 8), "brass", 120, 0.007)
 
 # painted on
 model.region("hub", lambda p, n: p[:, Y] + 1.06 - 0.010 * noise(p, 3, 5), "slate")
@@ -332,6 +357,7 @@ def marks(p, n):
 
 
 model.region("deck", marks, "cream")
+model.region("table", lambda p, n: np.abs(p[:, Y] - ROOF - 0.035 - 0.004 * noise(p, 4, 6)) - 0.014, "scarf")
 model.region("tower", lambda p, n: np.abs(p[:, Y] - 0.36 - 0.006 * noise(p, 3, 4)) - 0.022, "bottle")
 
 

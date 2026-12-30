@@ -30,10 +30,14 @@ test("neighbours share their corners, so that nothing is left open", () => {
 /** Hexagons that are there at once, and a station that goes around. */
 function project(guest: THREE.Vector3, seconds: number) {
   const built = new Set<Cell>();
+  const shut = new Set<Cell>();
   const sphere = new DysonSphere({
     build: (cell) => built.add(cell),
     isClosed: (cell) => built.has(cell),
-    clear: () => built.clear(),
+    shut: (cell) => shut.add(cell),
+    shutness: (cell) => (shut.has(cell) ? 1 : 0),
+    flash: () => {},
+    clear: () => [built, shut].forEach((cells) => cells.clear()),
     update: () => {},
   });
   const orbit = new Orbit(vec(0.3, 0.4, 1));
@@ -43,7 +47,7 @@ function project(guest: THREE.Vector3, seconds: number) {
     orbit.move(0.05);
     sphere.update(0.05, guest);
   }
-  return { sphere, time };
+  return { sphere, time, orbit };
 }
 const FAR = vec();
 
@@ -71,4 +75,30 @@ test("nobody is locked in with the sun", () => {
   sphere.update(1, FAR);
   sphere.update(1, FAR);
   expect(sphere.isComplete).toBe(true);
+});
+
+test("once it is turned on, the sun goes out from the far side to the station", () => {
+  const { sphere, orbit } = project(FAR, 999);
+  const behind = () => SUN_AT.clone().multiplyScalar(2).sub(orbit.position);
+  expect(sphere.sunAt(FAR)).toBe(1);
+  sphere.turnOn();
+  let [before, there, here] = [1, 1, 1];
+  for (let time = 0; time < 12; time += 0.05) {
+    orbit.move(0.05);
+    sphere.update(0.05, FAR);
+    [there, here] = [sphere.sunAt(behind()), sphere.sunAt(orbit.position)];
+    if (here > 0) expect(there).toBeLessThanOrEqual(here);
+    expect(here).toBeLessThanOrEqual(before + 0.05);
+    before = here;
+  }
+  expect(sphere.isShut).toBe(true);
+  expect([there, here, sphere.sunAt(FAR)]).toEqual([0, 0, 0]);
+  sphere.stop();
+  expect(sphere.sunAt(FAR)).toBe(1);
+});
+
+test("a sphere that isn't complete can't be turned on", () => {
+  const { sphere } = project(FAR, 20);
+  sphere.turnOn();
+  expect(sphere.isOn).toBe(false);
 });

@@ -97,6 +97,42 @@ export function paintMaterial({ map, normalMap, gloss }: Pack, edge = 0.55) {
   return material;
 }
 
+/** Obsidian: nearly black, until the light catches pale colours that lie in layers inside it, like in a black pearl. They
+ * turn into each other as you walk around it. `at` is a place in it, `soft` and `normal` are the way it faces. */
+const PEARL = /* glsl */ `
+vec3 pearl(float t){ const vec3 rose=vec3(.90,.42,.62), lilac=vec3(.46,.34,1.), mint=vec3(.26,.78,.66), night=vec3(.22,.20,.80);
+  t=fract(t)*4.; vec3 c=mix(rose,lilac,smoothstep(.2,.7,t)); c=mix(c,mint,smoothstep(1.2,1.7,t)); c=mix(c,night,smoothstep(2.2,2.7,t));
+  return mix(c,rose,smoothstep(3.3,3.8,t)); }
+void shimmer(inout vec3 light, float edge, vec3 at, vec3 soft, vec3 normal, vec3 toEye){
+  const vec3 lamp=vec3(-.420,.700,.578); vec3 n=normalize(mix(soft,normal,.45)); float rough=n3(at*vec3(26.,7.,26.))-.5;
+  float s=dot(n,normalize(toEye+lamp))+.05*rough, facing=saturate(dot(n,toEye)), layers=dot(at,vec3(.35,.8,.25))+.55*n3(at*1.7);
+  vec3 shown=pearl(.95*s+.5*soft.y-.45*soft.x+.36*layers+.05*rough);
+  // in steps: black, then deep violet, and pale colours only where it faces the light
+  vec3 deep=vec3(.030,.014,.075)+shown*vec3(.055,.05,.09);
+  light=dot(light,vec3(.4))*vec3(.50,.36,.85)+deep*(.25*smoothstep(.40,.46,s)+.75*smoothstep(.68,.72,s));
+  light=mix(light,shown*vec3(.56,.52,.70),smoothstep(.815,.84,s)); light=mix(light,mix(shown,vec3(1.),.22),smoothstep(.905,.925,s));
+  light+=shown*smoothstep(.46,.24,facing+.2*rough)*(.04+.42*smoothstep(-.2,.6,dot(soft,lamp)));
+  light=mix(light,mix(shown,vec3(1.05,.95,.90),.6),smoothstep(.25,.55,edge)*(.25+.65*smoothstep(-.1,.5,s)));
+  light=mix(light,vec3(1.05,.98,.92),smoothstep(.976,.984,s)*.94); }`;
+export function pearlMaterial(pack: Pack) {
+  const material = paintMaterial(pack, 0.12);
+  const { onBeforeCompile } = material;
+  material.onBeforeCompile = (shader, renderer) => {
+    onBeforeCompile.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 inside;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\ninside=position;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec3 inside; ${NOISE} ${PEARL}`)
+      .replace(
+        "#include <opaque_fragment>",
+        "shimmer(outgoingLight,diffuseColor.g,inside,normalize(vNormal),normal,toEye);\n$&",
+      );
+  };
+  material.customProgramCacheKey = () => "pearl";
+  return material;
+}
+
 /** Paint for the ground. `strokes` is a tiling sheet of brush strokes, laid on from three sides, that shows close by. */
 export function groundMaterial(parameters: THREE.MeshToonMaterialParameters, strokes: THREE.Texture) {
   const material = new THREE.MeshToonMaterial(parameters);
@@ -182,7 +218,11 @@ export async function loadModel(name: string) {
     model.add(
       part.name === "glow"
         ? new THREE.Mesh(part.geometry, glowMaterial(pack))
-        : inked(part.geometry, paintMaterial(pack), inkMaterial(pack.map)),
+        : inked(
+            part.geometry,
+            part.name === "pearl" ? pearlMaterial(pack) : paintMaterial(pack),
+            inkMaterial(pack.map),
+          ),
     );
   }
   return { model, solid: pack.solid };

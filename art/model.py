@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 from kit.clay import clay
 from kit.mesh import build, drop_hidden, load, unwrap
@@ -49,13 +50,14 @@ def main(name, only_clay):
     save(f"{name}_normal", pictures["normal"], min(model.ships, 1024), 80)
     save(f"{name}_gloss", pictures["gloss"], min(model.ships, 1024), 75)
 
-    glows = [part.glows for part in model.parts]
+    kinds = np.array(
+        ["glow" if part.glows else "pearl" if part.paint == "obsidian" else "paint" for part in model.parts]
+    )
     groups = []
-    for kind in (False, True):
-        mine = [i for i, glow in enumerate(glows) if glow == kind]
-        chosen = faces[[owner[face[0]] in mine for face in faces]]
+    for kind in ("paint", "pearl", "glow"):
+        chosen = faces[kinds[owner[faces[:, 0]]] == kind]
         if len(chosen):
-            groups.append(dict(name="glow" if kind else "paint", index=chosen.ravel().tolist()))
+            groups.append(dict(name=kind, index=chosen.ravel().tolist()))
     mesh = dict(position=points, normal=painter.normals, uv=uv)
     mesh = {key: value.ravel().astype(float).round(5).tolist() for key, value in mesh.items()}
     (OUT / f"{name}.json").write_text(json.dumps(mesh | dict(groups=groups, levels=model.levels)))

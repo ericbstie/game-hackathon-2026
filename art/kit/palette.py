@@ -42,7 +42,7 @@ RAMPS = {
         basalt="#100c20 #221a36 #3a3054 #5a4c70 #8c7c98",
         ice="#28366e #4a6cac #84b4d8 #bfe4ee #f4fffc",
         steam="#6868c2 #a096e6 #cbbdfa #e9e0ff #ffffff",
-        obsidian="#170c3a #301d70 #553aac #8f74e2 #e8dcff",
+        obsidian="#05030c #0d0818 #181026 #2c1f42 #e6d8ee",
         # light
         ember="#c23a18 #ec6a1c #ffa032 #ffd062 #fff2b4",
         crystal="#127c98 #26b8c4 #62ecdc #aefaee #f4fffa",

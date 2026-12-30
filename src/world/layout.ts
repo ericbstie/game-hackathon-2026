@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import type { Layer } from "../assets";
 import { flatten, lerp, TAU, vec, Y } from "../math";
-import { Slab, Slabs } from "./slabs";
+import { Rocks } from "./rocks";
+import { Slab } from "./slabs";
 
 /** The shapes to lay, from large to small. */
 export type Shapes = Record<string, Layer[]>;
@@ -115,7 +116,7 @@ function along(up: THREE.Vector3, angle: number) {
 export function layOut(shapes: Shapes, radius: number, coreAt: (direction: THREE.Vector3) => number) {
   const random = dice(4);
   const laid: Laid[] = [];
-  const slabs = new Slabs();
+  const slabs = new Rocks();
   const deposits: { position: THREE.Vector3; up: THREE.Vector3 }[] = [];
   /** what nothing may lie on, and how far around it, in metres */
   const clear: { position: THREE.Vector3; up: THREE.Vector3; far: number }[] = [];
@@ -138,7 +139,7 @@ export function layOut(shapes: Shapes, radius: number, coreAt: (direction: THREE
   const isInTheWay = ({ slab }: Laid) =>
     clear.some(({ position, up, far }) => {
       if (slab.position.distanceTo(position) > 40) return false;
-      const alone = new Slabs([slab]);
+      const alone = new Rocks([slab]);
       return spread(90).some(({ x, z }) => {
         const point = position.clone().addScaledVector(along(up, Math.atan2(z, x)), Math.hypot(x, z) * far);
         return (alone.topAt(point.clone().normalize())?.far ?? 0) > point.length() - 0.05;

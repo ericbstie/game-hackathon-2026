@@ -15,6 +15,10 @@ const TIGHT = 0.95;
 const TRIES = 7;
 /** how much it goes up or down between two points of its way at most, in metres */
 const CLIMB = 0.3;
+/** what is this much higher than both its ends is a roof that it goes under, in metres */
+const ROOF = 14;
+/** how high above the ground it may hang, in metres */
+const HIGHEST = 16;
 
 export const PROBLEMS = {
   far: "Too far for one piece",
@@ -61,12 +65,14 @@ export function findWay(from: Joint & { out: THREE.Vector3 }, to: Joint, planet:
     arrive && heading(q, toMap(end.clone().addScaledVector(arrive, -0.1))),
   );
 
+  const isRoofed = [a, b].some((at) => planet.radiusAt(at) > at.length());
   let first: Way | undefined;
   for (const flat of ways.slice(0, TRIES)) {
     const directions = flat
       .points()
       .map(([u, v]) => north.clone().multiplyScalar(radius).addScaledVector(x, u).addScaledVector(y, v).normalize());
-    const { heights, blocked } = lift(directions, start.length(), end.length(), from, to, planet, runs);
+    const { ground, isUnder } = groundAlong(directions, start.length(), end.length(), planet, isRoofed);
+    const { heights, blocked } = lift(directions, ground, start.length(), end.length(), from, to, planet, runs);
     const points = [
       from.at.clone(),
       ...directions.map((d, i) => d.clone().multiplyScalar(heights[i]!).add(centre)),
@@ -75,16 +81,55 @@ export function findWay(from: Joint & { out: THREE.Vector3 }, to: Joint, planet:
     const line = lineThrough(points, (point) => planet.upAt(point));
     line.frames[0]!.way.copy(leave);
     if (arrive) line.frames[line.last]!.way.copy(arrive).negate();
-    const way = { line, problem: findProblem(line, from, to, planet, runs, blocked) };
+    let problem = findProblem(line, from, to, planet, runs, blocked);
+    if (heights.some((height, i) => height - ground[i]! > HIGHEST)) problem ??= "far";
+    if (isUnder && line.frames.some(({ at }) => planet.isRock(at))) problem ??= "solid";
+    const way = { line, problem };
     if (!way.problem) return way;
     first ??= way;
   }
   return first ?? { line: lineThrough([from.at.clone(), to.at.clone()], () => upA), problem: "tight" };
 }
 
+/** What the pipe lies on along the way: whatever is on top, unless one of its ends is under a roof. Then it is the way over
+ * the floors above each other that goes up and down the least. */
+function groundAlong(
+  directions: THREE.Vector3[],
+  startHeight: number,
+  endHeight: number,
+  planet: Planet,
+  isRoofed: boolean,
+) {
+  const tops = directions.map((d) => planet.radiusAt(d));
+  if (!isRoofed && Math.max(...tops) < Math.max(startHeight, endHeight) + ROOF) return { ground: tops, isUnder: false };
+  const floors = directions.map((d, i) => {
+    const all = planet.floorsAt(d);
+    return all.length ? all : [tops[i]!];
+  });
+  let costs = floors[0]!.map((floor) => Math.abs(floor + CLEAR - startHeight));
+  const from = floors.slice(1).map((here, i) => {
+    const before = floors[i]!;
+    const best = here.map((floor) => {
+      const sums = before.map((other, k) => costs[k]! + Math.abs(floor - other));
+      return sums.indexOf(Math.min(...sums));
+    });
+    costs = here.map((floor, k) => costs[best[k]!]! + Math.abs(floor - before[best[k]!]!));
+    return best;
+  });
+  costs = costs.map((cost, k) => cost + Math.abs(floors.at(-1)![k]! + CLEAR - endHeight));
+  let k = costs.indexOf(Math.min(...costs));
+  const ground = [floors.at(-1)![k]!];
+  for (let i = from.length - 1; i >= 0; i--) {
+    k = from[i]![k]!;
+    ground.unshift(floors[i]![k]!);
+  }
+  return { ground, isUnder: ground.some((floor, i) => floor < tops[i]!) };
+}
+
 /** How high the pipe is along the way: above the ground, and over any pipe that isn't high enough to pass under. */
 function lift(
   directions: THREE.Vector3[],
+  ground: number[],
   startHeight: number,
   endHeight: number,
   from: Joint,
@@ -93,7 +138,6 @@ function lift(
   runs: Set<Run>,
 ) {
   const { centre } = planet;
-  const ground = directions.map((d) => planet.radiusAt(d));
   let heights = ground.map((g) => g + CLEAR);
   const lowest = ground.map((g) => g + RADIUS + 0.12);
   const last = heights.length - 1;

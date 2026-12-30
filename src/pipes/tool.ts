@@ -1,7 +1,7 @@
 // The pipe tool: what you point at, the pipe you are about to lay, and the click that lays it.
 import * as THREE from "three";
 import { FITS, hologram, hologramMesh, REFUSED, SNAPPED } from "../look/hologram";
-import { clamp, ease, vec } from "../math";
+import { clamp, ease, lerp, vec } from "../math";
 import { play } from "../sound";
 import type { Planet } from "../world/planet";
 import { along, type Line, lineThrough } from "./line";
@@ -16,6 +16,8 @@ const REACH = 34;
 /** how close by and how far off the end can be put on the ground */
 const NEAR = 2.5;
 const FAR = 22;
+/** what is this much higher than the place you aim at hangs over it, in metres */
+const OVERHANG = 2;
 /** how much each click of the scroll wheel turns the end */
 export const TURN = Math.PI / 12;
 
@@ -37,6 +39,8 @@ export class PipeTool {
   private turns = 0;
   /** the direction from the middle of the planet to an end in the open, which trails the aim a little */
   private soft: THREE.Vector3 | null = null;
+  /** how far from the middle that end is at most: what is higher hangs over it */
+  private below = Infinity;
   private jolt = 0;
   private time = 0;
   private readonly material = hologram();
@@ -98,6 +102,7 @@ export class PipeTool {
       isStretched = from.angleTo(to) > most;
       if (isStretched) to.copy(from).applyAxisAngle(vec().crossVectors(from, planet.upAt(at)).normalize(), most);
       this.soft = this.soft ? this.soft.lerp(to, ease(24, dt)).normalize() : to;
+      this.below = at.distanceTo(planet.centre) + OVERHANG;
       end = this.openEnd(planet);
     }
     if (start.at.distanceTo(end!.at) < 2) {
@@ -110,6 +115,7 @@ export class PipeTool {
     let way = findWay(start, end!, planet, runs);
     if (isOutput(start) && isOutput(end!)) way.problem = "outputs";
     for (let i = 0; !hit && i < 5 && way.problem === "far"; i++) {
+      this.below = lerp(this.below, start.at.distanceTo(planet.centre) + OVERHANG, 0.12);
       this.soft!.lerp(planet.upAt(start.at), 0.12).normalize();
       end = this.openEnd(planet);
       isStretched = true;
@@ -179,7 +185,7 @@ export class PipeTool {
   /** An open end on the ground, where `soft` points. */
   private openEnd(planet: Planet): Joint {
     const up = this.soft!.clone();
-    return { kind: "end", planet, up, at: planet.surface(up, CLEAR), turn: this.turns * TURN };
+    return { kind: "end", planet, up, at: planet.surface(up, CLEAR, this.below), turn: this.turns * TURN };
   }
 
   // ---------- the hologram ----------

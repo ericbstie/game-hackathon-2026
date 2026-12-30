@@ -11,7 +11,7 @@ import { PipeTool, TURN } from "../pipes/tool";
 import { entriesOf, minus, nameOf, noCounts, shortOf, type Some } from "../resources";
 import { play } from "../sound";
 import type { Story } from "../story";
-import type { Place, Spot } from "../world/planet";
+import type { Place, Planet, Spot } from "../world/planet";
 import type { World } from "../world/world";
 import type { Building } from "./building";
 import type { Buildings, Seat } from "./buildings";
@@ -33,7 +33,17 @@ const MENU = "Build menu";
 /** how uneven the ground under something in the open may be, in metres, and how much a slab may lean */
 const LEVEL = { open: 1.25, slab: 0.6 };
 const STEEPEST = 0.5;
+/** what faces up less than this is a wall or a roof, and aiming at it means the ground this far in front of it, in metres */
+const WALL = 0.25;
+const BESIDE_WALL = 0.7;
+/** what is this much higher than the place you aim at hangs over it, in metres */
+const OVERHANG = 1.6;
 const CENTRE = new THREE.Vector2();
+/** the middle of something round, and places around its edge */
+const ROUND = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [Math.cos((i / 8) * TAU), Math.sin((i / 8) * TAU)])] as [
+  number,
+  number,
+][];
 
 const taken = ({ place }: Structure) => (place === "orbit" ? "The sun" : "This planet") + " already has one";
 
@@ -66,6 +76,8 @@ export class Builder {
   private readonly marks: Marks;
   private readonly material = hologram();
   private readonly ghosts: Map<Structure, THREE.Object3D>;
+  /** how high each reaches, in metres */
+  private readonly tall: Map<Structure, number>;
   private readonly caster = new THREE.Raycaster();
   /** the hologram that was there in the frame before this one */
   private shown: THREE.Object3D | null = null;
@@ -110,6 +122,9 @@ export class Builder {
         scene.add(ghost);
         return [structure, ghost];
       }),
+    );
+    this.tall = new Map(
+      [...this.ghosts].map(([structure, ghost]) => [structure, new THREE.Box3().setFromObject(ghost).max.y]),
     );
   }
 
@@ -245,7 +260,11 @@ export class Builder {
   private footing(ray: THREE.Ray, near: number, far: number) {
     const hit = this.world.aimAt(ray);
     const metres = hit ? hit.point.distanceTo(ray.origin) : Infinity;
-    if (hit && metres >= near && metres <= far) return hit.point;
+    if (hit && metres >= near && metres <= far) {
+      const up = this.world.nearest(hit.point).upAt(hit.point);
+      if (hit.normal.dot(up) > WALL) return hit.point;
+      return this.world.under(hit.point.addScaledVector(hit.normal, BESIDE_WALL))?.point ?? null;
+    }
     return this.world.under(ray.at(clamp(metres, near, far), vec()))?.point ?? null;
   }
   /** The nearest thing that you aim at, of all that `structureAt` gives a structure for. */
@@ -283,8 +302,10 @@ export class Builder {
     const at = this.footing(this.caster.ray, near, 26);
     if (!at) return null;
     const planet = this.world.nearest(at);
-    const slab = planet.slabAt(at);
-    const up = slab ?? planet.upAt(at);
+    const straight = planet.upAt(at);
+    const ground = (from: THREE.Vector3) => planet.surface(from, 0, from.length() + OVERHANG);
+    const slab = planet.slabAt(straight, at.distanceTo(planet.centre) + OVERHANG);
+    const up = slab ?? straight;
     const side = vec(1, 0, 0).cross(up).normalize();
     const middle = vec().subVectors(at, planet.centre);
     // how far the ground around it is above the level that it would stand on
@@ -294,9 +315,9 @@ export class Builder {
         .applyAxisAngle(up, (i / 8) * TAU)
         .multiplyScalar(wide)
         .add(middle);
-      return planet.surface(edge).sub(at).dot(up);
+      return ground(edge).sub(at).dot(up);
     });
-    const heights = [0, planet.surface(middle).sub(at).dot(up), ...around];
+    const heights = [0, ground(middle).sub(at).dot(up), ...around];
     const lowest = Math.min(...heights);
     const local = middle.addScaledVector(up, Math.min(0, lowest + 0.4));
     const place = {
@@ -307,9 +328,27 @@ export class Builder {
     };
     if (this.isTaken(structure)) return { place, problem: taken(structure) };
     const isLevel = Math.max(...heights) - lowest < (slab ? LEVEL.slab : LEVEL.open);
-    if (!isLevel || up.angleTo(planet.upAt(at)) > STEEPEST) return { place, problem: "Too steep here" };
+    if (!isLevel || up.angleTo(straight) > STEEPEST) return { place, problem: "Too steep here" };
+    if (this.isUnderRock(structure, place, planet)) return { place, problem: "Not enough room above" };
     const isClose = planet.solids.some((solid) => solid.at.distanceTo(local) < wide + solid.r[0]! * solid.scale + 0.6);
     return { place, problem: isClose ? "Too close to something" : undefined };
+  }
+  /** Whether rock is in the way of it above the ground. */
+  private isUnderRock(structure: Structure, { position, turn }: Place, planet: Planet) {
+    const point = vec();
+    const { wide } = structure;
+    for (let high = OVERHANG; high < this.tall.get(structure)!; high += 0.8)
+      for (const [x, z] of ROUND)
+        if (
+          planet.isRock(
+            point
+              .set(x * wide, high, z * wide)
+              .applyQuaternion(turn)
+              .add(position),
+          )
+        )
+          return true;
+    return false;
   }
   private inOrbit(structure: Structure): { place: Place; problem?: string } | null {
     const place = this.world.orbitAt(this.caster.ray, structure.near);

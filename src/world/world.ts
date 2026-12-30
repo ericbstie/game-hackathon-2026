@@ -10,8 +10,8 @@ import { Tiles } from "./tiles";
 
 /** The first is where you start. */
 const PLANETS = [
-  { name: "prism", centre: vec(), isSlate: true },
-  { name: "cinder", centre: vec(185, 345, -165) },
+  { name: "prism", centre: vec(), rocks: { isSlate: true } },
+  { name: "cinder", centre: vec(185, 345, -165), rocks: { carving: "whale" } },
 ];
 /** You can put something in orbit from this far off, in metres. */
 const REACH = 120;
@@ -37,7 +37,7 @@ export class World {
     const [sky, sun, ...planets] = await Promise.all([
       loadCube("sky"),
       Sun.load(scene),
-      ...PLANETS.map(({ name, centre, isSlate }) => Planet.load(name, centre, isSlate)),
+      ...PLANETS.map(({ name, centre, rocks }) => Planet.load(name, centre, rocks)),
     ]);
     scene.background = sky;
     return new World(scene, planets, sun);
@@ -52,13 +52,13 @@ export class World {
     const planet = this.nearest(ray.origin);
     return ray.origin.distanceTo(planet.centre) > planet.radius + 90 ? null : planet.raycast(ray);
   }
-  /** The ground straight below (or above) a point; null in open space. */
+  /** The ground straight below a point; null in open space. */
   under(position: THREE.Vector3) {
     const planet = this.nearest(position);
-    if (position.distanceTo(planet.centre) > planet.radius + 40) return null;
+    if (position.distanceTo(planet.centre) > planet.radius + 60) return null;
     const up = planet.upAt(position);
-    const point = planet.surface(up);
-    return { point, up, normal: planet.normalAt(point) };
+    const below = position.distanceTo(planet.centre) + 0.5;
+    return { point: planet.surface(up, 0, below), up, normal: planet.normalAt(up, below) };
   }
   /** The orbit that a ray points at, about `near` metres off or further; null when that is too far away. */
   orbitAt(ray: THREE.Ray, near: number) {

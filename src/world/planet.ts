@@ -5,9 +5,10 @@ import { groundMaterial, loadModel } from "../look/paint";
 import { loadMarble, loadSlab } from "../look/slab";
 import { vec, Y } from "../math";
 import { atmosphere } from "./atmosphere";
+import { Carving } from "./carving";
 import { Ground, type PlanetFile, type SpotKind } from "./ground";
 import { layOut } from "./layout";
-import { Slabs } from "./slabs";
+import { Rocks } from "./rocks";
 import { Smoke } from "./smoke";
 
 /** Something to bump into. Its place is measured from the middle of the planet; the outline is in model units. */
@@ -88,8 +89,10 @@ export class Planet {
   private readonly models: { model: THREE.Object3D; near: number; tall: number }[] = [];
   /** where someone starts, from its middle */
   readonly start: THREE.Vector3;
-  private readonly slabs: Slabs;
+  /** what lies on its ground, or sticks out of it */
+  private readonly rocks: Rocks;
   private readonly pieces;
+  private readonly isSlate: boolean;
   private level = -1;
 
   private constructor(
@@ -98,9 +101,11 @@ export class Planet {
     readonly centre: THREE.Vector3,
     paint: THREE.Material,
     slate?: Slate,
+    carving?: Carving,
   ) {
     this.group.position.copy(centre);
-    this.slabs = slate?.slabs ?? new Slabs();
+    this.rocks = slate?.slabs ?? new Rocks(carving && [carving]);
+    this.isSlate = !!slate;
     this.start = slate?.start ?? vec(0, 1, 0);
     this.pieces = ground.pieces().map(({ geometry, levels }) => {
       if (slate) {
@@ -118,10 +123,17 @@ export class Planet {
     this.group.add(atmosphere(file.radius, file.air, file.radius + file.heightMin - 1));
   }
 
-  static async load(name: string, centre: THREE.Vector3, isSlate = false) {
+  static async load(name: string, centre: THREE.Vector3, { isSlate = false, carving = "" } = {}) {
     const ground = await Ground.load(name);
     const slate = isSlate ? await laySlabs(ground) : undefined;
-    const planet = new Planet(ground.file, ground, centre, await (isSlate ? loadMarble() : loadPaint(name)), slate);
+    const planet = new Planet(
+      ground.file,
+      ground,
+      centre,
+      await (isSlate ? loadMarble() : loadPaint(name)),
+      slate,
+      carving ? await Carving.load(carving) : undefined,
+    );
     for (const { model, slab } of slate?.laid ?? []) planet.show(model, slab.position, slab.turn, 45, slab.reach);
     await Promise.all([...ground.file.spots, ...(slate?.spots ?? [])].map((spot) => planet.addSpot(spot)));
     return planet;
@@ -145,7 +157,7 @@ export class Planet {
       this.group.add(spot.smoke.group);
     }
     if (kind === "volcano") return;
-    const rock = this.slabs.all.length ? "marble" : "mound";
+    const rock = this.isSlate ? "marble" : "mound";
     const { model, bodies } = await (kind === "outcrop" ? loadDeposit(rock) : loadGeyser());
     model.scale.setScalar(scale);
     this.show(model, at, turn, 26, Math.max(...bodies.map(({ top }) => top)) * scale);
@@ -158,41 +170,62 @@ export class Planet {
   get radius() {
     return this.file.radius;
   }
-  /** How far the ground is from the middle, in a direction. With `below`, slabs that are higher than that don't count. */
+  /** How far the ground is from the middle, in a direction. With `below`, rocks that are higher than that don't count. */
   radiusAt(direction: THREE.Vector3, below = Infinity) {
-    return Math.max(this.ground.radiusAt(direction), this.slabs.topAt(direction, below)?.far ?? 0);
+    return Math.max(this.ground.radiusAt(direction), this.rocks.topAt(direction, below)?.far ?? 0);
   }
   upAt(position: THREE.Vector3) {
     return vec().subVectors(position, this.centre).normalize();
   }
-  /** The place on the ground in this direction, or `high` metres above it. */
-  surface(up: THREE.Vector3, high = 0) {
+  /** Everything in a direction that you can put a pipe on, as metres from the middle, from high to low. */
+  floorsAt(direction: THREE.Vector3) {
+    const ground = this.ground.radiusAt(direction);
+    const floors = this.rocks.floorsAt(direction).filter((far) => far > ground);
+    if (
+      !this.rocks.holds(
+        vec()
+          .copy(direction)
+          .setLength(ground + 1),
+      )
+    )
+      floors.push(ground);
+    return floors;
+  }
+  /** Whether a point is inside a rock. */
+  isRock(point: THREE.Vector3) {
+    return this.rocks.holds(vec().subVectors(point, this.centre));
+  }
+  /** The place on the ground in this direction, or `high` metres above it. `below` as for radiusAt. */
+  surface(up: THREE.Vector3, high = 0, below = Infinity) {
     return up
       .clone()
       .normalize()
-      .multiplyScalar(this.radiusAt(up) + high)
+      .multiplyScalar(this.radiusAt(up, below) + high)
       .add(this.centre);
   }
-  /** The way the slab faces that is on top here; null where there is none. */
-  slabAt(point: THREE.Vector3) {
-    const up = this.upAt(point);
-    const top = this.slabs.topAt(up);
+  /** The way the rock faces that is on top here, or on top of what is no higher than `below`; null where there is none. */
+  private rockAt(up: THREE.Vector3, below = Infinity) {
+    const top = this.rocks.topAt(up, below);
     return top && top.far > this.ground.radiusAt(up) ? top.normal.clone() : null;
   }
-  /** The way the ground faces here. */
-  normalAt(point: THREE.Vector3) {
-    return this.slabAt(point) ?? this.ground.normalAt(vec().subVectors(point, this.centre));
+  /** The same for a flat slab, that things can stand on without being upright. */
+  slabAt(up: THREE.Vector3, below = Infinity) {
+    return this.isSlate ? this.rockAt(up, below) : null;
+  }
+  /** The way the ground faces. */
+  normalAt(up: THREE.Vector3, below = Infinity) {
+    return this.rockAt(up, below) ?? this.ground.normalAt(vec().copy(up).multiplyScalar(this.radius));
   }
   raycast(ray: THREE.Ray) {
     const local = new THREE.Ray(ray.origin.clone().sub(this.centre), ray.direction);
-    const slab = this.slabs.raycast(local);
+    const slab = this.rocks.raycast(local);
     const hit = this.ground.raycast(local, Math.min(60, slab?.far ?? 60));
     if (hit) hit.point.add(this.centre);
     return hit ?? (slab && { point: ray.at(slab.far, vec()), normal: slab.normal });
   }
   /** Moves someone whose eyes are at `eyes`, from the middle of the planet, and `tall` metres above their feet. */
   move(eyes: THREE.Vector3, velocity: THREE.Vector3, dt: number, tall: number) {
-    this.slabs.move(eyes, velocity, dt, tall);
+    this.rocks.move(eyes, velocity, dt, tall);
   }
 
   removeSolids(solids: Solid[]) {

@@ -228,7 +228,8 @@ export class Pipes {
   /** Adds a foot under a pipe when the ground is a sensible distance below (or `always`), and returns where it stands. */
   addFoot(shape: Shape, { at, way }: Frame, planet: Planet, { d = 0, level = 0, always = false } = {}) {
     const up = planet.upAt(at);
-    const tall = at.distanceTo(planet.centre) - planet.radiusAt(up);
+    const high = at.distanceTo(planet.centre);
+    const tall = high - planet.radiusAt(up, high);
     if (!always && (tall < 0.75 || tall > 5)) return null;
     const ahead = flatten(way.clone(), up);
     if (ahead.length() < 0.3 || this.isAbovePipe(at, up, planet)) return null;

@@ -224,10 +224,6 @@ export class SolarStation implements Machine {
     this.shine();
   }
 
-  /** a stand-in until there is a lever */
-  readonly canPull: boolean = false;
-  readonly lever = vec();
-  pull() {}
   wants() {
     return FULL;
   }
@@ -248,7 +244,7 @@ export class SolarStation implements Machine {
   pull() {
     if (!this.canPull) return;
     this.pulled = 0;
-    this.sphere.onShut = (_, share) => this.hearShut(share);
+    this.sphere.onShut = (share) => this.hearShut(share);
   }
 
   update(dt: number, eye: THREE.Vector3) {

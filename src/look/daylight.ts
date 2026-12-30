@@ -12,7 +12,7 @@ interface Ball {
 const MOST = 4;
 const AROUND = 1.6;
 /** how much of the sky is left when the sun is gone */
-export const NIGHT_SKY = 0.15;
+export const NIGHT_SKY = 0.04;
 
 const places = Array.from({ length: MOST }, () => new THREE.Vector4());
 /** for every planet, and last for where you are */

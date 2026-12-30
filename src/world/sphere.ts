@@ -79,7 +79,7 @@ export class DysonSphere implements Obstacle {
   /** seconds since it was turned on */
   private since: number | null = null;
   /** a hexagon fell shut; `share` is how many have */
-  onShut = (_at: THREE.Vector3, _share: number) => {};
+  onShut = (_share: number) => {};
 
   constructor(
     private readonly tiles: Pick<Tiles, "build" | "isClosed" | "shut" | "shutness" | "flash" | "clear" | "update">,
@@ -182,7 +182,7 @@ export class DysonSphere implements Obstacle {
   private shutOne(cell: Cell) {
     this.shut.add(cell);
     this.tiles.shut(cell);
-    this.onShut(cell.middle.clone().multiplyScalar(SPHERE_RADIUS).add(SUN_AT), this.shut.size / CELLS.length);
+    this.onShut(this.shut.size / CELLS.length);
   }
   /** The open cell that is nearest to the projector, so that the sphere is wound around the sun as the station goes around it. */
   private next(lens: THREE.Vector3, guest: THREE.Vector3) {
@@ -205,10 +205,6 @@ export class DysonSphere implements Obstacle {
     return best;
   }
 
-  /** How much sunlight still gets to a place, from 1 to 0. A stand-in until the sphere can shut. */
-  sunAt(_point: THREE.Vector3) {
-    return 1;
-  }
   distanceTo(point: THREE.Vector3) {
     if (!this.closed.size) return Infinity;
     const far = point.distanceTo(SUN_AT);

@@ -15,6 +15,7 @@ const GROUP: Record<Id, string> = {
   extractor: "Mining",
   fastdrill: "Mining",
   turbine: "Mining",
+  harvester: "Mining",
   mixer: "Mixing",
   store: "Mixing",
   teleporter: "Transport",

@@ -135,8 +135,8 @@ export class Builder {
   /** What the mouse would do now. */
   private get clicks(): Clicks {
     if (this.circle.isOpen) {
-      const back = this.circle.isInside ? "Back" : undefined;
-      return { left: "Select", right: back, escape: back ?? "Close" };
+      const back = this.circle.isInside ? "Back" : "Close";
+      return { left: "Select", right: back, escape: back };
     }
     const right = this.target ? "Remove" : undefined;
     const isPipe = this.tool === "pipe";
@@ -198,7 +198,7 @@ export class Builder {
   }
   /** Starts to remove what you aim at. It goes when you hold on for long enough. */
   pressRemove() {
-    if (this.circle.isOpen) return void this.circle.leave();
+    if (this.circle.isOpen) return void this.unselect();
     this.isHolding = !!this.tool;
     this.markTarget();
   }

@@ -119,10 +119,15 @@ export class Circle {
     const groups = Map.groupBy(offered, ({ id }) => GROUP[id]);
     return [...groups].map(([name, inside]) => (inside.length > 1 ? { name, inside } : alone(inside[0]!)));
   }
+  /** The ones a group shows on its segment: the first, and what is new before the rest. */
+  private crowdOf([first, ...rest]: Structure[]) {
+    const isSeen = ({ id }: Structure) => Number(!this.story.fresh.has(id));
+    return [first!, ...rest.sort((a, b) => isSeen(a) - isSeen(b))].slice(0, 3);
+  }
   /** Returns whether there is something else on it now. */
   private draw() {
     const parts = this.find();
-    const key = JSON.stringify(parts.map(({ name, inside }) => [name, inside.length]));
+    const key = JSON.stringify(parts.map(({ inside }) => [inside.length, ...this.crowdOf(inside).map(({ id }) => id)]));
     if (key === this.drawn) return false;
     this.drawn = key;
     this.parts = parts;
@@ -158,9 +163,10 @@ export class Circle {
       `<image class="thing" href="${this.pictures[id]}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>`;
     if (inside.length > 1) {
       const [x, y] = on(LAYOUT.far, undefined, -LAYOUT.up);
-      const crowd = CROWDS[Math.min(inside.length, 3)]!.map((place, n) =>
-        picture(inside[n]!, [x + place.x, y + place.y], place.size),
-      );
+      const crowd = this.crowdOf(inside).map((structure, n, { length }) => {
+        const place = CROWDS[length]![n]!;
+        return picture(structure, [x + place.x, y + place.y], place.size);
+      });
       return `${ground}${crowd.reverse().join("")}<text class="name" x="${x}" y="${y + LAYOUT.up + LAYOUT.down + 7}">${name}</text>`;
     }
     const structure = inside[0]!;
@@ -210,11 +216,13 @@ export class Circle {
   }
   /** Back to the groups. Returns false when they are what you see already. */
   leave() {
-    if (!this.group) return false;
-    const way = this.turn;
+    const { group } = this;
+    if (!group) return false;
     this.group = undefined;
     this.turn = 0;
-    this.go("back", way);
+    // there can be more groups than when it was opened
+    this.draw();
+    this.go("back", this.wayTo(this.parts.findIndex(({ inside }) => GROUP[inside[0]!.id] === group)));
     return true;
   }
   /** Shows the circle that is open now, and points somewhere if you say so. */
@@ -251,6 +259,7 @@ export class Circle {
     this.hovered = i;
     if (this.chosen) this.story.fresh.delete(this.chosen.id);
     this.show();
+    this.list.animate([{ translate: "-14px", opacity: 0 }, {}], { duration: 140, easing: "ease-out" });
     play("tick");
   }
   /** What you have, and what there is to choose from, can change while you choose. */
@@ -259,7 +268,7 @@ export class Circle {
     const { pointed } = this;
     const isNew = this.draw();
     // what you point at can be somewhere else now
-    if (isNew) this.hovered = this.parts.findIndex(({ inside }) => inside[0] === pointed?.inside[0]);
+    if (isNew) this.hovered = this.parts.findIndex(({ inside }) => inside.some((one) => one === pointed?.inside[0]));
     if (isNew || this.had !== sum(this.bag.counts)) this.show();
   }
   private show() {

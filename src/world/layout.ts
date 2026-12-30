@@ -70,6 +70,53 @@ const LANDMARKS: Landmark[] = [
       { name: "slab3", lean: 45, high: 2, fan: -20 },
     ],
   },
+  {
+    at: vec(0.98, -0.11, 0.18),
+    side: 2.2,
+    yard: 2.9,
+    cards: [
+      { name: "slab2", lean: 76, high: 12, fan: 14 },
+      { name: "slab3", lean: 58, high: 5, fan: -28 },
+    ],
+  },
+  {
+    at: vec(-0.88, 0.47, -0.08),
+    side: 0.4,
+    yard: 3.3,
+    cards: [
+      { name: "slab2", lean: 66, high: 9, fan: -18 },
+      { name: "slab1", lean: 72, high: 10, fan: 16 },
+      { name: "slab4", lean: 44, high: 2, fan: 40 },
+    ],
+  },
+  {
+    at: vec(0.63, 0.39, -0.67),
+    side: 3.6,
+    yard: 2.6,
+    cards: [
+      { name: "slab3", lean: 80, high: 9, fan: -10 },
+      { name: "slab2", lean: 60, high: 8, fan: 24 },
+    ],
+  },
+  {
+    at: vec(0.25, -0.5, 0.83),
+    side: 5.1,
+    yard: 3.4,
+    cards: [
+      { name: "slab2", lean: 82, high: 13, fan: 6 },
+      { name: "slab4", lean: 50, high: 2, fan: -34 },
+      { name: "slab3", lean: 40, high: 2, fan: 22 },
+    ],
+  },
+  {
+    at: vec(-0.67, -0.66, -0.34),
+    side: 0.9,
+    yard: 3,
+    cards: [
+      { name: "slab1", lean: 68, high: 9, fan: -20 },
+      { name: "slab2", lean: 74, high: 12, fan: 12 },
+    ],
+  },
 ];
 /** Turns the long side of a slab up. */
 const TALL: Record<string, number> = { slab1: Math.PI / 2, slab2: Math.PI, slab3: Math.PI / 2, slab4: Math.PI / 2 };

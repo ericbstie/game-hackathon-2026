@@ -12,7 +12,7 @@ for (const name of ["slab1", "slab2", "slab3", "slab4", "slab5", "slab6"]) {
 const { slabs, deposits, start } = layOut(shapes, RADIUS, () => RADIUS + 0.3);
 
 test("every deposit lies on level rock, with room for a drill and its pipes", () => {
-  expect(deposits.length).toBe(5);
+  expect(deposits.length).toBe(10);
   for (const { position, up } of deposits) {
     const side = vec(0.3, 0.5, 0.8).cross(up).normalize();
     for (let i = 0; i < 16; i++) {

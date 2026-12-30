@@ -19,6 +19,9 @@ export const nameOf = (resource: Resource) =>
 export type Some = Partial<Counts>;
 export const entriesOf = (some: Some) =>
   RESOURCES.flatMap((resource) => (some[resource] ? [[resource, some[resource]] as const] : []));
+/** Below nothing for what there is more of in `back`. */
+export const minus = (some: Some, back: Some): Some =>
+  Object.fromEntries(RESOURCES.map((resource) => [resource, (some[resource] ?? 0) - (back[resource] ?? 0)]));
 /** What is still missing from `counts` to have all of `some`. */
 export const shortOf = (counts: Counts, some: Some): Some =>
   Object.fromEntries(

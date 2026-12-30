@@ -9,16 +9,25 @@ import type { Planet } from "./world/planet";
 
 type Id = Structure["id"];
 
+interface Now {
+  met: Set<Resource>;
+  bag: Bag;
+  buildings: Buildings;
+  /** the planet that you stand on */
+  ground?: Planet;
+}
 /** What each building waits for. */
-const WAITS: Partial<Record<Id, (story: Story, buildings: Buildings, ground?: Planet) => boolean>> = {
+const WAITS: Partial<Record<Id, (now: Now) => boolean>> = {
   // the tip to save up for one comes after the second drill, wherever you are
-  extractor: (_, { all }, ground) =>
+  extractor: ({ ground, buildings: { all } }) =>
     has(ground, "volcano") || all.filter(({ structure }) => structure.gives).length > 1,
-  turbine: (_, __, ground) => has(ground, "geyser"),
-  store: (_, __, ground) => has(ground, "volcano"),
-  filter: ({ met }) => met.has("obsidian"),
-  station: (_, buildings) => stands(buildings, "filter"),
-  solar: (_, buildings) => stands(buildings, "station"),
+  turbine: ({ ground }) => has(ground, "geyser"),
+  store: ({ ground }) => has(ground, "volcano"),
+  fastdrill: ({ met }) => met.has("obsidian"),
+  // later than the drill, so they don't come together
+  filter: ({ bag }) => bag.counts.obsidian > 0,
+  station: ({ buildings }) => stands(buildings, "filter"),
+  solar: ({ buildings }) => stands(buildings, "station"),
 };
 const has = (planet: Planet | undefined, wanted: SpotKind) => !!planet?.spots.some(({ kind }) => kind === wanted);
 const stands = ({ all }: Buildings, id: Id) => all.some(({ structure }) => structure.id === id);
@@ -43,7 +52,7 @@ export class Story {
       if (structure.gives) this.met.add(structure.gives);
       if (isTank(machine)) this.meet(machine.counts);
     }
-    this.offer(this.ids.filter((id) => !this.offers.has(id) && WAITS[id]!(this, buildings, ground)));
+    this.offer(this.ids.filter((id) => !this.offers.has(id) && WAITS[id]!({ met: this.met, bag, buildings, ground })));
   }
   /** For trying out the end without playing up to it. */
   skip() {

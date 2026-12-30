@@ -26,12 +26,21 @@ test("offers the magma extractor after the second drill, or as soon as you stand
   expect(explorer.offers.has("extractor")).toBe(true);
 });
 
-test("offers the filter once you have obsidian, then one thing after the other, and keeps offering them", () => {
+test("offers the obsidian drill once obsidian is made, and the filter once you have it", () => {
+  const story = setUp();
+  const bag = new Bag();
+  const mixer = { sieves: {}, counts: { obsidian: 1 } };
+  story.update(bag, { all: [{ structure: {}, machine: mixer }] } as unknown as Buildings, marble);
+  expect([...story.fresh]).toEqual(["fastdrill"]);
+  bag.add({ obsidian: 1 }, null);
+  story.update(bag, having(), marble);
+  expect([...story.fresh]).toEqual(["fastdrill", "filter"]);
+});
+
+test("then offers one thing after the other, and keeps offering them", () => {
   const story = setUp();
   const bag = new Bag();
   bag.add({ obsidian: 1 }, null);
-  story.update(bag, having(), marble);
-  expect([...story.fresh]).toEqual(["filter"]);
   story.update(bag, having("filter"), marble);
   expect(story.offers.has("station")).toBe(true);
   expect(story.offers.has("solar")).toBe(false);

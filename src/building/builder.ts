@@ -8,7 +8,7 @@ import type { Change } from "../overlay";
 import { priceOf } from "../pictures";
 import type { Run } from "../pipes/network";
 import { PipeTool, TURN } from "../pipes/tool";
-import { entriesOf, nameOf, noCounts, shortOf, type Some } from "../resources";
+import { entriesOf, minus, nameOf, noCounts, shortOf, type Some } from "../resources";
 import { play } from "../sound";
 import type { Story } from "../story";
 import type { Place, Spot } from "../world/planet";
@@ -71,6 +71,8 @@ export class Builder {
   private shown: THREE.Object3D | null = null;
   /** where a click would build */
   private seat: Seat | null = null;
+  /** what you point at that would make room for it */
+  private old: Building | undefined;
   /** what you would remove */
   private target: Target | null = null;
   private unmark = () => {};
@@ -122,7 +124,7 @@ export class Builder {
     const isPipe = this.tool === "pipe";
     if (isPipe ? !this.pipeTool.isLaying : !this.pick)
       return { left: isPipe ? "Start" : undefined, right, menu: MENU, escape: "Put away" };
-    const wheel = isPipe || this.pick?.place !== "orbit" ? "Rotate" : undefined;
+    const wheel = isPipe || (this.pick?.place !== "orbit" && !this.old) ? "Rotate" : undefined;
     return { left: "Place", right, wheel, menu: MENU, escape: "Unselect" };
   }
 
@@ -213,8 +215,12 @@ export class Builder {
     play("tick");
   }
 
+  /** What you get back for what makes room for it is taken off. */
+  private costOf({ cost }: Structure) {
+    return this.old ? minus(cost, refundOf(this.old)) : cost;
+  }
   private build(structure: Structure) {
-    if (!this.seat || !this.bag.pay(structure.cost, this.seat.position)) {
+    if (!this.seat || !this.bag.pay(this.costOf(structure), this.seat.position)) {
       play("deny");
       return this.hud.refuse();
     }
@@ -261,6 +267,11 @@ export class Builder {
       }
     }
     return best;
+  }
+  /** Whether the place is free, or what stands there makes room. */
+  private fits({ over }: Structure, spot: Spot) {
+    const there = this.buildings.on(spot);
+    return !there || there.structure.id === over;
   }
   private isTaken(structure: Structure) {
     const planet = structure.place === "orbit" ? undefined : this.world.nearest(this.camera.position);
@@ -312,6 +323,10 @@ export class Builder {
   /** Its front towards you, in steps, plus however far you turned it. */
   private seatOn(place: Place, { scale, lift, front, place: kind }: Structure, spot?: Spot): Seat {
     if (kind === "orbit") return { place, position: place.position.clone(), turn: place.turn.clone() };
+    if (this.old) {
+      const { position, quaternion } = this.old.model;
+      return { place, spot, position: position.clone(), turn: quaternion.clone(), old: this.old };
+    }
     const to = vec().subVectors(this.camera.position, place.position).applyQuaternion(place.turn.clone().invert());
     const steps = Math.round((Math.atan2(to.x, to.z) - front) / TURN) + this.turns;
     return {
@@ -326,6 +341,8 @@ export class Builder {
   update(dt: number, { moved, turned }: { moved: number; turned: THREE.Vector2 }) {
     this.time += dt;
     this.caster.setFromCamera(CENTRE, this.camera);
+    if (this.old) this.old.model.visible = true;
+    this.old = undefined;
     for (const ghost of this.ghosts.values()) ghost.visible = false;
     let words = "";
     this.state = "";
@@ -362,13 +379,14 @@ export class Builder {
     const pick = this.tool === "build" && !this.circle.isOpen ? this.pick : null;
     const wanted = this.circle.isOpen ? this.circle.chosen : pick;
     const goes = removal && this.target && "building" in this.target ? this.target.building : null;
-    this.change = goes ? { some: refundOf(goes), way: 1 } : wanted ? { some: wanted.cost, way: -1 } : null;
+    const cost = pick ? this.costOf(pick) : wanted?.cost;
+    this.change = goes ? { some: refundOf(goes), way: 1 } : cost ? { some: cost, way: -1 } : null;
     const spots = this.world.planets.flatMap((planet) => planet.spots);
     this.marks.update(
       dt,
       spots,
       this.camera.position,
-      (spot) => (pick?.place !== spot.kind || this.buildings.on(spot) ? 0 : spot === this.seat?.spot ? 0.25 : 1),
+      (spot) => (pick?.place !== spot.kind || !this.fits(pick, spot) ? 0 : spot === this.seat?.spot ? 0.25 : 1),
       ({ kind, scale }) => {
         const structure = [...this.ghosts.keys()].find(({ place }) => place === kind);
         return structure ? (structure.mark ?? structure.lift) * scale : 0;
@@ -385,7 +403,7 @@ export class Builder {
 
   /** Shows where it would stand, and returns what to say about it. */
   private aimBuild(structure: Structure, dt: number) {
-    const say = (words: string) => `<b>${structure.name}${priceOf(structure.cost, this.bag)}</b>${words}`;
+    const say = (words: string) => `<b>${structure.name}${priceOf(this.costOf(structure), this.bag)}</b>${words}`;
     const isNew = (building: Building) =>
       building.structure === structure && this.buildings.ageOf(building) < structure.fresh;
     const before = this.seat;
@@ -410,11 +428,12 @@ export class Builder {
           () => structure,
         ) ?? undefined;
       const building = spot && this.buildings.on(spot);
-      if (building) return isNew(building) ? "" : "Already built";
+      if (spot && !this.fits(structure, spot)) return isNew(building!) ? "" : "Already built";
+      this.old = building;
       place = spot;
       if (spot) this.seat = this.seatOn(spot, structure, spot);
     }
-    const short = entriesOf(shortOf(this.bag.counts, structure.cost));
+    const short = entriesOf(shortOf(this.bag.counts, this.costOf(structure)));
     if (this.seat && short.length) {
       this.seat = null;
       refusal = `Needs ${short.map(([resource, count]) => `${count} more ${nameOf(resource).toLowerCase()}`).join(" and ")}`;
@@ -424,6 +443,7 @@ export class Builder {
     const ghost = this.ghosts.get(structure)!;
     this.shown = ghost;
     ghost.visible = true;
+    if (this.old) this.old.model.visible = false;
     const slide = ({ position, turn }: { position: THREE.Vector3; turn: THREE.Quaternion }, rate: number) => {
       const k = wasShown === ghost && ghost.position.distanceTo(position) < 30 ? ease(rate, dt) : 1;
       ghost.position.lerp(position, k);
@@ -437,7 +457,11 @@ export class Builder {
     slide(place ? this.seatOn(place, structure, spot) : this.inFrontOfYou(structure), place ? 20 : 26);
     this.state = this.seat ? "ok" : "no";
     return say(
-      !this.seat ? refusal : structure.place === "orbit" ? "Click to build" : "Click to build, scroll to turn",
+      !this.seat
+        ? refusal
+        : structure.place === "orbit" || this.old
+          ? "Click to build"
+          : "Click to build, scroll to turn",
     );
   }
   /** Nowhere to build: it follows the aim over the ground, far enough off that it never fills the view, or hangs in front of you. */

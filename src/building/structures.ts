@@ -1,5 +1,5 @@
 // Everything that can be built.
-import { COSTS } from "../balance";
+import { COSTS, DIGGING, FAST_DIGGING } from "../balance";
 import { MIXER_INLETS } from "../machines/mixer";
 import { PROJECTOR, SOLAR_HITBOXES } from "../machines/solar";
 import { DECK, DOCK } from "../machines/station";
@@ -32,7 +32,8 @@ export interface Body {
   top: number;
 }
 export interface Structure {
-  id: "extractor" | "drill" | "turbine" | "filter" | "mixer" | "store" | "teleporter" | "station" | "solar";
+  id:
+    "extractor" | "drill" | "fastdrill" | "turbine" | "filter" | "mixer" | "store" | "teleporter" | "station" | "solar";
   name: string;
   cost: Some;
   /** the only kind of place it fits; `open` is any level ground, `orbit` anywhere around the sun */
@@ -47,6 +48,10 @@ export interface Structure {
   front: number;
   /** the resource it digs up */
   gives?: Resource;
+  /** seconds between two lumps of that */
+  every: number;
+  /** what it can take the place of: something with the same ports */
+  over?: Structure["id"];
   /** a part that turns, and how fast */
   moving?: { model: string; at: XYZ; spin: number };
   spouts: Spout[];
@@ -71,9 +76,9 @@ export interface Structure {
 
 type Options = Omit<
   Structure,
-  "cost" | "ports" | "spouts" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift"
+  "cost" | "ports" | "spouts" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift" | "every"
 > &
-  Partial<Pick<Structure, "ports" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift">> & {
+  Partial<Pick<Structure, "ports" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift" | "every">> & {
     spouts?: (Omit<Spout, "role"> & { role?: Role })[];
   };
 function structure({ spouts = [], ...options }: Options): Structure {
@@ -92,6 +97,7 @@ function structure({ spouts = [], ...options }: Options): Structure {
     wide: 0,
     near: 10,
     fresh: 2.5,
+    every: DIGGING,
     ...options,
     lift,
     spouts: horns,
@@ -99,6 +105,37 @@ function structure({ spouts = [], ...options }: Options): Structure {
 }
 
 const quarters = [0, 1, 2, 3].map((i) => (i * TAU) / 4);
+
+/** The same for both drills, so that one fits in the place of the other. */
+const DRILL: Omit<Options, "id" | "name"> = {
+  place: "outcrop",
+  where: "an ore deposit",
+  scale: 1.6,
+  front: (Math.PI * 2) / 3,
+  gives: "ore",
+  spouts: [
+    {
+      path: [
+        [0, 2.35, -0.35, 0.34],
+        [0, 2.17, -0.95, 0.42],
+        [0, 1.6, -1.4, 0.55],
+        [0, 1.31, -1.9, 0.6],
+        [0, 1.3, -2.65, 0.6],
+      ],
+      out: [0, 0, -1],
+    },
+    {
+      path: [
+        [0.3, 2.35, 0.175, 0.34],
+        [0.82, 2.17, 0.475, 0.42],
+        [1.21, 1.6, 0.7, 0.55],
+        [1.645, 1.31, 0.95, 0.6],
+        [2.295, 1.3, 1.325, 0.6],
+      ],
+      out: [0.866, 0, 0.5],
+    },
+  ],
+};
 
 export const STRUCTURES = [
   structure({
@@ -135,37 +172,8 @@ export const STRUCTURES = [
       },
     ],
   }),
-  structure({
-    id: "drill",
-    name: "Ore drill",
-    place: "outcrop",
-    where: "an ore deposit",
-    scale: 1.6,
-    front: (Math.PI * 2) / 3,
-    gives: "ore",
-    spouts: [
-      {
-        path: [
-          [0, 2.35, -0.35, 0.34],
-          [0, 2.17, -0.95, 0.42],
-          [0, 1.6, -1.4, 0.55],
-          [0, 1.31, -1.9, 0.6],
-          [0, 1.3, -2.65, 0.6],
-        ],
-        out: [0, 0, -1],
-      },
-      {
-        path: [
-          [0.3, 2.35, 0.175, 0.34],
-          [0.82, 2.17, 0.475, 0.42],
-          [1.21, 1.6, 0.7, 0.55],
-          [1.645, 1.31, 0.95, 0.6],
-          [2.295, 1.3, 1.325, 0.6],
-        ],
-        out: [0.866, 0, 0.5],
-      },
-    ],
-  }),
+  structure({ id: "drill", name: "Ore drill", ...DRILL }),
+  structure({ id: "fastdrill", name: "Obsidian drill", ...DRILL, every: FAST_DIGGING, over: "drill" }),
   structure({
     id: "turbine",
     name: "Geyser turbine",

@@ -101,6 +101,15 @@ export class Pipes {
     }
     this.changed();
   }
+  /** Joins everything that was joined to `old` to a building that takes its place, with the same ports. */
+  pass(old: Building, building: Building, source?: Source) {
+    const { hubs } = this.network;
+    for (const node of this.portsOf(old)) node.building = building;
+    const hub = hubs.get(old);
+    hubs.delete(old);
+    if (hub && source) hubs.set(building, Object.assign(hub, { building, source }));
+    this.changed();
+  }
   /** Leaves the pipes of a building that is removed with open ends. */
   disconnect(building: Building) {
     const { nodes, hubs } = this.network;

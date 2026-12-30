@@ -1,7 +1,6 @@
 // Everything that stands on the planets, and what happens when something is built or removed.
 import * as THREE from "three";
 import { setLevel } from "../assets";
-import { DIGGING } from "../balance";
 import type { Dust } from "../effects";
 import { Filter } from "../machines/filter";
 import { isTank, type Machine, type Source } from "../machines/machine";
@@ -33,6 +32,8 @@ export interface Seat {
   spot?: Spot;
   position: THREE.Vector3;
   turn: THREE.Quaternion;
+  /** what stands there now, and makes room */
+  old?: Building;
 }
 
 export class Buildings {
@@ -74,7 +75,8 @@ export class Buildings {
     return this.time - building.builtAt;
   }
 
-  add(structure: Structure, { place, spot, position, turn }: Seat) {
+  add(structure: Structure, { place, spot, position, turn, old }: Seat) {
+    if (old) this.clear(old);
     const { model: original, solid } = this.models.get(structure)!;
     const model = original.clone();
     model.position.copy(position);
@@ -88,7 +90,8 @@ export class Buildings {
     else this.harden(building, structure.bodies ?? [{ x: 0, z: 0, ...solid }]);
     building.machine = this.makeMachine(building);
     this.all.push(building);
-    this.pipes.connect(building, sourceOf(building));
+    if (old) this.pipes.pass(old, building, sourceOf(building));
+    else this.pipes.connect(building, sourceOf(building));
     if (structure.id === "extractor")
       spot?.smoke?.redirect(model.localToWorld(CHIMNEY.clone()).sub(spot.planet.centre), CHIMNEY_SMOKE);
     this.effects.place(building);
@@ -129,6 +132,10 @@ export class Buildings {
   }
 
   remove(building: Building) {
+    this.clear(building);
+    this.pipes.disconnect(building);
+  }
+  private clear(building: Building) {
     this.all.splice(this.all.indexOf(building), 1);
     const { place, hull } = building;
     place.planet?.removeSolids(building.solids);
@@ -136,7 +143,6 @@ export class Buildings {
     if (hull) this.world.obstacles.delete(hull);
     building.machine?.remove?.();
     building.spot?.smoke?.reset();
-    this.pipes.disconnect(building);
     this.effects.remove(building);
   }
 
@@ -168,6 +174,6 @@ export class Buildings {
 
 function sourceOf({ structure, machine }: Building): Source | undefined {
   if (isTank(machine)) return machine;
-  const { gives } = structure;
-  return gives && { offers: () => [gives], every: DIGGING, draw() {} };
+  const { gives, every } = structure;
+  return gives && { offers: () => [gives], every, draw() {} };
 }

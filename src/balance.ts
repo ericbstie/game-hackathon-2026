@@ -2,7 +2,7 @@
 import type { Structure } from "./building/structures";
 import type { Some } from "./resources";
 
-export const START: Some = { dense: 200 };
+export const START: Some = { dense: 250 };
 
 /** You get all of it back when you remove it. */
 export const COSTS: Record<Structure["id"], Some> = {

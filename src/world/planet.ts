@@ -8,7 +8,7 @@ import { fogMaterial, loadCloud } from "../look/storm";
 import { loadWhale } from "../look/whale";
 import { vec, Y } from "../math";
 import { atmosphere } from "./atmosphere";
-import { Bolt, type BoltFile } from "./bolt";
+import { type BoltFile, Lightning } from "./bolt";
 import { Carving, type Copied } from "./carving";
 import { Ground, type PlanetFile, type SpotKind } from "./ground";
 import { layOut } from "./layout";
@@ -75,8 +75,11 @@ const WARM = 17;
 async function loadStorm() {
   const file = await loadJson<{ bolts: BoltFile[]; clouds: (Copied & { name: string })[] }>("planets/storm.json");
   const bolts = file.bolts.map((bolt) => {
-    const rock = new Bolt(bolt);
-    return { rock, model: makeBolt(rock.pieces) };
+    const rock = new Lightning(bolt);
+    const glass = makeBolt(rock.pieces);
+    const model = new THREE.Group();
+    model.add(glass.mesh);
+    return { rock, glass, model };
   });
   const clouds = await Promise.all(
     file.clouds.map(async (cloud) => {
@@ -178,7 +181,8 @@ export class Planet {
       const paint = await fogMaterial();
       for (const { geometry, levels } of await ground.fog(storm.warmAt)) {
         const mesh = new THREE.Mesh(geometry, paint);
-        mesh.renderOrder = -1;
+        // after the glass of the bolts, and before the air
+        mesh.renderOrder = 2.5;
         planet.group.add(mesh);
         planet.pieces.push({ mesh, levels });
       }

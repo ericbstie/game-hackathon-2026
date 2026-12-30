@@ -1,17 +1,9 @@
 // Lightning that turned to glass: straight pieces that you can climb on, and that a harvester can take its charge from.
 import * as THREE from "three";
+import type { Piece } from "../look/bolt";
 import { clamp, vec, type XYZ } from "../math";
 import { Mass } from "./mass";
 
-/** A straight piece with six flat sides, in metres from the foot of its bolt, y up. */
-export interface Piece {
-  from: XYZ;
-  to: XYZ;
-  /** half as thick as it is, at both ends */
-  r: [number, number];
-  /** a harvester fits around it */
-  slot?: boolean;
-}
 export interface BoltFile {
   position: XYZ;
   quaternion: [number, number, number, number];
@@ -32,7 +24,7 @@ interface Few {
   pieces: { from: THREE.Vector3; way: THREE.Vector3; long: number; r: [number, number] }[];
 }
 
-export class Bolt extends Mass {
+export class Lightning extends Mass {
   readonly pieces: Piece[];
   readonly position: THREE.Vector3;
   readonly turn: THREE.Quaternion;

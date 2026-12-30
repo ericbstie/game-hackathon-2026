@@ -30,7 +30,6 @@ AWAY = unit(cinder.WHALE * (cinder.WHALE @ cinder.VOLCANOES[0]) - cinder.VOLCANO
 TURN = np.stack([AWAY, cinder.WHALE, np.cross(AWAY, cinder.WHALE)], 1).astype(float)
 """How high you can stand: in the cave, in the pit behind it where the heart hangs, and on the back."""
 FLOOR, PIT, BACK = 32.7, 29.4, 43.3
-ORE = -5.4
 HEART = (-11.8, 0.0, 32.6)
 EYE = (14.0, 8.25, 37.0)
 
@@ -500,7 +499,7 @@ def planet():
 # ---------- to stand on and to bump into ----------
 def solid(mesh, cell=0.5, unit_=0.02):
     """How far it is to the rock on a grid of points, below 0 inside it, x running fastest and z slowest. Also where the
-    whale hangs, measured from the middle of the planet, and where the ore is in it."""
+    whale hangs, measured from the middle of the planet."""
     low = np.floor(mesh.bounds[0]) - 1
     count = np.ceil((mesh.bounds[1] + 1 - low) / cell).astype(int) + 1
     z, y, x = np.meshgrid(*(low[k] + cell * np.arange(count[k]) for k in (2, 1, 0)), indexing="ij")
@@ -514,11 +513,8 @@ def solid(mesh, cell=0.5, unit_=0.02):
     outside[close] = np.sign(((points[close] - dots[near[close]]) * mesh.face_normals[face[near[close]]]).sum(1) + 1e-9)
     steps = np.round(np.minimum(far, 127 * unit_) / unit_ * outside).astype(np.int8)
     x, y, z, w = Rotation.from_matrix(TURN).as_quat().round(6).tolist()
-    ore = at(ORE, 0, FLOOR)
-    up = unit(ore + (0, RADIUS, 0))
     file = dict(position=(cinder.WHALE.astype(float) * RADIUS).round(3).tolist(), quaternion=[x, y, z, w])
     file |= dict(low=low.tolist(), cell=cell, size=count.tolist(), unit=unit_)
-    file["spots"] = [dict(kind="outcrop", position=ore.round(3).tolist(), up=up.round(5).tolist(), scale=1.6)]
     file["distances"] = base64.b64encode(zlib.compress(steps.tobytes(), 9)).decode()
     (HERE.parent / "assets" / "planets" / "whale.json").write_text(json.dumps(file, separators=(",", ":")))
 

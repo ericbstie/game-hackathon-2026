@@ -29,7 +29,8 @@ function hall() {
 test("it has a floor inside, and a roof to stand on", () => {
   const rocks = hall();
   expect(rocks.topAt(vec(0, 1, 0))!.far).toBeCloseTo(77, 1);
-  expect(rocks.topAt(vec(0, 1, 0), 70)!.far).toBeCloseTo(68, 1);
+  for (const inTheHallOrItsRoof of [70, 72, 72.1, 76])
+    expect(rocks.topAt(vec(0, 1, 0), inTheHallOrItsRoof)!.far).toBeCloseTo(68, 1);
   const [roof, floor] = rocks.floorsAt(vec(0, 1, 0));
   expect(roof).toBeCloseTo(77, 1);
   expect(floor).toBeCloseTo(68, 1);

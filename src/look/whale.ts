@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { loadShape, loadTexture } from "../assets";
 import { FIRE, groundPaint, inked, inkMaterial, NOISE, PEARL } from "./paint";
 
-/** as in art/whale.py */
+/** as in art/kit/rock.py */
 const FAR = 12.75;
 const RADIUS = "56.";
 /** how many seconds there are between two beats of its heart */

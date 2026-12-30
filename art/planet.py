@@ -23,13 +23,21 @@ def save(name, picture, quality, size=None):
     cv2.imwrite(str(OUT / name), picture, [cv2.IMWRITE_JPEG_QUALITY, quality, cv2.IMWRITE_JPEG_PROGRESSIVE, 1])
 
 
-def main(name):
-    planet = importlib.import_module(f"planets.{name}")
+def grid(planet, height):
+    """The lowest and the highest, and all of them in between, packed."""
     steps = np.linspace(-1, 1, planet.GRID + 1)
-    heights = np.stack([planet.height(face_directions(face, steps, True).reshape(-1, 3)) for face in range(6)])
+    heights = np.stack([height(face_directions(face, steps, True).reshape(-1, 3)) for face in range(6)])
     low, high = float(heights.min()), float(heights.max())
     packed = np.round((heights - low) / (high - low) * 65535).astype("<u2").tobytes()
+    return low, high, base64.b64encode(zlib.compress(packed, 9)).decode()
+
+
+def main(name):
+    planet = importlib.import_module(f"planets.{name}")
+    low, high, heights = grid(planet, planet.height)
     file = dict(label=planet.LABEL, radius=planet.RADIUS, air=planet.AIR)
+    if hasattr(planet, "ROCK"):
+        file["rock"] = planet.ROCK
     file |= dict(grid=planet.GRID, tile=planet.TILE, gutter=GUTTER, heightMin=low, heightMax=high)
     file["spots"] = [
         dict(
@@ -40,7 +48,10 @@ def main(name):
         )
         for kind, d, scale, lift in planet.spots()
     ]
-    file["heights"] = base64.b64encode(zlib.compress(packed, 9)).decode()
+    file["heights"] = heights
+    if hasattr(planet, "fog"):
+        low, high, heights = grid(planet, planet.fog)
+        file["fog"] = dict(heightMin=low, heightMax=high, heights=heights)
     (OUT / f"{name}.json").write_text(json.dumps(file, separators=(",", ":")))
     if hasattr(planet, "paint"):
         pictures, tile = atlas(planet), planet.TILE

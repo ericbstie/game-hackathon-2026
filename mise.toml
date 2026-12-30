@@ -56,6 +56,13 @@ dir = "art"
 tools = { "pypi:uv" = "0.14.0" }
 run = "uv run whale.py"
 
+[tasks.art-storm]
+description = "Grow the lightning and the clouds of Tempest, and what you bump into on them"
+depends = ["install"]
+dir = "art"
+tools = { "pypi:uv" = "0.14.0" }
+run = "uv run storm.py"
+
 [tasks.art-sky]
 description = "Paint the universe around it"
 dir = "art"

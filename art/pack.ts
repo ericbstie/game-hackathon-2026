@@ -15,7 +15,7 @@ interface Painted {
   layers: { outline: [number, number][]; top: number; bottom: number }[] | null;
   /** what is around each piece of glass */
   planes: number[] | null;
-  /** six for each point: how far the edges around its triangle are, in the way of art/whale.py */
+  /** six for each point: how far the edges around its triangle are, in the way of art/kit/rock.py */
   edges: number[] | null;
   lamps: number[][] | null;
 }

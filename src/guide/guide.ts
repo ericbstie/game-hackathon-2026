@@ -14,10 +14,14 @@ import { Pane } from "./pane";
 
 /** something else has to be this much closer before that is lit up instead */
 const RATHER = 0.6;
+/** how much further away something counts as that is behind the horizon */
+const BEHIND = 2.5;
 /** You look at something when it is no further than this from the middle, for close by and for far away, and it stays that way
  * for a little more. */
 const CLOSE = 45;
-const ASIDE = { close: 0.5, far: 0.12, more: 1.25 };
+const ASIDE = { close: 0.5, far: 0.2, more: 1.25 };
+/** how wide the light around a piece of a bolt is, in metres */
+const AROUND_ROD = 1.7;
 /** from here on it says how far away it is, in metres */
 const FAR = 90;
 
@@ -35,10 +39,20 @@ function litOf(thing: Thing): Lit | null {
     const { position, quaternion } = thing.model;
     return { position, turn: quaternion, wide: CARRIER * 1.1, model: thing.model };
   }
+  if ("way" in thing) {
+    const { position, way } = thing;
+    const turn = new THREE.Quaternion().setFromUnitVectors(vec(0, 1, 0), way);
+    return { position: position.clone().addScaledVector(way, -1), turn, wide: AROUND_ROD };
+  }
   if (!("place" in thing)) return { position: thing.position, turn: thing.turn, wide: thing.scale * 1.35 };
   const { place, structure, model } = thing;
   if (structure.place === "orbit") return null;
   return { position: place.position, turn: place.turn, wide: structure.girth * structure.scale * 1.15, model };
+}
+/** Whether the ground that it stands on is between you and it. */
+function isBehind(thing: Thing, eye: THREE.Vector3) {
+  const place = "place" in thing ? thing.place : "up" in thing ? thing : null;
+  return !!place && vec().subVectors(eye, place.position).dot(place.up) < 0;
 }
 
 export class Guide {
@@ -50,7 +64,7 @@ export class Guide {
   constructor(
     private readonly scene: THREE.Scene,
     private readonly pane: Pane,
-    hand: Hand,
+    private readonly hand: Hand,
   ) {
     hand.tip.add(pane.group);
   }
@@ -74,12 +88,15 @@ export class Guide {
     const way = this.way(camera);
     if (line && !isBusy) this.pane.say(line.words, this.noteOn(line, game, way));
     else this.pane.say("");
-    this.pane.update(dt, way, this.isAimed, !!builder.tool, isStill);
+    this.pane.update(dt, way && this.turnTo(way, camera), this.isAimed, !!builder.tool, isStill);
     this.light(dt, camera.position);
   }
 
   private nearest(things: Thing[], eye: THREE.Vector3) {
-    const farTo = (thing: Thing) => positionOf(thing).distanceTo(eye) * (this.things.includes(thing) ? RATHER : 1);
+    const farTo = (thing: Thing) =>
+      positionOf(thing).distanceTo(eye) *
+      (this.things.includes(thing) ? RATHER : 1) *
+      (isBehind(thing, eye) ? BEHIND : 1);
     return things.reduce<Thing | null>((best, thing) => (best && farTo(best) <= farTo(thing) ? best : thing), null);
   }
   /** Where the first of them is, as seen by the eye. */
@@ -93,6 +110,13 @@ export class Guide {
     const aside = far < CLOSE ? ASIDE.close : Math.max(ASIDE.far, size);
     this.isAimed = way.angleTo(vec(0, 0, -1)) < aside * (this.isAimed ? ASIDE.more : 1);
     return way;
+  }
+  /** Which way the arrow points on the screen: at what is in front of you, and else to the side where you have to turn. */
+  private turnTo({ x, y, z }: THREE.Vector3, { fov, aspect }: THREE.PerspectiveCamera) {
+    if (z > 0) return new THREE.Vector2(Math.hypot(x, z) * (Math.sign(x) || 1), y);
+    const high = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+    const from = this.hand.onScreen(this.pane.sign);
+    return new THREE.Vector2(x + z * from.x * high * aspect, y + z * from.y * high);
   }
   private noteOn({ needs: own, note, takes }: Line, game: Game, way: THREE.Vector3 | null) {
     if (note) return note(game);

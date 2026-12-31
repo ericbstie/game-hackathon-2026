@@ -262,7 +262,7 @@ export class SolarStation implements Tank {
     const done = `${Math.floor(this.sphere.share * 100)}%`;
     return !missing.length || this.made > this.sphere.count
       ? `Projecting the Dyson sphere, ${done}`
-      : `Needs ${missing.map(([part]) => nameOf(part).toLowerCase() + (part === "coil" ? "s" : "")).join(" and ")} for the Dyson sphere, ${done}`;
+      : `Needs ${missing.map(([part]) => nameOf(part).toLowerCase() + (part === "coil" ? "s" : "")).join(" and ")}, ${done} done`;
   }
 
   /** Whether the lever does something: only once, when the sphere is complete. */

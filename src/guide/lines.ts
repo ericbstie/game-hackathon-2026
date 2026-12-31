@@ -7,12 +7,12 @@ import type { Game } from "../game";
 import { entriesOf, type Resource, shortOf, type Some, sum } from "../resources";
 import { SolarStation } from "../machines/solar";
 import type { Ship } from "../ships/ship";
-import type { Planet, Spot } from "../world/planet";
+import type { Planet, Rod, Spot } from "../world/planet";
 import { SUN_AT, SUN_RADIUS } from "../world/sun";
 
 const SUN = { centre: SUN_AT, radius: SUN_RADIUS };
 /** Something in the world that a line can be about. */
-export type Thing = Building | Ship | Spot | Planet | typeof SUN;
+export type Thing = Building | Ship | Spot | Rod | Planet | typeof SUN;
 export interface Line {
   words: string;
   isDone(game: Game): boolean;
@@ -121,6 +121,7 @@ export const LINES: Line[] = [
     follows: true,
     isDone: (game) => isJoined(game, ["mixer"], "store"),
     about: (game) => [all(game, "mixer"), all(game, "store")],
+    tool: "pipe",
   },
   {
     words: "Press [E] at the chest and take the dense ore",
@@ -180,6 +181,7 @@ export const LINES: Line[] = [
     follows: true,
     isDone: ({ story }) => story.met.has("obsidian"),
     about: (game) => [near(game, "volcano", "mixer"), near(game, "volcano", ...DRILLS), all(game, "extractor")],
+    tool: "pipe",
   },
   {
     words: "Press [E] at a mixing chamber and put in dense ore and obsidian",
@@ -214,7 +216,7 @@ export const LINES: Line[] = [
     words: "Put its coil around the bolt",
     follows: true,
     isDone: (game) => all(game, "harvester").some(({ rod }) => rod),
-    about: (game) => [free(game, "bolt")],
+    about: ({ builder }) => [builder.rods],
   },
   {
     words: "Place a mixing chamber close by",
@@ -227,6 +229,7 @@ export const LINES: Line[] = [
     follows: true,
     isDone: (game) => isJoined(game, ["harvester"], "mixer") || game.story.met.has("cube"),
     about: (game) => [all(game, "harvester"), near(game, "bolt", "mixer")],
+    tool: "pipe",
   },
   {
     words: "Press [E] at it and put in dense ore",

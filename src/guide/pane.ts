@@ -53,7 +53,8 @@ export class Pane {
   /** for when you have to turn, and for when you look at it */
   private readonly arrow = new THREE.Mesh(makeArrow(), this.glow);
   private readonly ring = new THREE.Mesh(makeRing(), this.glow);
-  private readonly sign = new THREE.Group();
+  /** the arrow or the ring */
+  readonly sign = new THREE.Group();
   private words = "";
   private note = "";
   private next = { words: "", note: "" };
@@ -127,9 +128,9 @@ export class Pane {
   say(words: string, note = "") {
     this.next = { words, note };
   }
-  /** `way` is where the thing is that it is about, as seen by the eye, when you don't stand in front of it. `isAimed`: you look
-   * at it. `isOut`: the tool is. */
-  update(dt: number, way: THREE.Vector3 | null, isAimed: boolean, isOut: boolean, isStill: boolean) {
+  /** `way` is where the arrow points on the screen, when there is something to point at. `isAimed`: you look at it. `isOut`: the
+   * tool is. */
+  update(dt: number, way: THREE.Vector2 | null, isAimed: boolean, isOut: boolean, isStill: boolean) {
     this.time += dt;
     this.sinceNote += dt;
     const isLeaving = this.words !== this.next.words;
@@ -156,9 +157,7 @@ export class Pane {
     this.glow.uniforms.time!.value = this.time;
     this.glow.uniforms.strength!.value = 1.7;
     if (!way || isAimed) return;
-    // flat on the screen, and rather to a side than up or down when it is behind you
-    const up = way.z > 0 ? way.y * 0.3 : way.y;
-    const turn = Math.atan2(-way.x, up) - this.arrow.rotation.z;
+    const turn = Math.atan2(-way.x, way.y) - this.arrow.rotation.z;
     this.arrow.rotation.z += Math.atan2(Math.sin(turn), Math.cos(turn)) * ease(12, dt);
   }
 

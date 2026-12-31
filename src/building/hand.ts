@@ -48,6 +48,10 @@ export class Hand {
     return new Hand(tool.model, glove.model);
   }
 
+  /** Where on the screen something is that it holds, from -1 to 1. */
+  onScreen(object: THREE.Object3D) {
+    return object.getWorldPosition(vec()).project(this.camera);
+  }
   /** Takes out another tool. */
   raise() {
     this.raised = 0;

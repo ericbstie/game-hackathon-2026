@@ -16,7 +16,9 @@ Expensive things cost coils instead of thousands of dense ore. You still need a 
 
 ## Better miners
 
-- **The obsidian miner** takes the place of a normal one and works twice as fast.
+The game calls a miner a "drill".
+
+- **The obsidian miner** takes the place of a normal one and works faster.
 - **The electric miner** is four times as fast as a normal one. It only runs on [Tempest](../013-tempest/DECISION.md).
 
 ![The three miners](references/miners.jpg)

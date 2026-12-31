@@ -30,8 +30,8 @@ export class Fog {
   /** how light it is where you are, and how much of that is from the sun, both from 1 to 0 */
   day = 1;
   sunny = 1;
-  /** Tears in the fog: where from, and how wide, as an angle. */
-  holes: { at: THREE.Vector3; wide: number }[] = [];
+  /** Tears in the fog: where from, how wide, as an angle, and how bright their edge is. */
+  holes: { at: THREE.Vector3; wide: number; rim?: number }[] = [];
   private readonly target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   private readonly scene = new THREE.Scene();
   private readonly plate;
@@ -94,11 +94,12 @@ export class Fog {
         glows: { value: vec4s() },
         colours: { value: vec4s() },
         holes: { value: vec4s() },
+        rims: { value: Array.from({ length: MOST }, () => 1) },
       },
       vertexShader: `uniform vec2 lens; uniform mat4 toWorld; varying vec3 way;
         void main(){ way=mat3(toWorld)*vec3(position.xy*lens,-1.); gl_Position=vec4(position.xy,0.,1.); }`,
       // it is painted in three sheets, each further off, so that it moves past you as you fly
-      fragmentShader: `uniform sampler2D strokes; uniform float time, day; uniform vec3 eye; uniform vec4 sun, glows[${MOST}], colours[${MOST}], holes[${MOST}]; varying vec3 way; ${NOISE}
+      fragmentShader: `uniform sampler2D strokes; uniform float time, day, rims[${MOST}]; uniform vec3 eye; uniform vec4 sun, glows[${MOST}], colours[${MOST}], holes[${MOST}]; varying vec3 way; ${NOISE}
         vec3 hex(int c){ return pow(vec3(c>>16&255,c>>8&255,c&255)/255.,vec3(2.2)); }
         float sheet(vec3 p, vec3 k, float soft){ return dot(k,vec3(texture2D(strokes,p.zy,soft).g,texture2D(strokes,p.xz,soft).g,texture2D(strokes,p.xy,soft).g))-.5; }
         void main(){ vec3 d=normalize(way), k=pow(abs(d),vec3(5.)); k/=k.x+k.y+k.z;
@@ -127,7 +128,7 @@ export class Fog {
             float far=acos(clamp(dot(d,holes[i].xyz),-1.,1.))+(.30*s+.16*fine+.35*(n3(d*3.+time*.05)-.5))*min(1.,wide*2.);
             float shut=smoothstep(wide*.80,wide,far); left*=shut;
             // the clean air pushes a bright edge ahead of it
-            float ahead_=(far-wide*.9)/(.05+.07*min(wide,1.5)), light=(1.-smoothstep(.2,1.,ahead_+1.6*fine))*smoothstep(3.6,1.,wide);
+            float ahead_=(far-wide*.9)/(.05+.07*min(wide,1.5)), light=(1.-smoothstep(.2,1.,ahead_+1.6*fine))*smoothstep(3.6,1.,wide)*rims[i];
             c=mix(c,mix(vec3(.03,.13,.15),mix(vec3(.10,.42,.40),vec3(.62,.86,.74),smoothstep(.55,.95,light+fine)),smoothstep(.25,.7,light+.8*s)),light*.9); }
           gl_FragColor=vec4(c,left); }`,
     });
@@ -176,6 +177,7 @@ export class Fog {
       const hole = this.holes[i];
       const there = hole ? vec().subVectors(hole.at, eye).normalize() : vec();
       plate.holes!.value[i].set(...there.toArray(), hole?.wide ?? 0);
+      plate.rims!.value[i] = hole?.rim ?? 1;
     }
     const old = renderer.getRenderTarget();
     renderer.setRenderTarget(this.target);

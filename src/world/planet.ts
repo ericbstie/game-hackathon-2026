@@ -130,6 +130,8 @@ export class Planet {
   readonly rods: Rod[] = [];
   /** what ships fly around */
   readonly clouds: THREE.Sphere[] = [];
+  /** Right below this the fog is so thin that you see what is behind it. */
+  thin?: THREE.Vector3;
   private readonly models: { model: THREE.Object3D; near: number; tall: number }[] = [];
   /** where someone starts, from its middle */
   readonly start: THREE.Vector3;
@@ -185,6 +187,10 @@ export class Planet {
     if (whale) {
       planet.show(whale.model, whale.rock.position, whale.rock.turn, 90, whale.rock.reach);
       planet.moving.push(whale);
+      planet.thin = whale.rock.middle
+        .clone()
+        .setLength(planet.radius + 75)
+        .add(centre);
     }
     if (storm) {
       for (const { rock, model } of storm.bolts) planet.show(model, rock.position, rock.turn, 60, rock.reach);

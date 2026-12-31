@@ -22,7 +22,10 @@ export async function loadCraft() {
   cockpit.name = "cockpit";
   const dash = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.5), new THREE.MeshToonMaterial({ color: "#39435a" }));
   dash.position.set(0, 1.2, 1);
-  cockpit.add(dash);
+  const projector = new THREE.Object3D();
+  projector.name = "projector";
+  projector.position.set(-0.2, 1.37, 0.95);
+  cockpit.add(dash, projector);
   return new THREE.Group().add(model, cockpit);
 }
 

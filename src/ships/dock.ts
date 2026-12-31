@@ -51,6 +51,9 @@ export class Dock implements Port {
     readonly berth: Berth,
   ) {}
 
+  get isEnd() {
+    return !!this.berth.ahead;
+  }
   /** Whether the arm holds on to the ship. */
   get isHolding() {
     return this.reach === 1 && this.isWanted;

@@ -174,9 +174,10 @@ export class Ship implements Tank, Load {
       const isIdle = this.idle > QUIET;
       // the sun has no pipes: what waits there is what the sphere needs later
       if (this.out < 1)
-        return isIdle && !dock.berth.ahead
+        return isIdle && !dock.isEnd
           ? `Can't unload at ${dock.name}, no pipe takes it away`
           : `Unloading at ${dock.name}`;
+      if (!this.schedule.stops.length && isIdle) return "Has no schedule yet";
       if (!this.room) return `Full, at ${dock.name}`;
       return `${isIdle ? "Nothing to load" : "Loading"} at ${dock.name}`;
     }
@@ -205,7 +206,9 @@ export class Ship implements Tank, Load {
     this.schedule.update(this);
     const { goal, dock, flight } = this;
     if (dock) {
-      const stays = goal.to === dock && !goal.isAside;
+      // while there is only one stop in the open menu you are still planning
+      const isPlanning = this.isOpen && this.schedule.stops.length === 1;
+      const stays = isPlanning || (goal.to === dock && !goal.isAside);
       dock.hold(stays);
       if (stays || !dock.isFree) this.warm = 0;
       else if ((this.warm += dt) > WARM) this.leave(dock, goal);

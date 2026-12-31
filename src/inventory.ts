@@ -154,10 +154,10 @@ export class Inventory {
       ({ way, title }) =>
         `<div class="sieve ${way}" role="group" aria-label="${title}"><h2>${title}</h2><button type="button" data-way="${way}">Anything</button>${kinds.map((resource) => `<button type="button" data-way="${way}" data-pass="${resource}" style="--stuff:${SHINE[resource]}">${pictureOf(resource)}<span>${nameOf(resource)}</span></button>`).join("")}</div>`,
     );
-    const tab = (title: string, isOn: boolean) =>
-      `<button type="button" role="tab" data-tab="${title}" aria-selected="${isOn}">${title}</button>`;
+    const tab = (title: string, isOn: boolean, isFresh = false) =>
+      `<button type="button" role="tab" class="${isFresh ? "fresh" : ""}" data-tab="${title}" aria-selected="${isOn}">${title}</button>`;
     const tabs = this.timetable
-      ? `<div role="tablist">${tab("Storage", !this.isOnTime)}${tab("Schedule", this.isOnTime)}</div>`
+      ? `<div role="tablist">${tab("Storage", !this.isOnTime)}${tab("Schedule", this.isOnTime, this.timetable.isEmpty)}</div>`
       : "";
     const pipes =
       this.timetable || tank instanceof SolarStation ? "" : tank instanceof Mixer ? "<i></i><i></i>" : "<i></i>";

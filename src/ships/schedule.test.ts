@@ -23,6 +23,12 @@ describe("a schedule", () => {
     expect(schedule.to).toBe(prism);
   });
 
+  test("fills up where it can, whichever stop you choose first", () => {
+    const schedule = new Schedule();
+    for (const port of [{ name: "Solar station", isEnd: true }, prism, tempest]) schedule.add(port);
+    expect(schedule.stops.map(({ waits }) => waits[0]!.until)).toEqual(["empty", "full", "empty"]);
+  });
+
   test("waits until one row of what belongs together is over", () => {
     const schedule = new Schedule();
     schedule.add(prism);

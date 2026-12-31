@@ -370,6 +370,9 @@
   --dab: var(--dab3);
   color: var(--night);
 }
+.inventory [role="tab"].fresh:not([aria-selected="true"]) {
+  animation: fresh-slot 1.4s ease-in-out infinite alternate;
+}
 /* the stops of a ship, with what it waits for below each */
 .inventory .schedule {
   display: block;

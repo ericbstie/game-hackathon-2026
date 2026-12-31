@@ -1,6 +1,8 @@
 // Where a ship goes, and what it waits for there, like the schedule of a train in Factorio.
 export interface Port {
   readonly name: string;
+  /** whether ships only bring something there */
+  readonly isEnd?: boolean;
 }
 export type Until = "full" | "empty" | "still";
 export interface Wait {
@@ -44,9 +46,11 @@ export class Schedule {
     return this.isOn ? (this.stops[this.at]?.port ?? null) : null;
   }
 
+  /** Fills up at the first stop where it can, and brings that to the others. */
   add(port: Port) {
+    const fills = this.stops.some(({ waits }) => waits.some(({ until }) => until === "full"));
     this.stops.push({ port, waits: [] });
-    this.addWait(this.stops.at(-1)!, this.stops.length === 1 ? "full" : "empty");
+    this.addWait(this.stops.at(-1)!, port.isEnd || fills ? "empty" : "full");
   }
   addWait({ waits }: Stop, until: Until) {
     waits.push({ until, seconds: 5, and: false });

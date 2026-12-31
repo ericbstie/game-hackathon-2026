@@ -36,12 +36,13 @@ export class Timetable {
     const { stops, isOn } = this.ship.schedule;
     return `<div class="top"><button type="button" role="switch" aria-checked="${isOn}" aria-label="Automatic" data-do="switch"><span>Automatic</span><i></i><span>Stopped</span></button><em></em></div>
       <ol>${stops.map((stop, i) => this.buildStop(stop, i)).join("")}</ol>
-      ${this.asking === "stop" || !stops.length ? this.buildPorts() : '<button type="button" class="add" data-do="ask">+ Add a stop</button>'}`;
+      ${this.asking === "stop" || stops.length < 2 ? this.buildPorts() : '<button type="button" class="add" data-do="ask">+ Add a stop</button>'}`;
   }
   private buildPorts() {
     const ports = this.ports();
+    const last = this.ship.schedule.stops.at(-1)?.port;
     const hint = ports.length < 2 ? "<span>A space station on another planet gives it somewhere to go</span>" : "";
-    return `<div class="choices">${ports.map(({ name }, i) => `<button type="button" data-do="stop" data-pick="${i}">${name}</button>`).join("")}${hint}</div>`;
+    return `<div class="choices">${ports.map((port, i) => (port === last ? "" : `<button type="button" data-do="stop" data-pick="${i}">${port.name}</button>`)).join("")}${hint}</div>`;
   }
   private buildStop(stop: Stop, i: number) {
     const { schedule } = this.ship;
@@ -78,7 +79,7 @@ export class Timetable {
     else if (dataset.do === "go") schedule.goTo(stop);
     else if (dataset.do === "drop") schedule.remove(stop);
     else if (dataset.do === "ask") this.asking = asking === (stop ?? "stop") ? null : (stop ?? "stop");
-    else if (dataset.do === "stop") schedule.add(this.ports()[Number(pick)]!);
+    else if (dataset.do === "stop") this.add(this.ports()[Number(pick)]!);
     else if (dataset.do === "wait") schedule.addWait(stop, pick as Until);
     else if (dataset.do === "join") wait.and = !wait.and;
     else if (dataset.do === "time") wait.seconds = TIMES[(TIMES.indexOf(wait.seconds) + 1) % TIMES.length]!;
@@ -88,13 +89,25 @@ export class Timetable {
     if (this.asking) this.element.querySelector<HTMLElement>(".choices button")?.focus();
   }
 
+  private add(port: Port) {
+    const { schedule, port: here } = this.ship;
+    schedule.add(port);
+    // it starts where it lies already
+    if (port === here && schedule.stops.length === 2) schedule.at = 1;
+  }
+
   /** How it works, as far as that matters for what is on show. */
   get hint() {
     const { stops } = this.ship.schedule;
     if (stops.some(({ waits }) => waits.length > 1))
       return "One of the waits is enough, unless there is an “and” between them";
     if (stops.length > 1) return "After the last stop it starts again";
-    return stops.length ? "Add another stop to send it back and forth" : "Choose where it goes first";
+    return stops.length
+      ? "Choose another stop to send it back and forth"
+      : "Choose two stops, and it goes back and forth";
+  }
+  get isEmpty() {
+    return !this.ship.schedule.stops.length;
   }
   /** Keeps up with the ship while it is on show. */
   update() {

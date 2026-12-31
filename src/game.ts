@@ -8,6 +8,8 @@ import { loadStructure, pictureTools, type StructureModel } from "./building/mod
 import type { Tool } from "./building/hud";
 import { STRUCTURES, type Structure } from "./building/structures";
 import { Dust, Stardust } from "./effects";
+import { Guide } from "./guide/guide";
+import { Pane } from "./guide/pane";
 import { Hud } from "./hud";
 import { Inventory } from "./inventory";
 import { markForRemoval } from "./look/hologram";
@@ -62,6 +64,7 @@ export class Game {
   private readonly stardust: Stardust;
   private readonly hud = new Hud();
   private readonly overlay: Overlay;
+  private readonly guide: Guide;
   private time = 0;
 
   private constructor(
@@ -75,7 +78,9 @@ export class Game {
     models: Map<Structure, StructureModel>,
     tools: Record<Tool, string>,
     parent: HTMLElement,
+    pane: Pane,
   ) {
+    this.guide = new Guide(scene, pane, hand);
     this.dust = new Dust(scene);
     this.stardust = new Stardust(scene);
     this.buildings = new Buildings(scene, this.dust, models, world);
@@ -96,14 +101,16 @@ export class Game {
     this.meet();
     this.story.fresh.clear();
     this.story.onOffer = () => play("offer");
+    this.builder.setTool("build");
     this.warmUp(models);
     world.fog.thick = 1;
   }
   static async load(screen: Screen, parent: HTMLElement) {
     const scene = new THREE.Scene();
-    const [world, hand] = await Promise.all([
+    const [world, hand, pane] = await Promise.all([
       World.load(scene),
       Hand.load(),
+      Pane.load(),
       loadPictures(),
       loadPipeKit(),
       loadSounds(),
@@ -127,7 +134,7 @@ export class Game {
       world.planets,
     );
     const inventory = new Inventory(parent, RESOURCES.filter(canGet), story.met, bag);
-    return new Game(screen, scene, world, inventory, bag, story, hand, models, await pictureTools(), parent);
+    return new Game(screen, scene, world, inventory, bag, story, hand, models, await pictureTools(), parent, pane);
   }
 
   get camera() {
@@ -208,7 +215,10 @@ export class Game {
     else this.overlay.update(builder.change, null);
     this.stardust.update(camera.position, player.velocity, player.high, isStill);
     this.dust.update(dt);
-    if (this.isPlaying) this.hud.update(this);
+    if (this.isPlaying) {
+      this.hud.update(this);
+      this.guide.update(dt, this, isStill);
+    }
     updateAmbience(dt, player, this.world.sphere, this.isPlaying);
     music.update(this.isPlaying ? dt : 0, this.world.sphere);
   }

@@ -3,12 +3,19 @@ import * as THREE from "three";
 import { addStudioLight, brushDab, loadModel, NOISE } from "../look/paint";
 import { clamp, ease, vec } from "../math";
 
+/** where the bead on its rod is, as in art/models/builder.py */
+const BEAD = vec(0.11, 1.175, -0.272);
+const HELD = vec(0, -0.3, 0.27);
+
 export class Hand {
+  /** the bead on top of the tool. It stays where it is when the tool is away. */
+  readonly tip = new THREE.Group();
   /** goes to 1 when the tool does something */
   kick = 0;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.05, 20);
   private readonly rig = new THREE.Group();
+  private readonly held = new THREE.Group();
   private readonly muzzle = new THREE.Object3D();
   private readonly beam = makeBeam();
   private readonly spark;
@@ -19,8 +26,8 @@ export class Hand {
 
   private constructor(...models: THREE.Object3D[]) {
     addStudioLight(this.scene);
-    const held = new THREE.Group();
-    for (const model of models) model.position.set(0, -0.3, 0.27);
+    const { held } = this;
+    for (const model of models) model.position.copy(HELD);
     held.add(...models, this.muzzle);
     held.rotation.set(0.04, Math.PI + 0.16, 0);
     held.scale.setScalar(0.32);
@@ -32,7 +39,8 @@ export class Hand {
     this.spark.scale.setScalar(0.42);
     this.spark.position.set(0, 0.34, 0.9);
     held.add(this.spark);
-    this.rig.add(held);
+    this.tip.position.copy(BEAD).add(HELD).multiply(held.scale).applyEuler(held.rotation);
+    this.rig.add(held, this.tip);
     this.scene.add(this.rig, this.beam);
   }
   static async load() {
@@ -64,7 +72,7 @@ export class Hand {
     const { aspect } = this.camera;
     const isUpright = aspect < 1;
     const down = (1 - this.raised) ** 3;
-    this.rig.visible = isOut;
+    this.held.visible = isOut;
     this.rig.scale.setScalar(isUpright ? 0.72 : 1);
     this.rig.position.set(
       Math.min(0.44, 0.26 * aspect) + this.sway.x + Math.sin(this.stride) * 0.012,
@@ -90,7 +98,6 @@ export class Hand {
 
   /** Draw it after the world, over the top of it. */
   render(renderer: THREE.WebGLRenderer) {
-    if (!this.rig.visible) return;
     const { x, y } = renderer.getSize(new THREE.Vector2());
     this.camera.aspect = x / y;
     this.camera.updateProjectionMatrix();

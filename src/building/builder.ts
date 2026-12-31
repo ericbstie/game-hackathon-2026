@@ -35,14 +35,16 @@ const MENU = "Build menu";
 /** how uneven the ground under something in the open may be, in metres, and how much a slab may lean */
 const LEVEL = { open: 1.25, slab: 0.6 };
 const STEEPEST = 0.5;
+/** how far a machine reaches into the ground, in metres */
+const FOOT = 0.4;
 /** how far from your feet it stands at least, as a part of how far off you can put it down */
 const AT_FEET = 0.75;
 /** why something can't stand somewhere, when it could a little further on */
 const [STEEP, LOW, CLOSE] = ["Too steep here", "Not enough room above", "Too close to something"];
 const CAN_MOVE = new Set([STEEP, LOW, CLOSE]);
-/** when it can't stand where you aim, it looks for a good place this far around that, in metres, and the nearest one wins */
-const NEARBY = [1.5, 3, 4.5, 6].flatMap((far) =>
-  Array.from({ length: 6 + far * 2 }, (_, i) => ({ far, turn: (i / (6 + far * 2)) * TAU })),
+/** when it can't stand where you aim, it looks for a good place this many times its own width away, and the nearest one wins */
+const NEARBY = [0.5, 1, 1.5, 2].flatMap((far) =>
+  Array.from({ length: 6 + far * 6 }, (_, i) => ({ far, turn: (i / (6 + far * 6)) * TAU })),
 );
 /** what faces up less than this is a wall or a roof, and aiming at it means the ground this far in front of it, in metres */
 const WALL = 0.25;
@@ -366,7 +368,7 @@ export class Builder {
     if (!here.problem || !(CAN_MOVE.has(here.problem) || structure.isWired)) return here;
     if (here.problem === CLOSE && this.buildings.all.some((building) => this.isNew(building, structure))) return here;
     // it stays where it was for as long as that is close enough, or it would jump about
-    if (this.nearby && this.nearby.distanceTo(at) < NEARBY.at(-1)!.far + 1) {
+    if (this.nearby && this.nearby.distanceTo(at) < NEARBY.at(-1)!.far * structure.wide + 1) {
       const same = this.standAt(structure, this.nearby);
       if (!same.problem) return same;
     }
@@ -374,7 +376,8 @@ export class Builder {
     const planet = this.world.nearest(at);
     const up = planet.upAt(at);
     const side = vec(1, 0, 0).cross(up).normalize();
-    for (const { far, turn } of NEARBY) {
+    for (const { far: times, turn } of NEARBY) {
+      const far = times * structure.wide;
       const beside = side.clone().applyAxisAngle(up, turn).multiplyScalar(far).add(at);
       const point = planet.surface(planet.upAt(beside), 0, at.distanceTo(planet.centre) + OVERHANG + far);
       if (point.distanceTo(this.camera.position) < structure.near) continue;
@@ -398,26 +401,26 @@ export class Builder {
     return planet.surface(planet.upAt(point), 0, position.distanceTo(planet.centre) + OVERHANG);
   }
   private standAt(structure: Structure, at: THREE.Vector3): { place: Place; problem?: string } {
-    const { wide } = structure;
+    const { wide, foot = FOOT } = structure;
     const planet = this.world.nearest(at);
     const straight = planet.upAt(at);
     const ground = (from: THREE.Vector3) => planet.surface(from, 0, from.length() + OVERHANG);
-    const slab = planet.slabAt(straight, at.distanceTo(planet.centre) + OVERHANG);
+    const slab = foot > FOOT ? null : planet.slabAt(straight, at.distanceTo(planet.centre) + OVERHANG);
     const up = slab ?? straight;
     const side = vec(1, 0, 0).cross(up).normalize();
     const middle = vec().subVectors(at, planet.centre);
     // how far the ground around it is above the level that it would stand on
-    const around = Array.from({ length: 8 }, (_, i) => {
+    const around = Array.from({ length: foot > FOOT ? 16 : 8 }, (_, i) => {
       const edge = side
         .clone()
         .applyAxisAngle(up, (i / 8) * TAU)
-        .multiplyScalar(wide)
+        .multiplyScalar(i < 8 ? wide : wide / 2)
         .add(middle);
       return ground(edge).sub(at).dot(up);
     });
     const heights = [0, ground(middle).sub(at).dot(up), ...around];
     const lowest = Math.min(...heights);
-    const local = middle.addScaledVector(up, Math.min(0, lowest + 0.4));
+    const local = middle.addScaledVector(up, Math.min(0, lowest + foot));
     const place = {
       planet,
       position: local.clone().add(planet.centre),
@@ -427,7 +430,7 @@ export class Builder {
     if (this.isTaken(structure)) return { place, problem: taken(structure) };
     if (structure.isWired && !this.coil!.around(planet, place.position, up).length)
       return { place, problem: `Needs ${structure.where}` };
-    const isLevel = Math.max(...heights) - lowest < (slab ? LEVEL.slab : LEVEL.open);
+    const isLevel = Math.max(...heights) - lowest < (slab ? LEVEL.slab : LEVEL.open + foot - FOOT);
     if (!isLevel || up.angleTo(straight) > STEEPEST) return { place, problem: STEEP };
     if (this.isUnderRock(structure, place, planet)) return { place, problem: LOW };
     const isClose = planet.solids.some((solid) => solid.at.distanceTo(local) < wide + solid.r[0]! * solid.scale + 0.6);

@@ -57,17 +57,11 @@ export class Buildings {
   ) {
     this.effects = new BuildEffects(scene);
     this.fleet = new Fleet(scene, dust, () => world.inTheWay);
-    this.pipes = new Pipes(
-      scene,
-      dust,
-      (building, resource, input) => {
-        const { machine, structure, place } = building;
-        machine!.take(resource, input);
-        if (structure.id !== "mixer") this.effects.heave(building);
-        playAt("gulp", place.position, machine!.sieves ? 0.4 : 1);
-      },
-      (building) => this.effects.heave(building),
-    );
+    this.pipes = new Pipes(scene, dust, (building, resource, input) => {
+      const { machine, place } = building;
+      machine!.take(resource, input);
+      playAt("gulp", place.position, machine!.sieves ? 0.4 : 1);
+    });
   }
 
   on(spot: Spot) {

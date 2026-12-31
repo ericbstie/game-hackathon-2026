@@ -75,8 +75,6 @@ export interface Structure {
   bodies?: Body[];
   /** the same for what is in orbit */
   hitboxes?: Hitbox[];
-  /** how much it heaves when something goes in or out */
-  heave: number;
   /** only for what doesn't fit just one spot: how much level ground it needs, and how close by it can be put down, in metres */
   wide: number;
   near: number;
@@ -90,9 +88,9 @@ export interface Structure {
 
 type Options = Omit<
   Structure,
-  "cost" | "ports" | "spouts" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift" | "every"
+  "cost" | "ports" | "spouts" | "heights" | "girth" | "wide" | "near" | "fresh" | "lift" | "every"
 > &
-  Partial<Pick<Structure, "ports" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift" | "every">> & {
+  Partial<Pick<Structure, "ports" | "heights" | "girth" | "wide" | "near" | "fresh" | "lift" | "every">> & {
     spouts?: (Omit<Spout, "role"> & { role?: Role })[];
   };
 function structure({ spouts = [], ...options }: Options): Structure {
@@ -107,7 +105,6 @@ function structure({ spouts = [], ...options }: Options): Structure {
     ports,
     heights: [0.4, lift + 0.6],
     girth: 1.15,
-    heave: 0.055,
     wide: 0,
     near: 10,
     fresh: 2.5,
@@ -249,7 +246,6 @@ export const STRUCTURES = [
     near: 6,
     girth: 1,
     heights: [0.4, 1.1, 1.8, 2.4],
-    heave: 0.012,
     bodies: [
       {
         x: 0,
@@ -282,7 +278,6 @@ export const STRUCTURES = [
     wide: 3.3,
     girth: 0.6,
     heights: [0.3, 1, 1.8, 2.6],
-    heave: 0.012,
     ports: quarters.map((a) => ({
       at: [Math.sin(a) * 0.7, 0.27, Math.cos(a) * 0.7],
       out: [Math.sin(a), 0, Math.cos(a)],
@@ -300,7 +295,6 @@ export const STRUCTURES = [
     near: 7.5,
     girth: 0.95,
     heights: [0.5, 1.2, 1.9, 2.5],
-    heave: 0.016,
     moving: { model: "stirrer", at: [0, 2.86, 0], spin: 0.3 },
     bodies: [
       {
@@ -360,7 +354,6 @@ export const STRUCTURES = [
     near: 6,
     girth: 0.9,
     heights: [0.5, 1.1],
-    heave: 0.022,
     moving: { model: "hatch", at: [0, 1.745, -0.33], spin: 0 },
     bodies: [-0.42, 0, 0.42].map((x) => ({
       x,
@@ -392,7 +385,6 @@ export const STRUCTURES = [
     near: 17,
     fresh: 7,
     heights: [0.2, 0.8, 1.4],
-    heave: 0.006,
     bodies: [
       // steps that are deep enough to walk up
       { ...DECK, r: [1.6], top: 0.002 },
@@ -434,7 +426,6 @@ export const STRUCTURES = [
     fresh: 6,
     girth: 2.5,
     heights: [-2, 0, 2],
-    heave: 0,
     moving: { model: "projector", at: PROJECTOR, spin: 0 },
     hitboxes: SOLAR_HITBOXES,
   }),

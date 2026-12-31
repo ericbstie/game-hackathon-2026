@@ -38,17 +38,13 @@ export class Pipes {
     private readonly scene: THREE.Scene,
     private readonly dust: Dust,
     onArrive: (building: Building, resource: Resource, input: number) => void,
-    onPump: (building: Building) => void,
   ) {
     const inputOf = (building: Building, node: Node) =>
       this.portsOf(building)
         .filter(({ role }) => role === "in")
         .indexOf(node);
-    this.traffic = new Traffic(
-      this.network,
-      dust,
-      (building, resource, node) => onArrive(building, resource, inputOf(building, node)),
-      onPump,
+    this.traffic = new Traffic(this.network, dust, (building, resource, node) =>
+      onArrive(building, resource, inputOf(building, node)),
     );
   }
 

@@ -3,7 +3,7 @@
 import type * as THREE from "three";
 import type { Game } from "./game";
 import type { Building } from "./building/building";
-import { vec } from "./math";
+import { flatten, vec } from "./math";
 import type { Spaceship } from "./ships/spaceship";
 import { ORBIT } from "./world/orbit";
 import type { Planet } from "./world/planet";
@@ -12,12 +12,13 @@ import { SUN_AT, SUN_RADIUS } from "./world/sun";
 
 /** how far off your spaceship is before you see where, in metres */
 const LOST = 45;
-/** how far from the edge of the screen that stays, in pixels */
-const EDGE = 64;
+/** how far from the edge of the screen that stays, in pixels: at the bottom it stands above the tools */
+const EDGE = { side: 64, bottom: 170 };
 /** how high up the ground still matters, in metres */
 const LOW = 400;
-/** the ring is this much wider than what it is around, and at least this wide on the screen, in pixels */
-const RING = { wider: 1.3, least: 46 };
+/** the ring is this much wider than what it is around, and at least this wide on the screen, in pixels. When it would reach
+ * further than this part of its height, it goes. */
+const RING = { wider: 1.3, least: 46, most: 0.42 };
 const paint = (keys: Record<string, string>) =>
   Object.entries(keys)
     .map(([some, word]) => `<dt>${some.replace(/\w+/g, "<kbd>$&</kbd>")}</dt><dd>${word}</dd>`)
@@ -45,11 +46,10 @@ export class Hud {
     const isFree = !builder.isBusy && !inventory.isOpen;
     const seen = isFree && !(builder.note && !isFlying) ? this.find(game, isFlying) : undefined;
     this.label.classList.toggle("on", !!seen);
-    this.label.classList.toggle("goal", isFlying);
-    if (seen) this.showLabel(seen, game);
+    if (seen) this.showLabel(seen, game, isFlying);
     const far = craft && !isFlying ? craft.position.distanceTo(game.camera.position) : 0;
     this.marker.classList.toggle("on", isFree && far > LOST);
-    if (far > LOST) this.showMarker(craft!.position, far, game.camera);
+    if (far > LOST) this.showMarker(craft!.position, far, game);
     document.body.classList.toggle("in-craft", isFlying);
     if (isFlying) this.showFlight(game, craft!);
   }
@@ -61,7 +61,7 @@ export class Hud {
     const ahead = ({ centre }: Sight) => vec().copy(centre).project(game.camera).z < 1;
     return aimed ?? sights.find((sight) => sight.name === this.goal && ahead(sight));
   }
-  private showLabel({ centre, radius, name, note }: Sight, { camera, player }: Game) {
+  private showLabel({ centre, radius, name, note }: Sight, { camera, player }: Game, isFlying: boolean) {
     const far = centre.distanceTo(camera.position);
     const beside = vec().crossVectors(player.look, player.head).normalize().multiplyScalar(radius);
     const middle = onScreen(centre, camera);
@@ -70,21 +70,23 @@ export class Hud {
     this.label.style.setProperty("--ring", `${ring * 2}px`);
     this.label.style.translate = `${middle.x}px ${middle.y}px`;
     // beside it, or in your spaceship where the ring is open, and always on the screen
-    const isGoal = this.label.classList.contains("goal");
-    const [x, y] = isGoal ? [ring * 0.5, Math.max(-ring - 14, 40 - middle.y)] : [half * 1.1 + 10, 0];
+    this.label.classList.toggle("goal", isFlying && ring < innerHeight * RING.most);
+    const [x, y] = isFlying ? [ring * 0.5, Math.max(-ring - 14, 40 - middle.y)] : [half * 1.1 + 10, 0];
     this.label.style.setProperty("--beside", `${x}px`);
     this.label.style.setProperty("--over", `${y - 22}px`);
     const [, title, small] = this.label.children as unknown as HTMLElement[];
     title!.textContent = name;
     small!.textContent = note ?? `${Math.round((far - radius) / 10) * 10} m`;
   }
-  /** Where it is, or at the edge of the screen on the side to turn to. */
-  private showMarker(position: THREE.Vector3, far: number, camera: THREE.PerspectiveCamera) {
-    const to = vec().copy(position).applyMatrix4(camera.matrixWorldInverse);
-    const { x, y } = onScreen(position, camera);
+  /** On the horizon in the way to it, or at the edge of the screen on the side to turn to. */
+  private showMarker(position: THREE.Vector3, far: number, { camera, player }: Game) {
+    const along = flatten(vec().subVectors(position, camera.position), player.up).add(camera.position);
+    const { x, y } = onScreen(along, camera);
+    const to = along.applyMatrix4(camera.matrixWorldInverse);
     const half = { x: innerWidth / 2, y: innerHeight / 2 };
     const way = to.z < 0 ? { x: x - half.x, y: y - half.y } : { x: to.x, y: -to.y };
-    const fits = Math.min((half.x - EDGE) / Math.abs(way.x), (half.y - EDGE) / Math.abs(way.y));
+    const high = half.y - (way.y > 0 ? EDGE.bottom : EDGE.side);
+    const fits = Math.min((half.x - EDGE.side) / Math.abs(way.x), high / Math.abs(way.y));
     const isOut = to.z >= 0 || fits < 1;
     const size = isOut ? fits : 1;
     this.marker.style.translate = `${half.x + way.x * size}px ${half.y + way.y * size}px`;

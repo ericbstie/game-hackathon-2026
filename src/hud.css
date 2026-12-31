@@ -68,7 +68,7 @@
 #flight {
   display: none;
 }
-.in-craft #flight {
+.in-craft:not(.looking) #flight {
   display: block;
 }
 .in-craft .bar {

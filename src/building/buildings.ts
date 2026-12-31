@@ -30,7 +30,7 @@ const CHIMNEY = vec(-0.19, 2.1, -0.19);
 const CHIMNEY_SMOKE = 3.6;
 
 /** What you bump into on the coil of a harvester, in metres. */
-const COIL = { r: [0.85], top: 1.85 };
+const COIL = { r: [0.7], top: 1.5 };
 
 /** Where a building is put: its place, and the way it faces there. */
 export interface Seat {

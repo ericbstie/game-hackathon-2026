@@ -81,10 +81,10 @@ void main(){
   // where it passes the middle, and the charge that jumps about there
   vec3 cross_=cross(d,way); float thin=max(length(cross_),.05); cross_/=thin; float off=dot(p,cross_), b=dot(d,way);
   float s=clamp(dot(p+d*(b*dot(p,way)-dot(p,d))/max(1.-b*b,.02),way),-.3,size+.3), run=vRun.x+s;
-  float room=r*.62, core=0., halo=0., near=0., lit=0.;
+  float room=r*mix(.62,.34,smoothstep(.6,.25,r)), core=0., halo=0., near=0., lit=0.;
   for(int i=0;i<3;i++){ float tick, e=charge(run,float(i),tick); lit+=charge(vRun.x+dot(at-vFrom,way),float(i),tick); if(e<.015) continue;
-    float far=abs(off-dot(jag(run,tick,float(i)),cross_)*room), wide=max(.012+.040*e*min(.4+r,1.),pixel*1.3);
-    core+=smoothstep(wide*1.5,wide*.7,far)*min(1.,e*2.2); halo+=e*exp(-far/(.05+.13*r)); }
+    float far=abs(off-dot(jag(run,tick,float(i)),cross_)*room), wide=max(.018+.034*e*min(.4+r,1.),pixel*1.8);
+    core+=smoothstep(wide*1.5,wide*.7,far)*min(1.,e*2.2); halo+=e*exp(-far/(.07+.11*r)); }
   float drawn=pulled(run), tick=floor(time*21.); lit+=drawn;
   if(drawn>.02) for(int i=0;i<2;i++){ float far=abs(off-dot(jag(run,tick,9.+float(i)),cross_)*room), wide=max(.045,pixel); core+=smoothstep(wide*1.5,wide*.7,far)*min(1.,drawn*1.6); halo+=drawn*exp(-far/(.08+.15*r)); }
   // static that never quite goes out, a short piece at a time
@@ -111,8 +111,8 @@ void main(){
   float full=1.-exp(-halo*1.25), glow=1.-exp(-lit*1.5), from=smoothstep(12.,70.,length(at-eye)); vec3 c=glass*(1.-.6*full)*(1.-.35*glow);
   c+=lemon(.24+.40*glow+.40*(stroke-.5)+.25*rim)*(glow*(.30+.55*rim+.6*line)+.03+.20*from+.12*rim);
   c+=lemon(.18+.62*full)*full*.80;
-  // so thin that there is nothing to see inside
-  float twig=smoothstep(.13,.05,r); c=mix(c,lemon(.42+.35*glow+.3*(light-.5))*(.72+.4*glow),twig*.8);
+  // so thin, or so far away, that there is nothing to see inside
+  float twig=max(smoothstep(.13,.05,r),smoothstep(16.,75.,length(at-eye))*.85); c=mix(c,lemon(.42+.35*glow+.3*(light-.5))*(.78+.45*glow),twig*.85);
   c=mix(c,vec3(1.3,1.26,.98),min(core,1.)); gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`;

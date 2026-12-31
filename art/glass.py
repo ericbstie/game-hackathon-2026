@@ -191,8 +191,30 @@ def dense():
     yield block, np.zeros(3)
 
 
+def cube():
+    """The corners of an energy cube: the four dense ores that went into it, cut to size. The game draws what is inside."""
+    for x, z in ((1, 1), (1, -1), (-1, -1), (-1, 1)):
+        middle = np.array([x * 0.44, 0, z * 0.44])
+        planes = [[1, 0, 0, 0.19], [-1, 0, 0, 0.19], [0, 0, 1, 0.19], [0, 0, -1, 0.19], [0, 1, 0, 0.66], [0, -1, 0, 0.66]]
+        out = unit((x, 0, z))
+        planes += [[*out, 0.19], [*unit(out + (0, 0.62, 0)), 0.62], [*unit(out - (0, 0.62, 0)), 0.62]]
+        planes = np.array(planes, float)
+        yield np.column_stack([planes[:, :3], planes[:, 3] + planes[:, :3] @ middle]), middle
+
+
+def spool():
+    """What obsidian is wound around: a rod of dense ore with six sides."""
+    turns = np.arange(6) * TAU / 6 + 0.2
+    planes = [[np.cos(a), 0, np.sin(a), 0.40] for a in turns]
+    planes += [[*unit((np.cos(a), 0.9, np.sin(a))), 0.87] for a in turns[::2]]
+    planes += [[*unit((np.cos(a), -0.9, np.sin(a))), 0.87] for a in turns[1::2]]
+    return [(np.array(planes, float), np.zeros(3))]
+
+
 if __name__ == "__main__":
     (HERE / "out").mkdir(exist_ok=True)
     build("ore", ore())
     build("dense", dense())
+    build("cube", cube())
+    build("spool", spool())
     build("deposit", deposit(), rubble(broken(), 1.6))

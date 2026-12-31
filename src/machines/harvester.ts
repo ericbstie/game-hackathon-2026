@@ -17,9 +17,9 @@ import { FULL, type Machine } from "./machine";
 /** Where the wire leaves the compressor and the coil, in model units, and how many metres one unit of the coil is. */
 export const WIRE_OUT: XYZ = [0, 2.84, 0];
 export const COIL_OUT: XYZ = [0, 0.8, 0.97];
-export const COIL_SCALE = 1;
+export const COIL_SCALE = 0.8;
 /** how thick the wire is, in metres */
-const WIRE = 0.06;
+const WIRE = 0.05;
 
 // the compressor in model units, as in art/models/harvester.py
 const GLASS = { r: 0.74, from: 0.37, to: 1.84 };
@@ -136,7 +136,7 @@ export function makeWire(curve: THREE.Curve<THREE.Vector3>) {
   return makeRaw(
     points,
     // a little thicker where it is held
-    (far, long) => WIRE * (1 + 0.6 * Math.exp(-Math.min(far, long - far) * 5)),
+    (far, long) => WIRE * (1 + 0.3 * Math.exp(-Math.min(far, long - far) * 5)),
     curve.getTangent(0),
   );
 }

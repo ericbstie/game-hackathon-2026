@@ -1,74 +1,70 @@
-"""The storage chest, 1 unit = 2 m: a white tank lying down with a window along its front, a hatch on top (its lid is
-hatch.py), and a pipe into its back. The game draws what is behind the window."""
+"""The storage chest, 1 unit = 2 m: a chunky white box with a window along its front and a pipe into its back. Its lid is
+hatch.py. The game draws what is behind the window."""
 
 from kit import *
 
-model = Model((-1.5, -0.7, -1.05), (1.5, 2.0, 1.05), ships=1536)
+model = Model((-1.25, -0.7, -1.0), (1.25, 1.3, 1.0), ships=1536)
 
-# its radius, the height of its middle, half its straight part, and how far the ends bulge
-RADIUS, MIDDLE, STRAIGHT, END = 0.74, 0.90, 0.66, 0.46
+# half as wide and as deep as it is, its bottom and its top, and how deep it is inside
+WIDE, DEEP, LOW, HIGH, FLOOR = 0.98, 0.64, 0.17, 1.02, 0.74
 # the window: the height of its middle, half its width and half its height
-WINDOW, WIDE, TALL = 0.93, 0.50, 0.215
+WINDOW, PANE, TALL = 0.58, 0.50, 0.215
+BACK = 0.64
+"""How high the pipe comes in."""
 
 
-def shell(p):
-    q = bend(p, 0.007, 1.8, 4)
-    end = np.maximum(np.abs(q[:, X]) - STRAIGHT, 0) * (RADIUS / END)
-    out = np.sqrt(end * end + (q[:, Y] - MIDDLE) ** 2 + q[:, Z] ** 2) - RADIUS
-    return out * np.where(end > 0, END / RADIUS + (1 - END / RADIUS) * np.clip(1 - end / RADIUS, 0, 1), 1)
+def outline(p, grow=0.0):
+    """From above: a rectangle with its corners cut off."""
+    x, z = np.abs(p[:, X]) - WIDE - grow, np.abs(p[:, Z]) - DEEP - grow
+    return smooth_max(np.maximum(x, z), (x + z + 0.16) / np.sqrt(2), 0.02)
 
 
 def window(p):
-    return np.hypot(np.maximum(np.abs(p[:, X]) - (WIDE - TALL), 0), p[:, Y] - WINDOW) - TALL
+    return np.hypot(np.maximum(np.abs(p[:, X]) - (PANE - TALL), 0), p[:, Y] - WINDOW) - TALL
 
 
 def body(p):
-    d = shell(p)
-    d = np.where(p[:, Z] > 0, smooth_max(d, -np.maximum(window(p), 0.10 - (d + 0.16)), 0.012), d)
-    hatch = np.maximum(np.hypot(p[:, X], p[:, Z]) - 0.245, MIDDLE + RADIUS - 0.12 - p[:, Y])
-    return smooth_max(d, -hatch, 0.01)
+    q = bend(p, 0.007, 1.7, 4)
+    d = smooth_max(outline(q), np.maximum(q[:, Y] - HIGH, LOW - 0.06 - q[:, Y]), 0.03)
+    inside = np.maximum(outline(p, -0.13), FLOOR - p[:, Y])
+    hole = np.maximum(window(p), DEEP - 0.10 - p[:, Z])
+    return smooth_max(smooth_max(d, -inside, 0.015), -hole, 0.012)
 
 
 def frame(p):
-    return np.where(p[:, Z] > 0, np.hypot(window(p), shell(p) * 0.95) - 0.040, 9.0)
+    return np.hypot(window(p), (p[:, Z] - DEEP) * 0.95) - 0.042
 
 
-def neck(p):
-    out = np.hypot(p[:, X], p[:, Z])
-    ends = np.maximum(p[:, Y] - (MIDDLE + RADIUS + 0.10), MIDDLE + RADIUS - 0.17 - p[:, Y])
-    return smooth_max(smooth_max(out - 0.325, 0.245 - out, 0.02), ends, 0.025)
+def base(p):
+    """The foot, with the same cut as every white machine."""
+    side = smooth_max(outline(p, 0.10), slanted(outline(p, 0.10), p[:, Y] - 0.14), 0.02)
+    return smooth_max(side, np.maximum(p[:, Y] - LOW - 0.03, -0.60 - p[:, Y]), 0.03)
 
 
-def cradle(p):
-    """Two saddles, cut like the feet of the pipes."""
-    z, y, out = np.abs(p[:, Z]), p[:, Y], np.full(len(p), 9.0, F)
-    side = np.maximum(slanted(z - 0.66, y - 0.20), z - 0.66)
-    for x in (-0.40, 0.40):
-        saddle = smooth_max(side, np.abs(p[:, X] - x) - 0.115, 0.035)
-        out = np.minimum(out, smooth_max(saddle, np.maximum(y - MIDDLE, -0.64 - y), 0.02))
-    return smooth_max(out, -(np.hypot(y - MIDDLE, p[:, Z]) - RADIUS + 0.02), 0.008)
+def band(y, half, grow):
+    return lambda p: smooth_max(np.abs(outline(p, grow)) - 0.022, np.abs(p[:, Y] - y) - half, 0.012)
 
 
-def pair(shape):
-    return union(*[shape(side) for side in (1, -1)])
+def strap(p):
+    """Down the front and the back, under the ones of the lid."""
+    x = np.abs(np.abs(p[:, X]) - 0.70) - 0.062
+    return smooth_max(np.maximum(np.maximum(x, outline(p, 0.028)), -outline(p, -0.02)), np.maximum(p[:, Y] - HIGH + 0.01, LOW - p[:, Y]), 0.01)
 
 
-model.part("body", body, "porcelain", 5580, 0.010, along=(1, 0, 0), calm=True)
-model.part("frame", frame, "brass", 2110)
-hoops = pair(lambda side: ring((side * (STRAIGHT + 0.03), MIDDLE, 0), RADIUS + 0.004, 0.044, X, 1.2))
-model.part("hoops", hoops, "brass", 2600, 0.009)
-model.part("neck", wobble(neck, 0.004, 5, 2), "porcelain", 1360, 0.009, calm=True)
-model.part("collar", ring((0, MIDDLE + RADIUS + 0.10, 0), 0.285, 0.040), "brass", 1050, along="around y")
-model.part("well", cylinder((0, MIDDLE + RADIUS - 0.10, 0), 0.25, 0.015), "dark", 220, 0.009)
-model.part("cradle", wobble(cradle, 0.005, 5, 2), "porcelain", 1610, 0.010, calm=True)
-# the way in: a sleeve, because the back is round
-BACK = MIDDLE - 0.05
-sleeve = cut(cylinder((0, BACK, -0.66), 0.285, 0.125, 0.014, Z), cylinder((0, BACK, -0.70), 0.225, 0.2, 0.01, Z))
+model.part("body", body, "porcelain", 5000, 0.011, calm=True)
+model.part("base", wobble(base, 0.005, 5, 2), "slate", 2200, 0.011)
+model.part("frame", frame, "brass", 2000, 0.008)
+model.part("rim", wobble(band(HIGH - 0.005, 0.030, 0.006), 0.003, 6, 1), "brass", 2000, 0.009, along="around y")
+model.part("straps", wobble(strap, 0.003, 6, 3), "brass", 1500, 0.009)
+model.part("light", band(HIGH - 0.075, 0.018, -0.135), "crystal", 700, 0.009)
+model.part("floor", box((0, FLOOR, 0), (WIDE - 0.11, 0.012, DEEP - 0.11), 0.004), "dark", 200, 0.010)
+bolts = [(s * 0.70, y, t * (DEEP + 0.032)) for s in (1, -1) for y in (0.30, 0.86) for t in (1, -1)]
+model.part("bolts", balls(bolts, 0.030), "brass", 400, 0.006)
+sleeve = cut(cylinder((0, BACK, -0.70), 0.285, 0.09, 0.014, Z), cylinder((0, BACK, -0.76), 0.225, 0.2, 0.01, Z))
 model.part("sleeve", wobble(sleeve, 0.004, 5, 3), "porcelain", 700, 0.010, along="around z", calm=True)
-model.part("back", ring((0, BACK, -0.785), 0.268, 0.042, Z, 1.1), "brass", 700, along="around z")
+model.part("back", ring((0, BACK, -0.79), 0.268, 0.042, Z, 1.1), "brass", 700, along="around z")
 
-model.region("sleeve", lambda p, n: np.abs(p[:, Z] + 0.722 - 0.004 * noise(p, 4, 6)) - 0.013, "bottle")
 model.region("body", lambda p, n: np.where(p[:, Z] < -0.4, np.hypot(p[:, X], p[:, Y] - BACK) - 0.23, 9.0), "dark")
-model.region("body", lambda p, n: np.abs(np.abs(p[:, X]) - STRAIGHT + 0.105 - 0.005 * noise(p, 3, 4)) - 0.018, "bottle")
 model.region("body", lambda p, n: np.where(p[:, Z] > 0, window(p) - 0.006, 9.0), "dark")
-model.region("cradle", lambda p, n: p[:, Y] - 0.10 - 0.010 * noise(p, 4, 2), "slate")
+model.region("body", lambda p, n: np.where((outline(p) < -0.10) & (p[:, Y] < HIGH - 0.06), 0.0, 9.0) - 0.001, "dark")
+model.region("body", lambda p, n: np.where(outline(p) > -0.10, np.abs(p[:, Y] - 0.27 - 0.004 * noise(p, 3, 4)) - 0.018, 9.0), "bottle")

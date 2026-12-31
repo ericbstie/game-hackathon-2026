@@ -110,9 +110,9 @@ def disc(x, up, size, low, high):
     return shape
 
 
-rims = union(*[flat_ring(x, up, size, 0.0085, 0.012) for x, up, size in [*DIALS, BALL]])
+rims = union(*[flat_ring(x, up, size, 0.0085, 0.014) for x, up, size in [*DIALS, BALL]])
 model.part("rims", wobble(rims, 0.001, 8, 1), "brass", 1500, 0.004, sharp=1.4, crisp=False)
-model.part("dials", union(*[disc(x, up, size, 0.0, 0.0105) for x, up, size in DIALS]), "dial", 360, 0.005, sharp=2)
+model.part("dials", union(*[disc(x, up, size, 0.0, 0.0145) for x, up, size in DIALS]), "dial", 360, 0.005, sharp=2)
 model.part("cup", disc(*BALL, 0.0, 0.010), "dark", 90, 0.006)
 
 # marks on the dials, and what they are about in the middle
@@ -193,13 +193,13 @@ def shell(grow, inner, low, high):
     )
 
 
-model.part("room", shell(-0.040, -0.055, 0.03, 0.40), "wood", 420, 0.009, along=(0, 0, 1))
+model.part("room", shell(-0.052, -0.068, 0.03, 0.40), "wood", 420, 0.009, along=(0, 0, 1))
 model.part(
     "wall",
-    lambda p: smooth_max(hull(ROOM, -0.045, False)(p), np.abs(p[:, Z] - WALL + 0.010) - 0.010, 0.004),
+    lambda p: smooth_max(hull(ROOM, -0.055, False)(p), np.abs(p[:, Z] - WALL + 0.010) - 0.010, 0.004),
     "wood", 200, 0.009, along=(0, 1, 0),
 )  # fmt: skip
-model.part("ribs", wobble(shell(-0.045, -0.085, 0.20, 0.245), 0.002, 6, 3), "iron", 420, 0.008, along="around z")
+model.part("ribs", wobble(shell(-0.060, -0.100, 0.20, 0.245), 0.002, 6, 3), "iron", 420, 0.008, along="around z")
 
 
 def round_door(p, size):
@@ -224,6 +224,8 @@ model.part(
     lambda p: smooth_max(np.maximum(np.abs(p[:, X]) - 0.40, np.abs(p[:, Y] - 0.985) - 0.012), np.maximum(0.05 - p[:, Z], p[:, Z] - 0.46), 0.005),
     "leather", 100, 0.009, along=(1, 0, 0),
 )  # fmt: skip
+
+model.part("board", wobble(beam((-0.43, 1.045, 0.68), (0.43, 1.045, 0.68), 0.036, 0.013), 0.002, 5), "wood", 80, 0.007, along=(1, 0, 0))
 
 # the seat
 seat = union(

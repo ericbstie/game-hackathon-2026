@@ -65,7 +65,7 @@ export class Game {
   private readonly dust: Dust;
   private readonly stardust: Stardust;
   private readonly hud = new Hud();
-  private readonly overlay: Overlay;
+  readonly overlay: Overlay;
   private readonly guide: Guide;
   private time = 0;
 

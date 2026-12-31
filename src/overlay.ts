@@ -19,7 +19,10 @@ const SIZE = 40;
 
 export class Overlay {
   onPick = (_: Resource) => {};
+  /** what to put in next: it glows when that fits */
+  lead: Resource[] = [];
   private readonly element = document.createElement("div");
+  private readonly hint = Object.assign(document.createElement("em"), { textContent: "Click to put in" });
   private readonly rows: Record<Resource, HTMLButtonElement>;
   /** how much of everything is still in the air */
   private readonly coming = new Map<Resource, number>();
@@ -42,7 +45,7 @@ export class Overlay {
         return [resource, row];
       }),
     ) as Record<Resource, HTMLButtonElement>;
-    this.element.append(...Object.values(this.rows));
+    this.element.append(this.hint, ...Object.values(this.rows));
     parent.append(this.element);
     bag.onChange = (resource, by, where) => this.fly(resource, by, where);
   }
@@ -54,9 +57,10 @@ export class Overlay {
       const pointed = RESOURCES.find((resource) => this.rows[resource].matches(":hover, :focus-visible"));
       if (pointed) change = { some: { [pointed]: fits(pointed) }, way: -1 };
     } else if (!fits) this.given.clear();
-    const state = JSON.stringify([counts, [...this.coming], change, fits && RESOURCES.map(fits)]);
+    const state = JSON.stringify([counts, [...this.coming], change, fits && RESOURCES.map(fits), this.lead]);
     if (state === this.shown) return;
     this.shown = state;
+    this.hint.hidden = !RESOURCES.some((resource) => fits?.(resource));
     for (const resource of RESOURCES) {
       const row = this.rows[resource];
       const by = change?.some[resource] ?? 0;
@@ -67,6 +71,7 @@ export class Overlay {
       row.ariaDisabled = String(!fits?.(resource));
       row.ariaLabel = `${nameOf(resource)}, ${counts[resource]}`;
       row.classList.toggle("short", isShort);
+      row.classList.toggle("wanted", this.lead.includes(resource) && !!fits?.(resource));
       row.querySelector("b")!.textContent = String(Math.max(0, counts[resource] - (this.coming.get(resource) ?? 0)));
       const note = row.querySelector("i")!;
       note.textContent = by ? (change!.way > 0 ? "+" : "−") + by : "";

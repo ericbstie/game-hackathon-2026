@@ -16,8 +16,8 @@ import { type Ship, Timetable } from "./ships/timetable";
 import { play } from "./sound";
 
 const WAYS = [
-  { way: "in", title: "Lets in" },
-  { way: "out", title: "Lets out" },
+  { way: "in", title: "From pipes" },
+  { way: "out", title: "To pipes" },
 ] as const;
 
 export class Inventory {

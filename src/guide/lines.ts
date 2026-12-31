@@ -23,6 +23,8 @@ export interface Line {
   note?(game: Game): string;
   /** Lights up the nearest of each of these. */
   about?(game: Game): Thing[][];
+  /** What to click on in your bag when a machine is open. */
+  puts?: Resource[];
   /** what to take from the build menu. The line waits until it is in there. */
   takes?: Structure["id"];
   /** which tool it needs */
@@ -218,6 +220,7 @@ export const LINES: Line[] = [
     words: "Press [E] at a mixing chamber and put in dense ore and obsidian",
     isDone: ({ story }) => story.met.has("coil"),
     about: (game) => [all(game, "mixer")],
+    puts: ["dense", "obsidian"],
   },
   {
     words: `Make ${ON_TEMPEST.coil} obsidian coils and take them`,
@@ -267,6 +270,7 @@ export const LINES: Line[] = [
     follows: true,
     isDone: ({ story }) => story.met.has("cube"),
     about: (game) => [near(game, "bolt", "mixer")],
+    puts: ["dense"],
   },
   {
     words: "Place a universe filter",
@@ -278,6 +282,7 @@ export const LINES: Line[] = [
     follows: true,
     isDone: (game) => all(game, "filter").some(isUsed),
     about: (game) => [all(game, "filter")],
+    puts: ["cube"],
   },
   {
     words: "Place an electric drill on Tempest",
@@ -309,6 +314,7 @@ export const LINES: Line[] = [
     follows: true,
     isDone: (game) => all(game, "solar").some(isUsed),
     about: (game) => [all(game, "solar")],
+    puts: ["coil", "dense"],
   },
   {
     words: "Place a space station where you make coils",
@@ -326,6 +332,7 @@ export const LINES: Line[] = [
     follows: true,
     isDone: (game) => forSun(game).some(({ counts }) => sum(counts) > 0) || game.world.sphere.isComplete,
     about: (game) => [forSun(game)],
+    puts: ["coil", "dense"],
   },
   {
     words: "Finish the Dyson sphere",

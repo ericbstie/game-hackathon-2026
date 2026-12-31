@@ -84,6 +84,33 @@
 .looking .bag button:not([aria-disabled="true"]):is(:hover, :focus-visible) img {
   scale: 1.16;
 }
+.bag em {
+  --paint: var(--night);
+  --dab: var(--key);
+  position: absolute;
+  right: calc(100% + 18px);
+  bottom: 34px;
+  padding: 3px 12px 5px;
+  white-space: nowrap;
+  font: 900 21px/1 var(--title);
+}
+@media (max-width: 900px) {
+  .bag em {
+    display: none;
+  }
+}
+/* what the guide is about */
+.looking .bag .wanted {
+  --paint: #35979c;
+}
+.looking .bag .wanted img {
+  animation: wanted-thing 0.8s ease-in-out infinite alternate;
+}
+@keyframes wanted-thing {
+  to {
+    filter: drop-shadow(0 0 4px #7ff3ec) drop-shadow(0 0 12px #7ff3ec);
+  }
+}
 .looking .bag button[aria-disabled="true"] :is(img, b) {
   opacity: 0.4;
 }

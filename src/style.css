@@ -180,7 +180,7 @@ kbd,
 #play,
 .hint,
 .bar li,
-.bag :is(button, i:not(:empty)),
+.bag :is(button, em, i:not(:empty)),
 .inventory
   :is(
     .sieve button,
@@ -221,7 +221,7 @@ kbd,
   .hint,
   .bar li,
   .circle li,
-  .bag :is(button, i:not(:empty)),
+  .bag :is(button, em, i:not(:empty)),
   .inventory
     :is(
       .sieve button,

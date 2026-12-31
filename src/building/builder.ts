@@ -330,7 +330,7 @@ export class Builder {
   /** Whether the place is free, or what stands there makes room. */
   private fits({ over }: Structure, spot: Spot) {
     const there = this.buildings.on(spot);
-    return !there || there.structure.id === over;
+    return !there || !!over?.includes(there.structure.id);
   }
   /** Whether another harvester fits on a bolt. */
   private hasRoom(spot: Spot) {
@@ -475,7 +475,7 @@ export class Builder {
       this.camera.position,
       (spot) => {
         if (pick?.isWired) return !this.half && this.hasRoom(spot) ? 1 : 0;
-        return pick?.place !== spot.kind || !this.fits(pick, spot) ? 0 : spot === this.seat?.spot ? 0.25 : 1;
+        return !pick || !isMeantFor(pick, spot) || !this.fits(pick, spot) ? 0 : spot === this.seat?.spot ? 0.25 : 1;
       },
       ({ kind, scale }) => {
         const structure = [...this.ghosts.keys()].find(({ place }) => place === kind);
@@ -518,7 +518,7 @@ export class Builder {
       if (open?.problem) refusal = open.problem;
       else if (open) this.seat = this.seatOn(open.place, structure);
     } else {
-      const spots = this.world.planets.flatMap((planet) => planet.spots).filter(({ kind }) => kind === structure.place);
+      const spots = this.world.planets.flatMap((planet) => planet.spots).filter((s) => isMeantFor(structure, s));
       spot =
         this.aimedAt(
           spots,
@@ -632,3 +632,6 @@ export class Builder {
     return `<b>${"run" in target ? "Pipe" : target.building.structure.name}</b>Hold to remove`;
   }
 }
+
+const isMeantFor = ({ place, beside }: Structure, { kind, planet }: Spot) =>
+  kind === place && (!beside || planet.spots.some((other) => other.kind === beside));

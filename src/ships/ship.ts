@@ -2,10 +2,10 @@
 // there stays on board until the next one.
 import * as THREE from "three";
 import type { Dust } from "../effects";
-import { CARRIER, Engines, ROOM } from "../machines/carrier";
+import { CARRIER, Carrier, HOVER, ROOM } from "../machines/carrier";
 import { Hold } from "../machines/hold";
 import { FULL, TAKES, type Tank } from "../machines/machine";
-import { clamp, ease, flatten, smoothstep, TAU, vec } from "../math";
+import { clamp, ease, flatten, smoothstep, vec } from "../math";
 import { entriesOf, noCounts, type Resource } from "../resources";
 import { playAt } from "../sound";
 import type { Frame } from "../world/hitbox";
@@ -17,6 +17,8 @@ import { type Load, Schedule } from "./schedule";
 const TOP = 110;
 const FASTER = 13;
 const SLOWER = 12;
+/** seconds that its engines are on before it lifts off */
+const WARM = 1;
 /** how fast it goes for every metre above a dock, on its way up and down */
 const RISE = 0.6;
 const SINK = 0.45;
@@ -75,9 +77,11 @@ export class Ship implements Tank, Load {
   /** where it lies, and how long ago something moved */
   private dock: Dock | null = null;
   idle = 0;
+  /** how long its engines have been on before it lifts off */
+  private warm = 0;
   private flight: Flight | null = null;
   private readonly hold: Hold;
-  private readonly engines: Engines;
+  private readonly look: Carrier;
   /** what it brought to where it is, that isn't out yet, and how much that was */
   private brought = noCounts();
   private broughtAll = 0;
@@ -93,7 +97,7 @@ export class Ship implements Tank, Load {
     private readonly isBusy: (dock: Dock, but: Ship) => boolean,
   ) {
     model.scale.setScalar(CARRIER);
-    this.engines = new Engines(model);
+    this.look = new Carrier(model, dust);
     this.hold = new Hold(model, ROOM);
     // it comes out of the sky
     const way = home.way(-1);
@@ -179,7 +183,6 @@ export class Ship implements Tank, Load {
   lose(dock: Dock) {
     this.schedule.forget(dock);
     if (this.dock === dock) this.dock = null;
-    if (this.flight?.to === dock) this.flight.to = this.home;
   }
 
   update(dt: number, eye: THREE.Vector3) {
@@ -190,7 +193,8 @@ export class Ship implements Tank, Load {
     if (dock) {
       const stays = goal.to === dock && !goal.isAside;
       dock.hold(stays);
-      if (!stays && dock.isFree) this.leave(dock, goal);
+      if (stays || !dock.isFree) this.warm = 0;
+      else if ((this.warm += dt) > WARM) this.leave(dock, goal);
     } else if (!flight) this.fly(goal, [this.model.position.clone()]);
     else if (flight.to !== goal.to || flight.isAside !== goal.isAside) this.turnTo(goal, flight);
     if (this.flight) this.move(this.flight, dt);
@@ -198,6 +202,7 @@ export class Ship implements Tank, Load {
       const { position, turn } = this.dock.place(this.dock.berth.at);
       this.model.position.copy(position);
       this.model.quaternion.copy(turn);
+      this.look.fly(dt, this.warm ? 0.8 : 0, 1);
     }
     this.model.updateMatrixWorld(true);
     this.hold.update(dt, this.model.position.distanceTo(eye) < 260);
@@ -297,16 +302,17 @@ export class Ship implements Tank, Load {
     model.position.copy(position).addScaledVector(up, 0.35 * Math.sin(this.time * 1.3) * floats);
 
     const push = clamp((flight.speed - before) / dt / FASTER, -1, 1);
-    this.engines.burn(clamp(0.45 + 0.55 * push, isAside && left < 1 ? 0.12 : 0.25, 1), dt);
-    const close = gone < left ? from?.dock : isAside ? undefined : to;
-    if (close && Math.min(gone, left) < 9 && Math.random() < dt * 40) this.blow(close);
+    // the end that is close by, if it has ground
+    const near = gone < left ? from?.dock : isAside ? undefined : to;
+    this.look.dust = near && !near.berth.ahead ? this.dust : undefined;
+    const thrust = clamp(0.45 + 0.55 * push, isAside && left < 1 ? 0.12 : 0.25, 1);
+    this.look.fly(dt, thrust, near ? clamp(1 - Math.min(gone, left) / HOVER, 0, 0.999) : 0);
     if (!isAside && left < 0.02) this.land(to);
   }
   private land(dock: Dock) {
     this.flight = null;
     this.dock = dock;
     this.idle = 0;
-    this.engines.burn(0, 0);
     const at = dock.queue.indexOf(this);
     if (at >= 0) dock.queue.splice(at, 1);
     this.brought = { ...this.counts };
@@ -314,20 +320,6 @@ export class Ship implements Tank, Load {
     dock.berth.harden(true);
     this.shake(0.8);
     playAt("land", this.model.position, 1.5);
-    for (let i = 0; i < 16; i++) this.blow(dock, 1.6);
-  }
-  /** Hot air from under it, that spreads over the deck. */
-  private blow(dock: Dock, strength = 1) {
-    const { position, turn } = dock.place(dock.berth.at);
-    const a = Math.random() * TAU;
-    const way = vec(Math.sin(a), 0, Math.cos(a));
-    position.add(way.clone().multiplyScalar(1.8).applyQuaternion(turn));
-    const velocity = way
-      .multiplyScalar(5.5)
-      .add(vec(0, 0.7, 0))
-      .applyQuaternion(turn)
-      .multiplyScalar(strength);
-    this.dust.puff(position, velocity, 1.5, 0.8, "#ffffff");
   }
   remove() {
     this.flight?.to.forget(this);

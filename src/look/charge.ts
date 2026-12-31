@@ -72,12 +72,12 @@ export class Ball {
 /** A charge to carry, for a picture of it: always the same one. */
 export function makeCharge() {
   const ball = new Ball();
-  const arcs = new Arcs(7, 0.17);
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * TAU + 0.3;
+  const arcs = new Arcs(9, 0.1);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU + 0.3;
     const at = (turn: number, far: number) => vec(Math.sin(turn) * far, Math.cos(turn) * far, 0.35);
     const long = i % 2 ? 0.75 : 1.15;
-    arcs.set(i, 1, at(a, 0.85), at(a + 0.25, 0.95 + long * 0.55), 0.16);
+    arcs.set(i, 1, at(a, 0.9), at(a + 0.2, 0.95 + long * 0.5), 0.13);
   }
   ball.mesh.add(arcs.mesh);
   return ball.mesh;

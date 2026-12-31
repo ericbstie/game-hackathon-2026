@@ -7,7 +7,7 @@ import { enliven, type LivePipe, spoutGeometry, stillMesh } from "../pipes/paint
 import { COLOURS, entriesOf, type Resource } from "../resources";
 import { APART, Dock } from "../ships/dock";
 import type { Ship } from "../ships/ship";
-import { addArm, addWindows, Arm, CARRIER, HOLD, PORT, type Reach } from "./carrier";
+import { addArm, Arm, CARRIER, HOLD, PORT, type Reach } from "./carrier";
 import { FULL, type Machine, type Source, TAKES } from "./machine";
 
 // all in model units (4 m), as in art/models/station.py
@@ -59,7 +59,6 @@ const HULL: Body[] = [-1, -0.55, 0, 0.55, 1.05].map((z) => {
 
 /** Adds the arm and the parked carrier to the painted station, holding on to each other. */
 export function fitStation(model: THREE.Object3D, carrier: THREE.Object3D) {
-  addWindows(carrier);
   carrier.position.copy(PARKED);
   carrier.scale.setScalar(SIZE);
   model.add(carrier);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Outline } from "../assets";
 import { loadModel, takePictures } from "../look/paint";
+import { loadCarrier } from "../machines/carrier";
 import { fitEngine } from "../machines/engine";
 import { fitHarvester, loadCoil } from "../machines/harvester";
 import { fitMixer } from "../machines/mixer";
@@ -47,7 +48,7 @@ export async function loadStructure({ id, moving, spouts, scale }: Structure): P
   if (id === "fastdrill" || id === "electricdrill") fitEngine(model, (await loadModel("cap")).model);
   if (id === "mixer") fitMixer(model);
   if (id === "store") fitStore(model);
-  if (id === "station") fitStation(model, (await loadModel("carrier")).model);
+  if (id === "station") fitStation(model, await loadCarrier());
   if (id === "solar") {
     fitSolar(model, (await loadModel("lever")).model);
   }

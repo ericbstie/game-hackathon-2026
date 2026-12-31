@@ -25,7 +25,7 @@ export class Carving extends Mass {
   readonly position: THREE.Vector3;
   readonly turn: THREE.Quaternion;
   private readonly back: THREE.Quaternion;
-  protected readonly middle: THREE.Vector3;
+  readonly middle: THREE.Vector3;
   readonly reach: number;
   protected readonly spread: number;
 

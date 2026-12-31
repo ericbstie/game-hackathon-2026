@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import type { Dust } from "../effects";
 import { ease, TAU, vec, Y, type XYZ } from "../math";
+import { hum } from "../sound";
 import { FULL, type Machine } from "./machine";
 
 /** The cylinders of the obsidian drill in model units: where the cap rests and the way it goes up, and the mouth of the exhaust. */
@@ -68,6 +69,8 @@ export class Engine implements Machine {
     const { idle, digs } = SPEEDS[this.kind];
     this.speed += ((this.since < PATIENCE ? digs : idle) - this.speed) * ease(2.6, dt);
     this.digger.userData.spin = this.speed;
+    if (this.since < PATIENCE) hum("drill", this.model.position, 0.5 + this.speed / 15, 30);
+    if (this.kind === "electricdrill") hum("electric", this.model.position, 0.8, 26);
     if (this.model.position.distanceTo(eye) > 160) return;
     for (const cylinder of this.cylinders) {
       const { cap, rest, way, exhaust } = cylinder;

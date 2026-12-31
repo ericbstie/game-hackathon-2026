@@ -16,6 +16,8 @@ export interface Building {
   /** what you bump into when it is in space */
   hull?: Hull;
   machine?: Machine;
+  /** the fog hides the planet it is on */
+  isLost?: boolean;
   /** of a harvester: what its coil is around, and the coil with its wire, in the world */
   rod?: Rod;
   parts?: THREE.Object3D[];

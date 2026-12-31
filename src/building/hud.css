@@ -201,6 +201,15 @@
   margin: 4px 0 -2px;
   font-size: 24px;
 }
+/* three prices still go in one line */
+.circle p:has(:nth-child(3)) {
+  margin-inline: -8px;
+  font-size: 18px;
+  white-space: nowrap;
+}
+.circle p:has(:nth-child(3)) .price {
+  margin-inline: 3px;
+}
 .circle text {
   font: 900 21px/1 var(--title);
   fill: var(--ink);

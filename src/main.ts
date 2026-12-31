@@ -2,6 +2,7 @@ import { progress } from "./assets";
 import { Game } from "./game";
 import { Input } from "./input";
 import { Screen } from "./screen";
+import { music } from "./sound/music";
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const loading = find("#loading");
@@ -28,7 +29,7 @@ async function start() {
     game.draw();
   };
   screen.renderer.setAnimationLoop(loop);
-  Object.assign(window, { game, stopLoop: () => screen.renderer.setAnimationLoop(null) }); // for tests and the console
+  Object.assign(window, { game, music, stopLoop: () => screen.renderer.setAnimationLoop(null) }); // for tests and the console
 }
 
 start().catch((error) => {

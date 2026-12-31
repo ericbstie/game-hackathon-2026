@@ -21,7 +21,7 @@ function once<T>(key: string, load: () => Promise<T>): Promise<T> {
   return job;
 }
 
-async function get(path: string) {
+export async function get(path: string) {
   const response = await fetch(FOLDER + path);
   if (!response.ok) throw new Error(`${path}: ${response.status}`);
   return response;

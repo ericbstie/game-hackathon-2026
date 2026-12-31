@@ -188,7 +188,7 @@ export class Inventory {
       row.style.setProperty("--done", String(tank.making?.makes === row.dataset.makes ? tank.progress : 0));
     if (tank instanceof Filter) {
       const row = element.querySelector<HTMLElement>("[data-burns]")!;
-      row.style.setProperty("--done", String(tank.left));
+      row.style.setProperty("--done", String(tank.counts.cube && 1 - tank.burned));
       row.querySelector("em")!.textContent = tank.words;
     }
     const { counts, space } = tank;

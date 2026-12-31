@@ -85,8 +85,8 @@ export class Filter implements Tank {
   isOpen = false;
   readonly counts = noCounts();
   readonly space = ROOM;
-  /** how much is left of the cube that it is burning, from 0 to 1 */
-  left = 0;
+  /** how much of one of its cubes has burned, from 0 to 1 */
+  burned = 0;
   private level = 0;
   /** the colours of what came in, running up the blades: 0 at the bottom, 1 near the tips */
   private pulses: { up: number; colour: THREE.Color }[] = [];
@@ -117,7 +117,7 @@ export class Filter implements Tank {
     return this.roomFor(resource, coming) ? TAKES : FULL;
   }
   take(resource: Resource) {
-    this.counts[resource]++;
+    if (this.roomFor(resource, [])) this.counts[resource]++;
     this.eaten++;
     this.pulses.push({ up: 0, colour: LIGHTS[resource] });
   }
@@ -129,20 +129,19 @@ export class Filter implements Tank {
     this.pulses.push({ up: 0, colour: LIGHTS[resource] });
   }
   get words() {
-    if (!this.left) return this.eaten ? "Empty. It needs energy cubes" : "Needs energy cubes";
+    if (!this.counts.cube) return this.eaten ? "Empty. It needs energy cubes" : "Needs energy cubes";
     if (this.level > 0.93) return "Running at full strength";
     return `Running at ${Math.max(5, Math.round(this.level * 20) * 5)}%`;
   }
 
   update(dt: number, eye: THREE.Vector3) {
     this.time += dt;
-    this.left -= dt / FILTERING;
-    if (this.left <= 0 && this.counts.cube) {
+    this.burned = this.counts.cube && this.burned + dt / FILTERING;
+    if (this.burned > 1) {
+      this.burned--;
       this.counts.cube--;
-      this.left++;
     }
-    this.left = Math.max(0, this.left);
-    this.level += (Math.min(1, ((this.counts.cube + this.left) / ROOM) * 1.06) - this.level) * ease(3, dt);
+    this.level += (Math.min(1, ((this.counts.cube - this.burned) / ROOM) * 1.06) - this.level) * ease(3, dt);
     for (const pulse of this.pulses) pulse.up += dt / 1.25;
     if (this.pulses[0] && this.pulses[0].up > 1.25) this.breathe(1, this.pulses.shift()!.colour);
     this.breath += dt * this.level;

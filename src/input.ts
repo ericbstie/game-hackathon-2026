@@ -142,6 +142,8 @@ export class Input {
     if (code === "Tab" && inventory.isOpen) return inventory.tab(event.shiftKey);
     if (this.isLoose && code !== "Escape") this.lock();
     if (event.repeat) return;
+    // a Mac doesn't say when you let go of a key while Command is down
+    if (event.metaKey) return builder.release();
     if (code === "Escape") {
       if (!this.isLocked) this.escape();
       return;

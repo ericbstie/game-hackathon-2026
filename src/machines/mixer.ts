@@ -252,7 +252,8 @@ export class Mixer implements Tank, Source {
     if (!total) return this.eaten ? "Empty" : "Connect ore";
     if (this.making) return `Making ${nameOf(this.making.makes).toLowerCase()}`;
     if (total >= MIXER_ROOM) return this.hasSent ? "Full. What is in it has nowhere to go" : "Full. Connect its output";
-    if (missing) return `Waiting for ${this.counts[missing] ? "more " : ""}${nameOf(missing).toLowerCase()}`;
+    if (missing.length)
+      return `Waiting for ${missing.map((resource) => `${this.counts[resource] ? "more " : ""}${nameOf(resource).toLowerCase()}`).join(" or ")}`;
     return `${total} of ${MIXER_ROOM}`;
   }
   shake(strength: number) {

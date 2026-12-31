@@ -72,14 +72,14 @@ export class Vat {
     this.made.add(recipe.makes);
     return recipe.makes;
   }
-  /** What it waits for to mix what came in. */
+  /** What it waits for to mix what came in: one thing for each recipe that is as good as complete. */
   get missing() {
-    // the last recipe first, because what it still needs is more of the same
     const short = this.recipes
-      .toReversed()
       .filter(({ from }) => entriesOf(from).some(([resource]) => this.counts[resource] && !this.made.has(resource)))
       .map((recipe) => entriesOf(missingFor(recipe, this.counts)).map(([resource]) => resource))
-      .toSorted((a, b) => a.length - b.length)[0];
-    return short?.find((resource) => !this.counts[resource]) ?? short?.[0];
+      .map((needs) => ({ needs, absent: needs.filter((resource) => !this.counts[resource]) }));
+    const least = Math.min(...short.map(({ absent }) => absent.length));
+    const closest = short.filter(({ absent }) => absent.length === least);
+    return [...new Set(closest.map(({ needs, absent }) => absent[0] ?? needs[0]!))];
   }
 }

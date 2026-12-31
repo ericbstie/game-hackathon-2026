@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import cinder from "../assets/planets/cinder.json";
-import { CHARGING, COSTS, CUBING, DIGGING, FAST_DIGGING, FILTERING, MIXING, START } from "./balance";
+import { CHARGING, COILING, COSTS, CUBING, DIGGING, FAST_DIGGING, FILTERING, MIXING, START } from "./balance";
 import type { Building } from "./building/building";
 import type { Structure } from "./building/structures";
 import type { Dust } from "./effects";
@@ -9,22 +9,25 @@ import { Vat } from "./machines/vat";
 import { vec } from "./math";
 import { type Hub, Network, type Node, type Run } from "./pipes/network";
 import { Traffic } from "./pipes/traffic";
-import { entriesOf, type Resource, type Some } from "./resources";
+import { entriesOf, noCounts, type Resource, type Some } from "./resources";
 
 const A_MINUTE = 60;
 /** the ore deposits of the first world */
-const PRISM = 10;
+const PRISM = 12;
 const ofCinder = (kind: string) => cinder.spots.filter((spot) => spot.kind === kind).length;
 
 /** How long it takes someone quick to place a building and its pipes, and as long again to find the next deposit. A guess. */
 const BUILDING = 20;
-/** `adds` is what comes in each second once it stands, and what goes out for good when it is less than nothing. */
+/** `adds` is what comes in each second once it stands, or goes out for good when it is less than nothing. Coils are made of what is there. */
 type Step = { id: Structure["id"]; travel: number; adds: Some };
 const near = (id: Step["id"], adds: Some = {}): Step => ({ id, travel: 0, adds });
-const far = (id: Step["id"], travel = 1): Step => ({ id, travel, adds: {} });
+const far = (id: Step["id"], travel = 1, adds: Some = {}): Step => ({ id, travel, adds });
 const repeat = (times: number, steps: (i: number) => Step[]) =>
   Array.from({ length: times }, (_, i) => steps(i)).flat();
 const DENSE = { dense: 1 / MIXING };
+const COILS = { coil: 1 / COILING };
+/** nobody makes more coils than the next building takes */
+const ENOUGH = Math.max(...Object.values(COSTS).map(({ coil = 0 }: Some) => coil));
 const FILTERS = 3;
 /** Someone who builds out Prism and Cinder, brings a filter to every world with a bolt for each, and then goes to the sun. */
 const PLAY: Step[] = [
@@ -34,6 +37,7 @@ const PLAY: Step[] = [
     far("drill", i ? 1 : 2),
     ...[near("extractor"), near("mixer"), near("teleporter", { obsidian: 1 / MIXING })],
   ]),
+  ...[far("mixer", 2, COILS), near("mixer", COILS)],
   ...repeat(FILTERS, (i) => [
     ...[far("harvester", 2), near("harvester"), near("mixer", { dense: -4 / CUBING })],
     ...(i ? [] : [near("station")]),
@@ -44,10 +48,17 @@ const PLAY: Step[] = [
 ];
 /** The longest time that this player has nothing to do but wait, in seconds. */
 function longestIdle() {
-  const bag = { dense: 0, obsidian: 0, ...START } as Record<Resource, number>;
-  const flow = { dense: 0, obsidian: 0 } as Record<Resource, number>;
+  const bag = { ...noCounts(), ...START };
+  const flow = noCounts();
   const pass = (seconds: number) => {
-    for (const [resource] of entriesOf(flow)) bag[resource] += flow[resource] * seconds;
+    for (let i = 0; i < seconds; i++) {
+      bag.dense += flow.dense;
+      bag.obsidian += flow.obsidian;
+      const coils = Math.max(0, Math.min(flow.coil, bag.dense / 4, bag.obsidian, ENOUGH - bag.coil));
+      bag.coil += coils;
+      bag.dense -= 4 * coils;
+      bag.obsidian -= coils;
+    }
   };
   let longest = 0;
   for (const { id, travel, adds } of PLAY) {

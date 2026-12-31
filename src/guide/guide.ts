@@ -1,6 +1,7 @@
 // Tells you what to do next, one thing at a time: in light above the builder tool, and by lighting up in the world what it is
 // about.
 import * as THREE from "three";
+import { COSTS } from "../balance";
 import type { Hand } from "../building/hand";
 import type { Game } from "../game";
 import { CARRIER } from "../machines/carrier";
@@ -92,12 +93,16 @@ export class Guide {
     this.isAimed = way.angleTo(vec(0, 0, -1)) < aside * (this.isAimed ? ASIDE.more : 1);
     return way;
   }
-  private noteOn({ needs }: Line, { bag }: Game, way: THREE.Vector3 | null) {
-    const [short] = needs ? entriesOf(shortOf(bag.counts, needs)) : [];
+  private noteOn({ needs: own, note, takes }: Line, game: Game, way: THREE.Vector3 | null) {
+    if (note) return note(game);
+    const { counts } = game.bag;
+    const isThere = game.buildings.all.some(({ structure, machine }) => structure.id === takes && !machine?.eaten);
+    const needs = own ?? (takes && !isThere ? COSTS[takes] : undefined);
+    const [short] = needs ? entriesOf(shortOf(counts, needs)) : [];
     if (needs && short) {
       const [resource] = short;
-      const count = `${bag.counts[resource]} of ${needs[resource]}`;
-      return entriesOf(needs).length > 1 ? `${nameOf(resource)}: ${count}` : count;
+      const count = `${counts[resource]} of ${needs[resource]}`;
+      return own ? count : `${nameOf(resource)}: ${count}`;
     }
     const [thing] = this.things;
     const far = way && thing ? way.length() - ("centre" in thing ? thing.radius : 0) : 0;

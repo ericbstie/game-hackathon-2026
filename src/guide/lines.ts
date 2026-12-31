@@ -4,7 +4,7 @@ import { COSTS } from "../balance";
 import type { Building } from "../building/building";
 import type { Structure } from "../building/structures";
 import type { Game } from "../game";
-import { entriesOf, type Resource, shortOf, type Some } from "../resources";
+import { entriesOf, type Resource, shortOf, type Some, sum } from "../resources";
 import type { Ship } from "../ships/ship";
 import type { Planet, Spot } from "../world/planet";
 import { SUN_AT, SUN_RADIUS } from "../world/sun";
@@ -15,8 +15,10 @@ export type Thing = Building | Ship | Spot | Planet | typeof SUN;
 export interface Line {
   words: string;
   isDone(game: Game): boolean;
-  /** What you have to have on you. How much you have already stands below the words. */
+  /** What you have to have on you. How much you have already stands below the words, as it does for what you can't pay yet. */
   needs?: Some;
+  /** Something else below the words. */
+  note?(game: Game): string;
   /** Lights up the nearest of each of these. */
   about?(game: Game): Thing[][];
   /** what to take from the build menu. The line waits until it is in there. */
@@ -30,6 +32,13 @@ export interface Line {
 const all = ({ buildings }: Game, ...ids: Structure["id"][]) =>
   buildings.all.filter(({ structure }) => ids.includes(structure.id));
 const DRILLS = ["drill", "fastdrill", "electricdrill"] as const;
+/** Whether pipes lead from one of the first to one of the second. */
+const isJoined = (game: Game, from: readonly Structure["id"][], to: Structure["id"]) =>
+  all(game, ...from).some((building) =>
+    [...(game.buildings.pipes.network.hubs.get(building)?.goals.keys() ?? [])].some(
+      (goal) => goal.building?.structure.id === to,
+    ),
+  );
 const isUsed = ({ machine }: Building) => !!machine?.eaten;
 const free = ({ world, buildings }: Game, kind: Spot["kind"]) =>
   world.planets.flatMap(({ spots }) => spots.filter((spot) => spot.kind === kind && !buildings.on(spot)));
@@ -40,8 +49,12 @@ const isFound = (game: Game, kind: Spot["kind"]) =>
   withSpot(game, kind).some((planet) => game.story.visited.has(planet));
 const isOn = (planets: Planet[], { place }: Building) => planets.some((planet) => planet === place.planet);
 
+/** Whether the first drill is joined to the first mixing chamber, or that got something in another way. */
+const isMixing = (game: Game) => isJoined(game, DRILLS, "mixer") || all(game, "mixer").some(isUsed);
 const priceOf = (...ids: Structure["id"][]) => ids.reduce((sum, id) => sum + (COSTS[id].dense ?? 0), 0);
 const ON_CINDER = priceOf("extractor", "drill", "mixer");
+/** two harvesters, a mixing chamber and a universe filter, and some for the first energy cubes */
+const ON_TEMPEST = { dense: 200, coil: 40 };
 const has = ({ bag }: Game, resource: Resource, count: number) => bag.counts[resource] >= count;
 
 export const LINES: Line[] = [
@@ -63,17 +76,38 @@ export const LINES: Line[] = [
     takes: "mixer",
   },
   {
-    words: "Press [2] and connect them with a pipe",
+    words: "Press [2] to take out the pipe",
     follows: true,
-    isDone: (game) => all(game, "mixer").some(isUsed),
-    about: (game) => [all(game, ...DRILLS), all(game, "mixer")],
+    isDone: (game) => game.builder.tool === "pipe" || isMixing(game),
+    about: (game) => [all(game, ...DRILLS)],
     tool: "pipe",
   },
   {
-    words: "Pipe the dense ore into a storage chest",
-    isDone: (game) => all(game, "store").some(isUsed),
-    about: (game) => [all(game, "store"), all(game, "mixer")],
+    words: "Click on a ring of the drill",
+    follows: true,
+    isDone: (game) => {
+      const { isLaying, from } = game.builder.pipeTool;
+      return (isLaying && from?.structure.id !== "mixer") || isMixing(game);
+    },
+    about: (game) => [all(game, ...DRILLS)],
+  },
+  {
+    words: "Now click on a ring of the mixing chamber",
+    follows: true,
+    isDone: isMixing,
+    about: (game) => [all(game, "mixer")],
+  },
+  {
+    words: "Place a storage chest close by",
+    isDone: (game) => all(game, "store").length > 0,
+    about: (game) => [all(game, "mixer")],
     takes: "store",
+  },
+  {
+    words: "Pipe the dense ore from the mixing chamber into it",
+    follows: true,
+    isDone: (game) => isJoined(game, ["mixer"], "store") || all(game, "store").some(isUsed),
+    about: (game) => [all(game, "mixer"), all(game, "store")],
   },
   {
     words: "Press [E] at the chest and take the dense ore",
@@ -88,7 +122,7 @@ export const LINES: Line[] = [
     takes: "drill",
   },
   {
-    words: `Take ${ON_CINDER} dense ore from your chests`,
+    words: `Press [E] at a storage chest and take ${ON_CINDER} dense ore`,
     needs: { dense: ON_CINDER },
     isDone: (game) => has(game, "dense", ON_CINDER) || isFound(game, "volcano"),
     about: (game) => [all(game, "store")],
@@ -138,15 +172,15 @@ export const LINES: Line[] = [
     about: (game) => [all(game, "mixer")],
   },
   {
-    words: "Make 10 obsidian coils and take them",
-    needs: { coil: 10 },
-    isDone: (game) => has(game, "coil", 10) || isFound(game, "bolt"),
+    words: `Make ${ON_TEMPEST.coil} obsidian coils and take them`,
+    needs: { coil: ON_TEMPEST.coil },
+    isDone: (game) => has(game, "coil", ON_TEMPEST.coil) || isFound(game, "bolt"),
     about: (game) => [all(game, "mixer")],
   },
   {
-    words: "Take 85 dense ore from your chests",
-    needs: { dense: 85 },
-    isDone: (game) => has(game, "dense", 85) || isFound(game, "bolt"),
+    words: `Press [E] at a storage chest and take ${ON_TEMPEST.dense} dense ore`,
+    needs: { dense: ON_TEMPEST.dense },
+    isDone: (game) => has(game, "dense", ON_TEMPEST.dense) || isFound(game, "bolt"),
     about: (game) => [all(game, "store")],
   },
   // Tempest
@@ -200,7 +234,6 @@ export const LINES: Line[] = [
   // the sun
   {
     words: "Save up for a solar station, and fly to the sun!",
-    needs: COSTS.solar,
     isDone: (game) =>
       all(game, "solar").length > 0 ||
       (!entriesOf(shortOf(game.bag.counts, COSTS.solar)).length && game.camera.position.distanceTo(SUN_AT) < 420),
@@ -221,19 +254,26 @@ export const LINES: Line[] = [
     about: (game) => [all(game, "solar")],
   },
   {
-    words: "Place a space station, its ship can bring the rest",
+    words: "Place a space station where you make coils",
     isDone: (game) => all(game, "station").length > 0 || game.world.sphere.isComplete,
     takes: "station",
   },
   {
-    words: "Press [E] at the ship and give it a schedule",
+    words: "Press [E] at its ship and plan a trip to the sun",
     isDone: (game) =>
       game.buildings.fleet.ships.some(({ schedule }) => schedule.stops.length > 1) || game.world.sphere.isComplete,
     about: (game) => [game.buildings.fleet.ships],
     follows: true,
   },
   {
+    words: "Fill it with coils and dense ore, by hand or with pipes",
+    isDone: ({ buildings: { fleet }, world }) =>
+      fleet.ships.some(({ counts }) => sum(counts) > 0) || world.sphere.isComplete,
+    about: (game) => [game.buildings.fleet.ships],
+  },
+  {
     words: "Finish the Dyson sphere",
+    note: ({ world }) => `${Math.floor(world.sphere.share * 100)}%`,
     isDone: ({ world }) => world.sphere.isComplete,
     about: (game) => [all(game, "solar")],
   },

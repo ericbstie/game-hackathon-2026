@@ -34,7 +34,7 @@ test("offers the obsidian drill once obsidian is made", () => {
   expect([...story.fresh]).toEqual(["fastdrill"]);
 });
 
-test("offers what Tempest needs there, then the filter with the first energy cube, then the solar station", () => {
+test("offers what Tempest needs there, then the filter with the first energy cube, then the electric drill, then the solar station", () => {
   const story = setUp();
   const bag = new Bag();
   const filter = { structure: { id: "filter" }, machine: { eaten: 0 } };
@@ -44,9 +44,12 @@ test("offers what Tempest needs there, then the filter with the first energy cub
   bag.add({ cube: 1 }, null);
   story.update(bag, buildings, prism);
   expect(story.offers.has("filter")).toBe(true);
-  expect(story.offers.has("solar")).toBe(false);
+  expect(story.offers.has("electricdrill")).toBe(false);
   filter.machine.eaten = 1;
   story.update(bag, buildings, prism);
+  expect(story.offers.has("electricdrill")).toBe(true);
+  expect(story.offers.has("solar")).toBe(false);
+  story.update(bag, having("electricdrill"), prism);
   expect(story.offers.has("solar")).toBe(true);
 });
 
@@ -66,7 +69,7 @@ test("sends you to one place at a time, each once you can do something there", (
   bag.add({ coil: 1 }, null);
   expect(nextOn()).toBe(tempest);
   expect(nextOn(tempest)).toBeNull();
-  all.push({ structure: { id: "filter" }, machine: { eaten: 1 } });
+  all.push({ structure: { id: "electricdrill" } });
   expect(nextOn()).toBe("sun");
   all.push({ structure: { id: "solar" } });
   expect(nextOn()).toBeNull();

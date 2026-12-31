@@ -1,5 +1,5 @@
 // Everything that can be built.
-import { CHARGING, COSTS, DIGGING, FAST_DIGGING } from "../balance";
+import { CHARGING, COSTS, DIGGING, ELECTRIC_DIGGING, FAST_DIGGING } from "../balance";
 import { MIXER_INLETS } from "../machines/mixer";
 import { PROJECTOR, SOLAR_HITBOXES } from "../machines/solar";
 import { DECK, DOCK } from "../machines/station";
@@ -36,6 +36,7 @@ export interface Structure {
     | "extractor"
     | "drill"
     | "fastdrill"
+    | "electricdrill"
     | "turbine"
     | "harvester"
     | "filter"
@@ -61,7 +62,9 @@ export interface Structure {
   /** seconds between two lumps of that */
   every: number;
   /** what it can take the place of: something with the same ports */
-  over?: Structure["id"];
+  over?: Structure["id"][];
+  /** what has to be on the same planet */
+  beside?: SpotKind;
   /** a part that turns, and how fast */
   moving?: { model: string; at: XYZ; spin: number };
   spouts: Spout[];
@@ -118,7 +121,7 @@ function structure({ spouts = [], ...options }: Options): Structure {
 
 const quarters = [0, 1, 2, 3].map((i) => (i * TAU) / 4);
 
-/** The same for both drills, so that one fits in the place of the other. */
+/** The same for all drills, so that one fits in the place of another. */
 const DRILL: Omit<Options, "id" | "name"> = {
   place: "outcrop",
   where: "an ore deposit",
@@ -190,7 +193,17 @@ export const STRUCTURES = [
     id: "fastdrill",
     name: "Obsidian drill",
     every: FAST_DIGGING,
-    over: "drill",
+    over: ["drill"],
+    moving: { model: "crown", at: [0, 0, 0], spin: 0.5 },
+  }),
+  structure({
+    ...DRILL,
+    id: "electricdrill",
+    name: "Electric drill",
+    where: "an ore deposit on Tempest",
+    every: ELECTRIC_DIGGING,
+    over: ["drill", "fastdrill"],
+    beside: "bolt",
     moving: { model: "crown", at: [0, 0, 0], spin: 0.5 },
   }),
   structure({

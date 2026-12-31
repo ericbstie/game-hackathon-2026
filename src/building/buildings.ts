@@ -147,6 +147,7 @@ export class Buildings {
     switch (structure.id) {
       case "drill":
       case "fastdrill":
+      case "electricdrill":
         return new Engine(model, this.dust, structure.id);
       case "filter":
         return new Filter(model, this.dust);

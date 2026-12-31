@@ -1,6 +1,19 @@
 import { expect, test } from "bun:test";
 import cinder from "../assets/planets/cinder.json";
-import { CHARGING, COILING, COSTS, CUBING, DIGGING, FAST_DIGGING, FILTERING, MIXING, START } from "./balance";
+import tempest from "../assets/planets/tempest.json";
+import {
+  CHARGING,
+  COILING,
+  COSTS,
+  CUBING,
+  DIGGING,
+  ELECTRIC_DIGGING,
+  FAST_DIGGING,
+  FILTERING,
+  HEXAGON,
+  MIXING,
+  START,
+} from "./balance";
 import type { Building } from "./building/building";
 import type { Structure } from "./building/structures";
 import type { Dust } from "./effects";
@@ -9,16 +22,19 @@ import { Vat } from "./machines/vat";
 import { vec } from "./math";
 import { type Hub, Network, type Node, type Run } from "./pipes/network";
 import { Traffic } from "./pipes/traffic";
-import { entriesOf, noCounts, type Resource, type Some } from "./resources";
+import { entriesOf, noCounts, RECIPES, type Resource, type Some } from "./resources";
 
 const A_MINUTE = 60;
 /** the ore deposits of the first world */
 const PRISM = 12;
+const TEMPEST = tempest.spots.filter(({ kind }) => kind === "outcrop").length;
 const ofCinder = (kind: string) => cinder.spots.filter((spot) => spot.kind === kind).length;
+/** the hexagons of the Dyson sphere */
+const CELLS = 362;
 
 /** How long it takes someone quick to place a building and its pipes, and as long again to find the next deposit. A guess. */
 const BUILDING = 20;
-/** `adds` is what comes in each second once it stands, or goes out for good when it is less than nothing. Coils are made of what is there. */
+/** `adds` is what comes in each second once it stands, as long as there is enough to make it of, or what goes out for good. */
 type Step = { id: Structure["id"]; travel: number; adds: Some };
 const near = (id: Step["id"], adds: Some = {}): Step => ({ id, travel: 0, adds });
 const far = (id: Step["id"], travel = 1, adds: Some = {}): Step => ({ id, travel, adds });
@@ -26,42 +42,58 @@ const repeat = (times: number, steps: (i: number) => Step[]) =>
   Array.from({ length: times }, (_, i) => steps(i)).flat();
 const DENSE = { dense: 1 / MIXING };
 const COILS = { coil: 1 / COILING };
-/** nobody makes more coils than the next building takes */
-const ENOUGH = Math.max(...Object.values(COSTS).map(({ coil = 0 }: Some) => coil));
-const FILTERS = 3;
-/** Someone who builds out Prism and Cinder, brings a filter to every world with a bolt for each, and then goes to the sun. */
+const BOLT = [far("harvester"), near("harvester"), near("mixer", { cube: 1 / CUBING })];
+const FILTER = { cube: -1 / FILTERING };
+/** Until the solar station is there: someone who builds out Prism and Cinder first. */
 const PLAY: Step[] = [
-  ...[near("mixer"), near("drill"), near("drill"), near("teleporter", DENSE)],
-  ...repeat(PRISM / 2 - 1, () => [far("drill"), far("drill"), near("mixer", DENSE)]),
+  ...[near("mixer"), near("drill"), near("drill"), near("store", DENSE)],
+  ...repeat(PRISM / 2 - 1, () => [far("drill"), far("drill"), near("mixer", DENSE), near("store")]),
   ...repeat(ofCinder("volcano"), (i) => [
     far("drill", i ? 1 : 2),
-    ...[near("extractor"), near("mixer"), near("teleporter", { obsidian: 1 / MIXING })],
+    ...[near("extractor"), near("mixer"), near("store", { obsidian: 1 / MIXING })],
   ]),
-  ...[far("mixer", 2, COILS), near("mixer", COILS)],
-  ...repeat(FILTERS, (i) => [
-    ...[far("harvester", 2), near("harvester"), near("mixer", { dense: -4 / CUBING })],
-    ...(i ? [] : [near("station")]),
-    ...(i < 2 ? [far("station", 2)] : []),
-    near("filter"),
-  ]),
+  ...[near("mixer", COILS), near("mixer", COILS)],
+  ...[far("store", 2), ...BOLT, near("filter", FILTER), ...BOLT],
+  ...[far("electricdrill"), near("mixer", DENSE), near("mixer", DENSE)],
   far("solar", 2),
 ];
-/** The longest time that this player has nothing to do but wait, in seconds. */
-function longestIdle() {
+/** After that, all that helps to make the hexagons. */
+const SPHERE: Step[] = [
+  ...repeat(2, () => [near("mixer", COILS)]),
+  ...repeat(TEMPEST - 1, (i) => [far("electricdrill", i ? 1 : 2), near("mixer", DENSE), near("mixer", DENSE)]),
+];
+/** nobody makes more of these than the next building takes */
+const enough = (resource: Resource) => Math.max(...Object.values(COSTS).map((cost: Some) => cost[resource] ?? 0));
+
+/** How long this player has nothing to do but wait, at most, and how long it takes until the solar station and the last hexagon. */
+function play() {
   const bag = { ...noCounts(), ...START };
   const flow = noCounts();
+  let [time, longest, left] = [0, 0, 0];
+  /** what the next building takes, which doesn't go into the sphere */
+  let saved: Some = {};
   const pass = (seconds: number) => {
-    for (let i = 0; i < seconds; i++) {
+    for (let i = 0; i < seconds; i++, time++) {
       bag.dense += flow.dense;
       bag.obsidian += flow.obsidian;
-      const coils = Math.max(0, Math.min(flow.coil, bag.dense / 4, bag.obsidian, ENOUGH - bag.coil));
-      bag.coil += coils;
-      bag.dense -= 4 * coils;
-      bag.obsidian -= coils;
+      for (const makes of ["coil", "cube"] as const) {
+        const { from } = RECIPES.find((recipe) => recipe.makes === makes)!;
+        const parts = entriesOf(from).filter(([part]) => part !== "charge");
+        const room = left ? Infinity : enough(makes) - bag[makes];
+        const made = Math.max(0, Math.min(flow[makes], room, ...parts.map(([part, count]) => bag[part] / count)));
+        bag[makes] += made;
+        for (const [part, count] of parts) bag[part] -= made * count;
+      }
+      const hexagons = Math.max(
+        0,
+        Math.min(left, ...entriesOf(HEXAGON).map(([part, count]) => (bag[part] - (saved[part] ?? 0)) / count)),
+      );
+      left -= hexagons;
+      for (const [part, count] of entriesOf(HEXAGON)) bag[part] -= hexagons * count;
     }
   };
-  let longest = 0;
-  for (const { id, travel, adds } of PLAY) {
+  const build = ({ id, travel, adds }: Step) => {
+    saved = COSTS[id];
     pass(travel * BUILDING);
     const cost = entriesOf(COSTS[id]);
     let idle = 0;
@@ -73,13 +105,19 @@ function longestIdle() {
     for (const [resource, count] of cost) bag[resource] -= count;
     pass(BUILDING);
     for (const [resource, count] of entriesOf(adds)) flow[resource] += count;
-  }
-  return longest;
+  };
+  PLAY.forEach(build);
+  const solar = time;
+  left = CELLS;
+  for (const step of SPHERE) build(step);
+  saved = {};
+  while (left > 0.001) pass(1);
+  return { longest, solar, sphere: time - solar };
 }
 
 test("what you start with gets dense ore going, and has two more drills in it", () => {
-  const { mixer, drill, teleporter } = COSTS;
-  expect(mixer.dense! + 4 * drill.dense! + teleporter.dense!).toBeLessThanOrEqual(START.dense!);
+  const { mixer, drill, store } = COSTS;
+  expect(mixer.dense! + 4 * drill.dense! + store.dense!).toBeLessThanOrEqual(START.dense!);
 });
 
 test("every volcano has a deposit, so that dense ore keeps coming from the first world", () => {
@@ -87,7 +125,14 @@ test("every volcano has a deposit, so that dense ore keeps coming from the first
 });
 
 test("someone who builds out every world never waits for a minute", () => {
-  expect(longestIdle()).toBeLessThan(A_MINUTE);
+  expect(play().longest).toBeLessThan(A_MINUTE);
+});
+
+test("someone quick is at the sun in under half an hour, and has a finished sphere some minutes later", () => {
+  const { solar, sphere } = play();
+  expect(solar).toBeLessThan(30 * A_MINUTE);
+  expect(sphere).toBeGreaterThan(5 * A_MINUTE);
+  expect(sphere).toBeLessThan(10 * A_MINUTE);
 });
 
 test("one bolt keeps a universe filter running", () => {
@@ -143,7 +188,7 @@ function makes(wanted: Resource, metres: number, ...feeds: Feed[]) {
     () => {},
   );
   let made = 0;
-  const play = (seconds: number) => {
+  const run = (seconds: number) => {
     made = 0;
     for (let t = 0; t < seconds; t += 0.05) {
       traffic.update(0.05);
@@ -152,8 +197,8 @@ function makes(wanted: Resource, metres: number, ...feeds: Feed[]) {
       if (lump) vat.counts[lump] = 0;
     }
   };
-  play(2 * A_MINUTE); // until the pipes are full
-  play(5 * A_MINUTE);
+  run(2 * A_MINUTE); // until the pipes are full
+  run(5 * A_MINUTE);
   return made / 5;
 }
 
@@ -165,6 +210,7 @@ test("what keeps one mixing chamber busy, also over long pipes", () => {
     isAbout(makes("dense", metres, DRILL, DRILL), full);
     isAbout(makes("dense", metres, DRILL, DRILL, DRILL), full);
     isAbout(makes("dense", metres, ["ore", FAST_DIGGING]), full);
+    isAbout(makes("dense", metres, ["ore", ELECTRIC_DIGGING]), full);
     isAbout(makes("obsidian", metres, DRILL, ["magma", DIGGING]), full);
   }
 });

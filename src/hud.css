@@ -33,7 +33,10 @@
   width: var(--ring);
   height: var(--ring);
   background: #7ff3ec;
-  mask: var(--orbit) center / 100% 100%;
+  mask:
+    var(--orbit) center / 100% 100% no-repeat,
+    radial-gradient(18vh 32vh at var(--words, -99vh -99vh), transparent 82%, #000);
+  mask-composite: intersect;
   opacity: 0;
   scale: 1.5;
   rotate: -40deg;

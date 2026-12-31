@@ -65,7 +65,7 @@ export class Hud {
     const ahead = ({ centre }: Sight) => vec().copy(centre).project(game.camera).z < 1;
     return aimed ?? sights.find((sight) => sight.name === this.goal && ahead(sight));
   }
-  private showLabel({ centre, radius, name, note }: Sight, { camera, player }: Game, isFlying: boolean) {
+  private showLabel({ centre, radius, name, note }: Sight, { camera, player, craft }: Game, isFlying: boolean) {
     const far = centre.distanceTo(camera.position);
     const beside = vec().crossVectors(player.look, player.head).normalize().multiplyScalar(radius);
     const middle = onScreen(centre, camera);
@@ -75,6 +75,11 @@ export class Hud {
     this.label.style.translate = `${middle.x}px ${middle.y}px`;
     // beside it, or in your spaceship where the ring is open, and always on the screen
     this.label.classList.toggle("goal", isFlying && ring < innerHeight * RING.most);
+    // and it stays clear of the words above the dashboard
+    if (isFlying && craft?.projector) {
+      const light = onScreen(craft.projector.getWorldPosition(vec()), camera);
+      this.label.style.setProperty("--words", `${light.x - middle.x + ring}px ${light.y - middle.y + ring}px`);
+    }
     const [x, y] = isFlying ? [ring * 0.5, Math.max(-ring - 14, 40 - middle.y)] : [half * 1.1 + 10, 0];
     this.label.style.setProperty("--beside", `${x}px`);
     this.label.style.setProperty("--over", `${y - 22}px`);

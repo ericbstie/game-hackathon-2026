@@ -6,7 +6,7 @@ const EDGE = "#d9bd92";
 const CANVAS = { wide: 256, high: 144 };
 /** how wide it is on the dial, and where, from its middle, in units of the ship */
 const WIDE = 0.074;
-const PLACE = [0, -0.0295, -0.004] as const;
+const PLACE = [0, -0.0295, -0.0025] as const;
 /** seconds between two numbers, so that you can read them */
 const EVERY = 0.12;
 

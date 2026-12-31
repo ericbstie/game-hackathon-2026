@@ -4,6 +4,7 @@ import { SEAT } from "./machines/craft";
 import { clamp, ease, flatten, lerp, smoothstep, vec } from "./math";
 import { play } from "./sound";
 import type { Planet } from "./world/planet";
+import { SUN_AT } from "./world/sun";
 import type { World } from "./world/world";
 
 /** How high your eyes are, how far up you reach, and how wide you are. */
@@ -36,6 +37,10 @@ const CLIFF = 1.6;
 /** in flight you go over what is no higher than this above your feet; of anything higher you hit the side */
 const HOP = 5;
 const LOOK = 0.0021;
+/** higher than this you look at the planet while you go down to it, in metres */
+const HOMING = 130;
+/** this close to the middle of the sun you count as being at the solar station, in metres */
+const AT_SUN = 450;
 // the speed limit in flight rises with how far off the nearest thing is
 const CRUISE = { floor: 13, gain: 0.62, top: 62 };
 const BOOST = { floor: 22, gain: 1.05, top: 125 };
@@ -205,6 +210,14 @@ export class Player {
   }
   private pitch(angle: number) {
     const turn = new THREE.Quaternion().setFromAxisAngle(vec().crossVectors(this.look, this.head).normalize(), angle);
+    this.look.applyQuaternion(turn);
+    this.head.applyQuaternion(turn);
+  }
+  /** Turns your eyes a part of the way there. */
+  private turnTo(way: THREE.Vector3, part: number) {
+    const axis = vec().crossVectors(this.look, way);
+    if (axis.lengthSq() < 1e-6) return;
+    const turn = new THREE.Quaternion().setFromAxisAngle(axis.normalize(), this.look.angleTo(way) * part);
     this.look.applyQuaternion(turn);
     this.head.applyQuaternion(turn);
   }
@@ -468,10 +481,14 @@ export class Player {
     const right = vec().crossVectors(this.look, this.head).normalize();
     const ahead = this.look.clone();
     if (this.isSeated) ahead.applyAxisAngle(right, this.climbOf(planet) - elevation);
+    // down is towards the planet, however far off it is, and you see it come closer; at the sun it is the ship's own down
+    const isHoming = rise < 0 && this.position.distanceTo(SUN_AT) > AT_SUN;
+    const over = isHoming ? up : vec().copy(this.head).lerp(up, this.pull).normalize();
+    if (isHoming && go <= 0 && high > HOMING) this.turnTo(vec().copy(up).negate(), ease(0.9, dt));
     const wanted = vec()
       .addScaledVector(ahead, go > 0 ? 1 : go * 0.6)
       .addScaledVector(right, strafe * 0.7)
-      .addScaledVector(vec().copy(this.head).lerp(up, this.pull).normalize(), rise * (go > 0 ? 0.5 : 0.8));
+      .addScaledVector(over, rise * (go > 0 ? 0.5 : 0.8));
     if (wanted.lengthSq() > 1) wanted.normalize();
     const thrust = Math.min(wanted.length(), 1);
     if (go > 0 && this.air > 0.6) this.did.travel = true;

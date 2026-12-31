@@ -66,15 +66,8 @@ const puff = new THREE.Sprite(
 
 ## Movement
 
-Things squash and spring back. This is how a building lands, in 0.7 seconds:
-
-```ts
-const tall = 1 - 0.85 * Math.exp(-7 * k) * Math.cos(15 * k); // k goes from 0 to 1
-const wide = 1 + (1 - tall) * 0.45; // it keeps its volume
-model.scale.set(wide, tall, wide).multiplyScalar(scale);
-```
-
-- Something that lands also throws up dust, and something that takes in a lump heaves.
-- Large things move less than small ones: a drill heaves by 5%, a universe scrubber by 1%.
+- A machine doesn't bounce as a whole, not when you place it and not while it works. It is there at once, in a ring of dust.
+- Its own parts move, such as the caps of a drill.
+- What passes through shows as a bulge in the pipe.
 - The ink line is redrawn five times a second, not every frame. That is what makes it look drawn.
 - Leave out swaying and shaking for people who ask for less motion (`prefers-reduced-motion`).

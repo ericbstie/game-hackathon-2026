@@ -1,6 +1,6 @@
 # Prism
 
-Prism is the first world: pale, silent and ancient. Huge marble slabs lean like a fallen monument, and the glass ore is the only bright colour.
+Prism is the first world: pale, silent and ancient. Huge marble slabs lean like a fallen monument, and the glass ore is the only bright colour. It has 12 deposits.
 
 ![From the ground and from space](references/marble-slabs.jpg)
 

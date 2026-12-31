@@ -75,14 +75,18 @@ export class BuildEffects {
   }
   /** A ring of dust around something that lands or goes. */
   private burst({ place, structure: { scale, lift } }: Building) {
+    this.puff(place.position, place.turn, scale, lift * scale);
+  }
+  /** The same around any place. `high` is how far above it. */
+  puff(at: THREE.Vector3, turn: THREE.Quaternion, scale: number, high = 0) {
     const map = (this.dab ??= brushDab(["#f3dcd2", "#cdb4c6", "#9d86a8", "#ffeedd"], 0.4));
     const group = new THREE.Group();
-    group.quaternion.copy(place.turn);
+    group.quaternion.copy(turn);
     const ring = new THREE.Mesh(
       RING,
       new THREE.MeshBasicMaterial({ color: "#fff0d4", transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     );
-    ring.position.y = lift * scale + 0.15;
+    ring.position.y = high + 0.15;
     const puffs = Array.from(
       { length: PUFFS },
       (_, i) =>
@@ -94,14 +98,14 @@ export class BuildEffects {
     this.run(
       1.1,
       (k) => {
-        group.position.copy(place.position);
+        group.position.copy(at);
         const out = 1 - (1 - k) ** 3;
         ring.scale.setScalar(size * (0.5 + out * 1.6));
         ring.material.opacity = (1 - k) ** 2;
         puffs.forEach((puff, i) => {
           const a = (i / PUFFS) * TAU + i * 0.7;
           const r = size * (0.55 + out * (0.6 + (i % 3) * 0.2));
-          puff.position.set(Math.cos(a) * r, lift * scale + 0.15 + out * (0.3 + (i % 4) * 0.28), Math.sin(a) * r);
+          puff.position.set(Math.cos(a) * r, high + 0.15 + out * (0.3 + (i % 4) * 0.28), Math.sin(a) * r);
           puff.scale.setScalar(size * (0.22 + out * 0.5));
           puff.material.opacity = (1 - k) * 0.85;
         });

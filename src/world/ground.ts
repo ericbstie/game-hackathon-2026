@@ -6,8 +6,9 @@ import { clamp, vec, Y } from "../math";
 export interface PlanetFile {
   label: string;
   radius: number;
-  /** colour of the air */
+  /** colour of the air, and of rock that is steep */
   air: string;
+  rock?: string[];
   /** squares along the edge of a face; size of a face on the texture; border around it */
   grid: number;
   tile: number;
@@ -15,6 +16,8 @@ export interface PlanetFile {
   heightMin: number;
   heightMax: number;
   heights: string;
+  /** what lies over the ground on Tempest */
+  fog?: Pick<PlanetFile, "heightMin" | "heightMax" | "heights">;
   spots: { kind: SpotKind; position: [number, number, number]; up: [number, number, number]; scale: number }[];
 }
 /** The places in the world that something can be built on. */
@@ -39,13 +42,50 @@ export class Ground {
   ) {}
 
   static async load(name: string) {
-    const file = await loadJson<PlanetFile>(`planets/${name}.json`);
+    return Ground.from(await loadJson<PlanetFile>(`planets/${name}.json`));
+  }
+  private static async from(file: PlanetFile) {
     const packed = new Uint16Array(await inflate(file.heights));
     const { radius, heightMin, heightMax } = file;
     return new Ground(
       file,
       Float32Array.from(packed, (h) => radius + heightMin + (h / 65535) * (heightMax - heightMin)),
     );
+  }
+
+  /** The fog that lies over it, if there is any. `deep` is how many metres of it there are at each point, and how warm it
+   * is there as `warmAt` says. */
+  async fog(warmAt: (at: THREE.Vector3) => number) {
+    if (!this.file.fog) return [];
+    const fog = await Ground.from({ ...this.file, ...this.file.fog });
+    const n = this.file.grid + 1;
+    return fog.pieces().map(({ geometry, levels }, face) => {
+      const { position, normal } = geometry.attributes as Record<string, THREE.BufferAttribute>;
+      const deep = new Float32Array(n * n * 2);
+      const at = vec();
+      geometry.setIndex(levels[0]!);
+      geometry.computeVertexNormals();
+      for (let i = 0; i < n * n; i++) {
+        at.fromBufferAttribute(position!, i);
+        deep[i * 2] = fog.heights[face * n * n + i]! - this.heights[face * n * n + i]!;
+        deep[i * 2 + 1] = warmAt(at);
+        // the same on both sides of a seam
+        const isEdge = i < n || i >= n * n - n || i % n === 0 || i % n === n - 1;
+        if (isEdge) normal!.setXYZ(i, ...fog.normalAt(at).toArray());
+      }
+      geometry.setAttribute("deep", new THREE.BufferAttribute(deep, 2));
+      // nothing to draw where the ground sticks out
+      const isSeen = (i: number) => deep[i * 2]! > -0.6;
+      const seen = levels.map(({ array }) => {
+        const index: number[] = [];
+        for (let i = 0; i < array.length; i += 3) {
+          const three = [array[i]!, array[i + 1]!, array[i + 2]!];
+          if (three.some(isSeen)) index.push(...three);
+        }
+        return new THREE.BufferAttribute(new Uint16Array(index), 1);
+      });
+      return { geometry, levels: seen };
+    });
   }
 
   /** Sinks the ground into what lies on it, where it would come through. `topAt` is how far from the middle that ends. */

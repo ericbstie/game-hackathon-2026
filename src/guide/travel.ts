@@ -5,8 +5,9 @@ import type { Line, Thing } from "./lines";
 
 /** from here on it is easier to let your spaceship come to you, in metres */
 const LOST = 130;
-/** this high above the ground you can already land, in metres */
+/** this high above the ground you can already land, and this high you are on your way to somewhere, in metres */
 const LOW = 60;
+const HIGH = 120;
 
 /** `thing` is what the line is about, and `at` the planet that this is on. */
 export function firstOf(
@@ -16,7 +17,7 @@ export function firstOf(
   { craft, player, camera }: Game,
 ): (Pick<Line, "words" | "takes"> & { about?: Thing }) | null {
   if (!craft) return null;
-  const isElsewhere = !!at && at !== player.near;
+  const isElsewhere = !!at && (at !== player.near || player.high > HIGH);
   if (!craft.isIn) {
     if (!isElsewhere && !flies) return null;
     return craft.position.distanceTo(camera.position) < LOST

@@ -86,6 +86,7 @@ const MANY = 4;
 const BESIDE = 40;
 /** two harvesters, a mixing chamber and a universe filter, and some for the first energy cubes */
 const ON_TEMPEST = { dense: 200, coil: 40 };
+const holds = ({ keys }: Game, ...codes: string[]) => codes.some((code) => keys.has(code));
 const isUp = ({ craft }: Game) => !!craft?.isIn && !craft.isLanded;
 const has = ({ bag }: Game, resource: Resource, count: number) => bag.counts[resource] >= count;
 
@@ -186,12 +187,14 @@ export const LINES: Line[] = [
   },
   {
     words: "Press [W] to fly where you look",
-    isDone: (game) => (isUp(game) && game.keys.has("KeyW") && game.craft!.speed > 8) || isFound(game, "volcano"),
+    isDone: (game) =>
+      (isUp(game) && holds(game, "KeyW", "ArrowUp") && game.craft!.speed > 8) || isFound(game, "volcano"),
     flies: true,
   },
   {
     words: "Hold [Shift] to fly faster",
-    isDone: (game) => (isUp(game) && game.keys.has("ShiftLeft") && game.craft!.speed > 16) || isFound(game, "volcano"),
+    isDone: (game) =>
+      (isUp(game) && holds(game, "ShiftLeft", "ShiftRight") && game.craft!.speed > 16) || isFound(game, "volcano"),
     flies: true,
   },
   {

@@ -69,8 +69,6 @@ export class Traffic {
     private readonly dust: Dust,
     /** Something got where it is used. */
     private readonly onArrive: (building: Building, resource: Resource, node: Node) => void,
-    /** A machine pushed something out. */
-    private readonly onPump: (building: Building) => void,
   ) {}
 
   /** After pipes changed: what can't get where it was going any more looks again at the first stop it comes to. */
@@ -207,7 +205,6 @@ export class Traffic {
     this.enter(lump, step);
     lump.last = undefined;
     lump.born = 0;
-    this.onPump(hub.building);
     playAt("pump", port.at);
   }
   private spill(lump: Lump, at: THREE.Vector3, out: THREE.Vector3) {

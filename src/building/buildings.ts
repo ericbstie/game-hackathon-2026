@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { setLevel } from "../assets";
 import type { Dust } from "../effects";
+import { Electric } from "../machines/electric";
 import { Engine } from "../machines/engine";
 import { Filter } from "../machines/filter";
 import { COIL_SCALE, Harvester, makeWire } from "../machines/harvester";
@@ -56,17 +57,11 @@ export class Buildings {
   ) {
     this.effects = new BuildEffects(scene);
     this.fleet = new Fleet(scene, dust, () => world.inTheWay);
-    this.pipes = new Pipes(
-      scene,
-      dust,
-      (building, resource, input) => {
-        const { machine, structure, place } = building;
-        machine!.take(resource, input);
-        if (structure.id !== "mixer") this.effects.heave(building);
-        playAt("gulp", place.position, machine!.sieves ? 0.4 : 1);
-      },
-      (building) => this.effects.heave(building),
-    );
+    this.pipes = new Pipes(scene, dust, (building, resource, input) => {
+      const { machine, place } = building;
+      machine!.take(resource, input);
+      playAt("gulp", place.position, machine!.sieves ? 0.4 : 1);
+    });
   }
 
   on(spot: Spot) {
@@ -162,8 +157,9 @@ export class Buildings {
     switch (structure.id) {
       case "drill":
       case "fastdrill":
-      case "electricdrill":
         return new Engine(model, this.dust, structure.id);
+      case "electricdrill":
+        return new Electric(model, this.dust);
       case "filter":
         return new Filter(model, this.dust);
       case "mixer":

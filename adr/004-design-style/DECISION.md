@@ -38,7 +38,7 @@ Small enough to see that they are round. Each has two or three colours of its ow
 
 ## Movement
 
-Machines stand still: they don't bounce when you place them or while they work. Only what is inside moves, such as the bulge that a lump makes in a pipe. Every movement is short, and nothing moves without a reason.
+Moving parts move, and a pipe bulges around what it carries. But a whole machine doesn't bounce every time you place it or it does its work. Every movement is short, and nothing moves without a reason.
 
 ## Interface
 

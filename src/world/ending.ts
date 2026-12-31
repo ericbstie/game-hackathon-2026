@@ -3,6 +3,8 @@
 import * as THREE from "three";
 import { ease, smoothstep, TAU, vec } from "../math";
 
+/** how many seconds of the song have played when the last hexagon shuts */
+const SHUTS = 8.7;
 /** Seconds after the last hexagon shut. The song that starts at the lever opens wide when the fog tears, and has its loudest
  * moment at the swell. */
 const WHIRR = { from: 6, to: 15.4 };
@@ -24,10 +26,13 @@ export class Ending {
   /** how hard the filters run, from 0 to 1 */
   drive = 0;
 
-  update(dt: number, isShut: boolean) {
+  /** `song` is how many seconds of it have played, if it plays: on a slow computer this has to catch up with it. */
+  update(dt: number, isShut: boolean, song: number | null) {
     // opening the sphere again ends the dark, but what the filters have begun goes on
     if (isShut || (this.since ?? 0) > TEAR.from) this.since = (this.since ?? 0) + dt;
     else this.since = null;
+    if (this.since !== null && song !== null)
+      this.since += THREE.MathUtils.clamp(song - SHUTS - this.since, -dt / 2, dt * 2);
     const now = this.since ?? 0;
     const wanted = smoothstep(now, WHIRR.from, WHIRR.to) * (1 - 0.8 * smoothstep(now, SWELL, SWELL + 8));
     this.drive += (wanted - this.drive) * ease(4, dt);

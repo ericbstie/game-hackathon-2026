@@ -2,6 +2,7 @@
 // that holds on to it. Everything about its shape is in its own units.
 import * as THREE from "three";
 import type { Dust } from "../effects";
+import { FOG, fog } from "../look/fog";
 import { Flames, Glow, Trail } from "../look/exhaust";
 import { asExtra, loadModel } from "../look/paint";
 import { clamp, ease, smoothstep, TAU, vec, type XYZ } from "../math";
@@ -164,15 +165,15 @@ export class Carrier {
 function makeBeam() {
   const geometry = new THREE.CylinderGeometry(1.1, 0.07, 1, 32, 1, true).rotateX(TAU / 4).translate(0, 0, 0.5);
   const material = new THREE.ShaderMaterial({
-    uniforms: { power: { value: 0 } },
+    uniforms: { ...fog, power: { value: 0 } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     vertexShader: `varying vec3 n, w; varying float k;
       void main(){ k=position.z; vec4 world=modelMatrix*vec4(position.xy,k*5.5,1.); w=world.xyz; n=mat3(modelMatrix)*normalize(vec3(position.xy,-.2*length(position.xy))); gl_Position=projectionMatrix*viewMatrix*world; }`,
-    fragmentShader: `uniform float power; varying vec3 n, w; varying float k;
-      void main(){ float ahead=abs(dot(normalize(n),normalize(cameraPosition-w))); gl_FragColor=vec4(vec3(1.,.80,.46)*.17*power*ahead*ahead*pow(1.-k,1.6),1.);
+    fragmentShader: `uniform float power; varying vec3 n, w; varying float k; ${FOG}
+      void main(){ float ahead=abs(dot(normalize(n),normalize(cameraPosition-w))); gl_FragColor=vec4(vec3(1.,.80,.46)*.17*power*ahead*ahead*pow(1.-k,1.6)*clearTo((viewMatrix*vec4(w,1.)).xyz),1.);
         #include <colorspace_fragment>
       }`,
   });

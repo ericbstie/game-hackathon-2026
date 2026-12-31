@@ -1,6 +1,7 @@
 // Sparks that jump from one place to another, and are somewhere else a moment later.
 import * as THREE from "three";
 import { vec } from "../math";
+import { FOG, fog } from "./fog";
 import { JAG, LEMON } from "./lemon";
 import { asExtra } from "./paint";
 
@@ -8,20 +9,20 @@ import { asExtra } from "./paint";
 const PIECES = 22;
 
 const VERTEX = /* glsl */ `
-attribute vec2 place; attribute vec4 from, to, bow; uniform float time, thick; varying vec2 u; varying float power;
+attribute vec2 place; attribute vec4 from, to, bow; uniform float time, broad; varying vec2 u; varying float power; varying vec3 seenAt;
 ${JAG}
 vec3 along(float t){ float tick=floor(time*19.+to.w*7.), open=sqrt(max(4.*t*(1.-t),0.));
   return mix(from.xyz,to.xyz,t)+bow.xyz*open*open+(.8*corners(t,.17,tick,to.w)+.34*corners(t+3.,.061,tick,to.w+5.))*bow.w*open; }
 void main(){ float t=place.x; u=place; power=from.w;
   vec4 a=modelViewMatrix*vec4(along(t),1.), b=modelViewMatrix*vec4(along(t+.012),1.), c=modelViewMatrix*vec4(along(t-.012),1.);
   vec2 way=b.xy/b.z-c.xy/c.z; way/=max(length(way),1e-6);
-  float wide=thick*length(modelMatrix[0].xyz)*(.35+.65*power)*(1.-.75*t*t); wide=max(wide,-a.z*.0026);
-  a.xy+=vec2(-way.y,way.x)*place.y*wide; gl_Position=projectionMatrix*a; if(power<=0.) gl_Position=vec4(2.,2.,2.,1.); }`;
+  float wide=broad*length(modelMatrix[0].xyz)*(.35+.65*power)*(1.-.75*t*t); wide=max(wide,-a.z*.0026);
+  a.xy+=vec2(-way.y,way.x)*place.y*wide; seenAt=a.xyz; gl_Position=projectionMatrix*a; if(power<=0.) gl_Position=vec4(2.,2.,2.,1.); }`;
 
 const FRAGMENT = /* glsl */ `
-varying vec2 u; varying float power; ${LEMON}
+varying vec2 u; varying float power; varying vec3 seenAt; ${LEMON} ${FOG}
 void main(){ float x=abs(u.y), core=smoothstep(.27,.17,x), rim=smoothstep(.46,.36,x), halo=pow(max(1.-x,0.),2.6)*.42*power;
-  vec3 c=mix(vec3(1.,.70,.06),vec3(1.25,1.2,.92),core); gl_FragColor=vec4(c*rim+lemon(.36)*halo*(1.-rim),rim);
+  vec3 c=mix(vec3(1.,.70,.06),vec3(1.25,1.2,.92),core); gl_FragColor=vec4(c*rim+lemon(.36)*halo*(1.-rim),rim)*sqrt(clearTo(seenAt));
   #include <colorspace_fragment>
 }`;
 
@@ -53,7 +54,7 @@ export class Arcs {
     const material = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      uniforms: { time: this.time, thick: { value: thick } },
+      uniforms: { ...fog, time: this.time, broad: { value: thick } },
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,

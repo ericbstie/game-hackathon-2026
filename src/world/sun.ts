@@ -87,7 +87,7 @@ export class Sun {
           vec4 c=vec4(fire(.66-.55*out_),veil);
           for(int i=0;i<3;i++){ float k=float(i);
             vec4 s=strokes(r,a,ragged,.15-.035*k,.62-.14*k,1.15-.15*k,11.*k); c=vec4(mix(c.rgb,s.rgb,s.a/max(s.a+c.a*(1.-s.a),.001)),s.a+c.a*(1.-s.a)); }
-          c.a*=smoothstep(0.,.35,glow)*(thick>0.?through(seenAt,fogHere()):1.); gl_FragColor=c;
+          c.a*=smoothstep(0.,.35,glow)*clearTo(seenAt); gl_FragColor=c;
           #include <colorspace_fragment>
         }`,
     });

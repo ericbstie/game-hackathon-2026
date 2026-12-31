@@ -79,7 +79,7 @@ function makePaint() {
     uniforms: fog,
     vertexShader:
       "varying vec2 u; varying vec3 c, seenAt; void main(){ u=uv*2.-1.; c=instanceColor; seenAt=(modelViewMatrix*instanceMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*vec4(seenAt,1.); }",
-    fragmentShader: `varying vec2 u; varying vec3 c, seenAt; ${FOG} void main(){ float d=1.-smoothstep(.2,1.,length(u)); gl_FragColor=vec4(c,d*d*.55*(thick>0.?sqrt(through(seenAt,fogHere())):1.));
+    fragmentShader: `varying vec2 u; varying vec3 c, seenAt; ${FOG} void main(){ float d=1.-smoothstep(.2,1.,length(u)); gl_FragColor=vec4(c,d*d*.55*sqrt(clearTo(seenAt)));
       #include <colorspace_fragment>
     }`,
   });

@@ -110,9 +110,9 @@ export class World {
     return this.ending.dawn && this.sphere.isOn ? vec().copy(SKYLIGHT.way).multiplyScalar(1e5) : SUN_AT;
   }
   /** `filters` are the places of those that have run. */
-  end(dt: number, filters: THREE.Vector3[]) {
+  end(dt: number, filters: THREE.Vector3[], song: number | null) {
     const { ending, fog, sun, sphere, planets } = this;
-    ending.update(dt, sphere.isShut);
+    ending.update(dt, sphere.isShut, song);
     if (ending.isClear) fog.thick = 0;
     fog.gloom = ending.gloom;
     const from = filters.length ? filters : planets.map(({ centre }) => centre);

@@ -36,6 +36,7 @@ float through(vec3 seen, vec4 fog){ float m=fogTo(seen)/${DEEP.toFixed(1)}; retu
 float wisps(vec3 seen, vec4 fog){ vec3 at=(toWorld*vec4(seen,1.)).xyz+vec3(1.,.3,-.6)*drift; float wisp=puff(at*.07);
   return (.05+.27*smoothstep(.30,.80,wisp))*(1.-exp(-fogTo(seen)/26.))*fog.a*thick; }
 vec4 fogHere(){ return texture2D(plate,gl_FragCoord.xy/screen); }
+float clearTo(vec3 seen){ return thick>0.?through(seen,fogHere()):1.; }
 // the light under the fog is weak and gray, and the more \`grey\` the less colour there is left
 vec3 gloomy(vec3 light, vec3 own, float grey, vec3 seen){ float dullness=thick*gloom*smoothstep(.75,1.15,distance(seen,clearing.xyz)/clearing.w);
   vec3 lit=max(light-own,0.); float y=dot(lit,vec3(.3,.59,.11)); vec3 dull=mix(lit,y*vec3(.92,.98,1.10),grey)*mix(.62,.34,grey)/(1.+1.1*y)*pow(y+.001,-.2);

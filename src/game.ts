@@ -29,7 +29,7 @@ import { Player } from "./player";
 import { entriesOf, RECIPES, type Resource, RESOURCES } from "./resources";
 import type { Screen } from "./screen";
 import { listenFrom, loadSounds, play } from "./sound";
-import { updateAmbience } from "./sound/ambience";
+import { hearEnding, updateAmbience } from "./sound/ambience";
 import { music } from "./sound/music";
 import { Ship } from "./ships/ship";
 import { Story } from "./story";
@@ -234,8 +234,10 @@ export class Game {
     world.end(
       dt,
       filters.map(({ place }) => place.position.clone().addScaledVector(place.up, TIPS)),
+      music.since,
     );
     for (const { machine } of filters) machine.drive = world.ending.drive;
+    hearEnding(world.ending.drive, world.fog.thick * world.fog.gloom);
   }
   private meet() {
     const { story, bag, buildings, player, world } = this;

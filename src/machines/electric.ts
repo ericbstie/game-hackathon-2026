@@ -2,6 +2,7 @@
 // into the ore. Every lump that leaves is a flash.
 import * as THREE from "three";
 import type { Dust } from "../effects";
+import { FOG, fog } from "../look/fog";
 import { Arcs } from "../look/arcs";
 import { LEMON } from "../look/lemon";
 import { asExtra } from "../look/paint";
@@ -32,16 +33,16 @@ export function fitElectric(model: THREE.Object3D, cube: THREE.Object3D) {
 function makeSwoosh() {
   const geometry = new THREE.RingGeometry(CLAW.r - 0.07, CLAW.r + 0.09, 72, 1).rotateX(-TAU / 4);
   const material = new THREE.ShaderMaterial({
-    uniforms: { power: { value: 0 } },
+    uniforms: { ...fog, power: { value: 0 } },
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     vertexShader:
-      "varying vec3 at; void main(){ at=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-    fragmentShader: `uniform float power; varying vec3 at; ${LEMON}
+      "varying vec3 at, seenAt; void main(){ at=position; vec4 seen=modelViewMatrix*vec4(position,1.); seenAt=seen.xyz; gl_Position=projectionMatrix*seen; }",
+    fragmentShader: `uniform float power; varying vec3 at, seenAt; ${LEMON} ${FOG}
       void main(){ float behind=fract((${CLAW.turn}-atan(at.x,at.z))/${(TAU / CLAWS).toFixed(5)}), r=(length(at.xz)-${CLAW.r.toFixed(3)})/.08;
-        float a=pow(1.-behind,1.8)*smoothstep(1.,.2,abs(r)+.6*behind)*power; gl_FragColor=vec4(lemon(.25+.75*a)*a,1.);
+        float a=pow(1.-behind,1.8)*smoothstep(1.,.2,abs(r)+.6*behind)*power; gl_FragColor=vec4(lemon(.25+.75*a)*a*clearTo(seenAt),1.);
         #include <colorspace_fragment>
       }`,
   });

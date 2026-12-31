@@ -18,7 +18,7 @@ const PLANETS = [
   { name: "tempest", centre: vec(-711, 939, -933), rocks: { hasStorm: true } },
 ];
 /** You can put something in orbit from this far off, in metres. */
-const REACH = 120;
+export const REACH = 120;
 
 /** how brightly the place to go to next glows through the fog, and one where you have been */
 const GLOW = { next: 1, visited: 0.2 };

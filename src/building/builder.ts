@@ -15,7 +15,7 @@ import type { Story } from "../story";
 import { ORBIT } from "../world/orbit";
 import type { Place, Planet, Spot } from "../world/planet";
 import { SUN_AT } from "../world/sun";
-import type { World } from "../world/world";
+import { REACH, type World } from "../world/world";
 import type { Building } from "./building";
 import type { Buildings, Seat } from "./buildings";
 import { Circle } from "./circle";
@@ -476,9 +476,10 @@ export class Builder {
     const { ray } = this.caster;
     const toSun = vec().subVectors(SUN_AT, ray.origin);
     const far = toSun.length();
-    if (toSun.dot(ray.direction) < 0 && far > ORBIT.far) return { problem: "Aim at the sun" };
     const place = this.world.orbitAt(ray, structure.near);
-    if (!place) return { problem: far < ORBIT.far ? "Too close to the sun, move back" : "Fly closer to the sun" };
+    if (far > ORBIT.far && (!place || toSun.dot(ray.direction) < 0))
+      return { problem: far > ORBIT.far + REACH ? "Fly closer to the sun" : "Aim at the sun" };
+    if (!place) return { problem: "Too close to the sun, move back" };
     const isClose = place.position.distanceTo(this.camera.position) < structure.near * 0.8;
     return {
       place,

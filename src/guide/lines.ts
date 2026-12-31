@@ -181,7 +181,6 @@ export const LINES: Line[] = [
     follows: true,
     isDone: ({ story }) => story.met.has("obsidian"),
     about: (game) => [near(game, "volcano", "mixer"), near(game, "volcano", ...DRILLS), all(game, "extractor")],
-    tool: "pipe",
   },
   {
     words: "Press [E] at a mixing chamber and put in dense ore and obsidian",

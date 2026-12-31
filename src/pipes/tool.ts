@@ -9,7 +9,7 @@ import { isTank } from "../machines/machine";
 import { sum } from "../resources";
 import type { Planet } from "../world/planet";
 import { along, type Line, lineThrough } from "./line";
-import { isFree, isNode, type Joint, joins, type Node } from "./network";
+import { isFree, isNode, type Joint, joins, type Network, type Node, type Run } from "./network";
 import type { Pipes } from "./pipes";
 import { Rings } from "./rings";
 import { type Problem, PROBLEMS, findWay, type Way } from "./route";
@@ -24,6 +24,8 @@ const FAR = 22;
 const OVERHANG = 2;
 /** seconds until it looks for the best rings between two machines again */
 const AGAIN = 0.5;
+/** how much further beside a machine that stands out you can aim */
+const EASIER = 1.4;
 /** how much each click of the scroll wheel turns the end */
 export const TURN = Math.PI / 12;
 
@@ -180,7 +182,7 @@ export class PipeTool {
     const away = vec();
     let best: Joint | null = null;
     let score = 1;
-    const building = from && isNode(from) ? from.building : undefined;
+    const building = ownerOf(from);
     for (const node of this.pipes.network.nodes) {
       if (node.kind === "tee" || !isFree(node) || node === from || (building && node.building === building)) continue;
       const ahead = away.subVectors(node.at, ray.origin).dot(ray.direction);
@@ -233,7 +235,7 @@ export class PipeTool {
         middle.copy(its.place.position).addScaledVector(its.place.up, height * scale);
         const off = ray.distanceToPoint(middle);
         const ahead = middle.sub(ray.origin).dot(ray.direction);
-        if (ahead < 0 || ahead > near || off > girth * scale) continue;
+        if (ahead < 0 || ahead > near || off > girth * scale * (this.lead.includes(its) ? EASIER : 1)) continue;
         near = ahead;
         building = its;
       }
@@ -244,19 +246,27 @@ export class PipeTool {
     const at = from?.at ?? ray.origin;
     return its
       .filter((node) => isFree(node) && goes(node.role))
-      .filter((node) => !from || (node.building !== (from as Node).building && !areOutputs(from, node)))
+      .filter((node) => !from || (node.building !== ownerOf(from) && (!!looseOf(from) || !areOutputs(from, node))))
       .sort((a, b) => a.at.distanceTo(at) - b.at.distanceTo(at));
   }
   /** The shortest pipe from any ring of the machine that it starts at to any ring of the one that is pointed at. Aiming at a
-   * machine is enough. */
+   * machine is enough. It takes the place of a loose piece that can't get there. */
   private between(ray: THREE.Ray, start: Start, hit: Joint) {
     const { best, time } = this;
     if (best?.start === start && best.hit === hit && time - best.since < AGAIN) return best.pair;
     const { network } = this.pipes;
-    const building = isNode(start) ? start.building : undefined;
-    const starts = building ? this.ringsOf(building).filter(isFree) : [start];
+    const building = ownerOf(start);
+    const loose = looseOf(start);
+    const starts = building ? this.ringsOf(building).filter((ring) => isFree(ring) || ring === loose?.port) : [start];
+    const others = loose
+      ? { ...network, runs: new Set([...network.runs].filter((run) => run !== loose.run)) }
+      : network;
     const pairs = starts.flatMap((from) =>
-      this.ofMachine(ray, from).map((end) => ({ start: from, end, way: findWay(from, end, start.planet, network) })),
+      this.ofMachine(ray, from).map((end) => ({
+        start: from,
+        end,
+        way: findWay(from, end, start.planet, others as Network),
+      })),
     );
     const [pair = null] = pairs.filter(({ way }) => !way.problem).sort((a, b) => a.way.line.length - b.way.line.length);
     this.best = { start, hit, since: time, pair };
@@ -335,6 +345,8 @@ export class PipeTool {
       play("join");
       return true;
     }
+    const loose = looseOf(start);
+    if (begin !== start && loose) this.pipes.remove(loose.run);
     const laid = this.pipes.lay(begin!, end, way!.line);
     // from an open end you carry on with the next piece
     this.start = isNode(end) || end.on ? null : laid;
@@ -378,6 +390,15 @@ export class PipeTool {
   }
 }
 
+/** The piece of pipe that ends here and only goes to a machine, and where it joins that. */
+function looseOf(joint: Joint | null) {
+  if (!joint || !isNode(joint) || joint.kind !== "end" || joint.links.length !== 1) return;
+  const [run] = joint.links as [Run];
+  const port = run.a === joint ? run.b : run.a;
+  return run.stops.length === 2 && port.building ? { run, port } : undefined;
+}
+const ownerOf = (joint: Joint | null) =>
+  joint && isNode(joint) ? (joint.building ?? looseOf(joint)?.port.building) : undefined;
 /** Of a ring, or of the only kind of rings that a loose pipe is joined to. */
 function roleOf(joint: Joint | null): Role | undefined {
   if (!joint) return;

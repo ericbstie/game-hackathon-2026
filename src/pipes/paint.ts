@@ -8,14 +8,14 @@ import { kit, RADIUS, Shape } from "./shape";
 import type { Spout } from "../building/structures";
 
 /** How many lumps can show in one pipe at a time. */
-export const LUMPS = 16;
+export const LUMPS = 40;
 /** Long enough that no pipe is still growing. */
 export const GROWN = 1e6;
 
 const SWELL = /* glsl */ `
-  attribute vec4 core, run; uniform vec2 lumps[${LUMPS}]; uniform vec3 tones[${LUMPS}]; uniform float grow; varying vec4 vGlow; float slope, born;
+  attribute vec4 core, run; uniform vec2 lumps[${LUMPS}]; uniform vec3 tones[${LUMPS}]; uniform int count; uniform float grow; varying vec4 vGlow; float slope, born;
   vec3 swollen(){ float s=0.; slope=0.; vGlow=vec4(0.);
-    for(int i=0;i<${LUMPS};i++){ float d=(run.w-lumps[i].x)/.82, g=lumps[i].y*exp(-d*d); s+=g; slope-=2.44*d*g; vGlow+=vec4(tones[i],1.)*g; }
+    for(int i=0;i<${LUMPS};i++){ if(i>=count) break; float d=(run.w-lumps[i].x)/.82, g=lumps[i].y*exp(-d*d); s+=g; slope-=2.44*d*g; vGlow+=vec4(tones[i],1.)*g; }
     s=min(s,1.4)*core.w; slope*=.17*core.w; vGlow*=core.w; float b=clamp((grow-run.w)/1.9,0.,1.); born=step(.0001,b);
     return position+core.xyz*(s*.34-exp(-6.5*b)*cos(10.*b)*step(b,.999)); }`;
 
@@ -59,10 +59,10 @@ export class LivePipe {
   private readonly lumps = Array.from({ length: LUMPS }, () => new THREE.Vector2());
   private readonly tones = Array.from({ length: LUMPS }, () => new THREE.Color());
   private readonly grow = { value: GROWN };
-  private count = 0;
+  private readonly count = { value: 0 };
 
   constructor(geometry: THREE.BufferGeometry) {
-    const uniforms = { lumps: { value: this.lumps }, tones: { value: this.tones }, grow: this.grow };
+    const uniforms = { lumps: { value: this.lumps }, tones: { value: this.tones }, count: this.count, grow: this.grow };
     this.mesh = inked(
       geometry,
       living(paintMaterial(kit), uniforms, false),
@@ -78,14 +78,14 @@ export class LivePipe {
     this.grow.value = metres;
   }
   clear() {
-    for (const lump of this.lumps) lump.set(0, 0);
-    this.count = 0;
+    this.count.value = 0;
   }
   /** Shows something `at` metres along it. */
   show(at: number, size: number, colour: THREE.Color) {
-    if (this.count >= LUMPS) return;
-    this.tones[this.count]!.copy(colour);
-    this.lumps[this.count++]!.set(at, size);
+    const { count } = this;
+    if (count.value >= LUMPS) return;
+    this.tones[count.value]!.copy(colour);
+    this.lumps[count.value++]!.set(at, size);
   }
 }
 

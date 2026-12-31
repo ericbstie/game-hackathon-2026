@@ -6,6 +6,7 @@ import type { Dust } from "../effects";
 import { asExtra } from "../look/paint";
 import { ease, smoothstep, vec } from "../math";
 import { LIGHTS, type Resource } from "../resources";
+import { hum } from "../sound";
 import { FULL, type Machine, TAKES } from "./machine";
 
 // the string of holes along the cutting edge of each blade, as modelled in art/models/filter.py
@@ -126,6 +127,7 @@ export class Filter implements Machine {
     for (const pulse of this.pulses) pulse.up += dt / 1.25;
     if (this.pulses[0] && this.pulses[0].up > 1.25) this.breathe(1, this.pulses.shift()!.colour);
     this.breath += dt * this.level;
+    hum("filter", this.model.position, this.level, 60);
     if (this.breath > 0.9) {
       this.breath = 0;
       this.breathe(0.6);

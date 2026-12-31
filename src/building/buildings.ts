@@ -212,6 +212,7 @@ function sourceOf(building: Building): Source | undefined {
   const draw = () => {
     const { machine } = building;
     if (machine instanceof Engine || machine instanceof Harvester) machine.stroke();
+    if (machine instanceof Harvester) playAt("zap", building.place.position);
   };
   return gives && { offers: () => (isWired && !building.rod ? [] : [gives]), every, draw };
 }

@@ -133,7 +133,7 @@ export class Station implements Machine {
     if (!this.isDocked) this.arm.slide(reached);
     if (reached === 1 && !this.isDocked) {
       this.isDocked = true;
-      playAt("join", this.at(ARM.to));
+      playAt("dock", this.at(ARM.to));
       this.hold.shake(0.5);
     }
     this.load(dt);

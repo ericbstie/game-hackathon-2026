@@ -6,6 +6,7 @@ import { HEXAGONS } from "../balance";
 import { clamp, ease, TAU, vec, type XYZ, Y } from "../math";
 import { COLOURS, type Resource } from "../resources";
 import { play, playAt } from "../sound";
+import { music } from "../sound/music";
 import type { Frame, Hitbox } from "../world/hitbox";
 import type { DysonSphere } from "../world/sphere";
 import { addArm, addWindows, Arm, CARRIER, CARRIER_HITBOXES, Engines, HOLD, PORT, type Reach, ROOM } from "./carrier";
@@ -244,6 +245,7 @@ export class SolarStation implements Machine {
   pull() {
     if (!this.canPull) return;
     this.pulled = 0;
+    void music.finish();
     this.sphere.onShut = (share) => this.hearShut(share);
   }
 
@@ -319,7 +321,7 @@ export class SolarStation implements Machine {
     this.isDocked = true;
     this.harden(PARKED_HITBOXES);
     this.hold.shake(0.5);
-    playAt("join", carrier.getWorldPosition(vec()));
+    playAt("dock", carrier.getWorldPosition(vec()));
   }
 
   /** Lumps go from the carrier through the arm for as long as the sphere grows. The first one wakes the projector. */

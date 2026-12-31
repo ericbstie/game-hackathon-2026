@@ -8,7 +8,7 @@ import { GLINT, wetMaterial } from "../look/wet";
 import { clamp, ease, lerp, TAU, vec } from "../math";
 import { enliven, type LivePipe } from "../pipes/paint";
 import { COLOURS, nameOf, noCounts, type Resource } from "../resources";
-import { playAt } from "../sound";
+import { hum, playAt } from "../sound";
 import { Layers } from "./layers";
 import type { Tank } from "./machine";
 import { isIngredient, Vat } from "./vat";
@@ -333,6 +333,7 @@ export class Mixer implements Tank {
     const { making: recipe } = this;
     if (recipe) made.value.copy(COLOURS[recipe.makes]);
     mixing.value += ((recipe ? 1 : 0) - mixing.value) * ease(recipe ? 6 : 2.5, dt);
+    hum("mixer", this.body.getWorldPosition(vec()), mixing.value, 30);
     if (!this.vat.mix(dt)) return;
     this.shake(0.5);
     playAt("gulp", this.body.getWorldPosition(vec()), 0.6);

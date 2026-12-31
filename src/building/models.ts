@@ -23,11 +23,13 @@ export interface StructureModel {
   second?: THREE.Object3D;
 }
 
+const STAND_INS: Partial<Record<Id, string>> = { harvester: "turbine", electricdrill: "fastdrill" };
+
 /** The painted model of a structure with its moving part, its pipe entries and what you see behind its glass. */
 export async function loadStructure({ id, moving, spouts, scale }: Structure): Promise<StructureModel> {
-  // the model designer makes these two
+  // the model designer makes these
   const [{ model, solid }, part] = await Promise.all([
-    loadModel(id === "harvester" ? "turbine" : id),
+    loadModel(STAND_INS[id] ?? id),
     moving && loadModel(moving.model),
   ]);
   const second = id === "harvester" ? standInCoil() : undefined;
@@ -44,7 +46,7 @@ export async function loadStructure({ id, moving, spouts, scale }: Structure): P
     Object.assign(mesh.userData, { length, inlet: spout.inlet });
     model.add(mesh);
   }
-  if (id === "fastdrill") fitEngine(model, (await loadModel("cap")).model);
+  if (id === "fastdrill" || id === "electricdrill") fitEngine(model, (await loadModel("cap")).model);
   if (id === "mixer") fitMixer(model);
   if (id === "store") fitStore(model);
   if (id === "teleporter") fitTeleporter(model, (await loadModel("halo")).model);

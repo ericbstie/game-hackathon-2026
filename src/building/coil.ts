@@ -9,7 +9,7 @@ import type { Building } from "./building";
 import type { Buildings } from "./buildings";
 
 /** the longest wire there is, in metres, and where on the first part it starts to count */
-const WIRE = 12;
+const WIRE = 20;
 const HIGH = 3;
 /** how far beside a rod you can aim, in metres */
 const BESIDE = 2.6;

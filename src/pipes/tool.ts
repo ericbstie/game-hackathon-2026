@@ -136,7 +136,7 @@ export class PipeTool {
     let way = findWay(start, end!, planet, network);
     if (areOutputs(start, end!)) way.problem = "outputs";
     let begin = start;
-    const other = way.problem && hit && !hit.on && this.between(ray, start, hit);
+    const other = (way.problem || areInputs(start, end!)) && hit && !hit.on && this.between(ray, start, hit);
     if (other) {
       begin = other.start;
       hit = end = other.end;
@@ -183,10 +183,13 @@ export class PipeTool {
     let best: Joint | null = null;
     let score = 1;
     const building = ownerOf(from);
+    // what is behind the machine that you point at doesn't count
+    const front = this.machineAt(ray);
+    const far = front?.isHit ? front.ahead + front.building.structure.girth * front.building.structure.scale : Infinity;
     for (const node of this.pipes.network.nodes) {
       if (node.kind === "tee" || !isFree(node) || node === from || (building && node.building === building)) continue;
       const ahead = away.subVectors(node.at, ray.origin).dot(ray.direction);
-      if (ahead < 0 || away.length() > 46) continue;
+      if (ahead < 0 || away.length() > 46 || (ahead > far && node.building !== front?.building)) continue;
       const near = ray.distanceToPoint(node.at) / (1.15 + ahead * 0.055) + (node.out.dot(away) > 0 ? 0.3 : 0);
       const isEarly =
         !from && node.role === "out" && node.building && isUnused(node.building, this.ringsOf(node.building));
@@ -211,7 +214,7 @@ export class PipeTool {
         if (run.stops.some((stop) => Math.abs(stop.s - s) < 2)) continue;
         const { at, way, up } = along(line, s);
         const ahead = away.subVectors(at, ray.origin).dot(ray.direction);
-        if (ahead < 0 || ahead > 34) continue;
+        if (ahead < 0 || ahead > Math.min(34, far)) continue;
         const off = distanceToStretch(ray, at, way.clone().multiplyScalar(size / 2)) / (0.85 + ahead * 0.02);
         if (off >= score) continue;
         score = off;
@@ -223,26 +226,38 @@ export class PipeTool {
   private ringsOf(building: Building) {
     return [...this.pipes.network.nodes].filter((node) => node.building === building && node.kind === "port");
   }
-  /** The free rings of the machine that is pointed at, the best one first. */
-  private ofMachine(ray: THREE.Ray, from: Joint | null) {
-    let building: Building | undefined;
-    let near = 34;
+  private ringsOfOwner(joint: Joint) {
+    const building = ownerOf(joint);
+    return building ? this.ringsOf(building) : [];
+  }
+  /** The machine that is pointed at, and how far off it is. `isHit` when it isn't just beside where you point. */
+  private machineAt(ray: THREE.Ray) {
+    let best: { building: Building; ahead: number; isHit: boolean } | undefined;
     const middle = vec();
-    for (const its of new Set([...this.pipes.network.nodes].map((node) => node.building))) {
-      if (!its) continue;
-      const { heights, girth, scale } = its.structure;
+    for (const building of new Set([...this.pipes.network.nodes].map((node) => node.building))) {
+      if (!building) continue;
+      const { place, structure } = building;
+      const { heights, girth, scale } = structure;
       for (const height of heights) {
-        middle.copy(its.place.position).addScaledVector(its.place.up, height * scale);
-        const off = ray.distanceToPoint(middle);
+        middle.copy(place.position).addScaledVector(place.up, height * scale);
+        const off = ray.distanceToPoint(middle) / (girth * scale);
         const ahead = middle.sub(ray.origin).dot(ray.direction);
-        if (ahead < 0 || ahead > near || off > girth * scale * (this.lead.includes(its) ? EASIER : 1)) continue;
-        near = ahead;
-        building = its;
+        if (ahead < 0 || ahead > 34 || off > (this.lead.includes(building) ? EASIER : 1)) continue;
+        const isHit = off <= 1;
+        // one that you really point at goes before one that you nearly do
+        if (best && (best.isHit === isHit ? best.ahead < ahead : best.isHit)) continue;
+        best = { building, ahead, isHit };
       }
     }
+    return best;
+  }
+  /** The free rings of the machine that is pointed at, the best one first. */
+  private ofMachine(ray: THREE.Ray, from: Joint | null) {
+    const building = this.machineAt(ray)?.building;
     const its = building ? this.ringsOf(building) : [];
-    const isIn = from ? roleOf(from) === "in" : !(building && isUnused(building, its));
-    const goes = (role: Node["role"]) => (isIn ? role !== "in" : role !== "out");
+    const isIn = from ? roleOf(from) === "in" : its.some(({ role }) => role !== "in") && !isUnused(building!, its);
+    const goesOut = !!from && this.ringsOfOwner(from).some(({ role }) => role === "out");
+    const goes = (role: Node["role"]) => (isIn ? role !== "in" || goesOut : role !== "out");
     const at = from?.at ?? ray.origin;
     return its
       .filter((node) => isFree(node) && goes(node.role))
@@ -268,7 +283,9 @@ export class PipeTool {
         way: findWay(from, end, start.planet, others as Network),
       })),
     );
-    const [pair = null] = pairs.filter(({ way }) => !way.problem).sort((a, b) => a.way.line.length - b.way.line.length);
+    const [pair = null] = pairs
+      .filter(({ start, end, way }) => !way.problem && !areOutputs(start, end) && !areInputs(start, end))
+      .sort((a, b) => a.way.line.length - b.way.line.length);
     this.best = { start, hit, since: time, pair };
     return pair;
   }
@@ -428,6 +445,7 @@ const areOutputs = (a: Joint, b: Joint) => {
   const roles = [roleOf(a), roleOf(b)];
   return roles.includes("out") && !roles.includes("in") && !roles.includes(undefined);
 };
+const areInputs = (a: Joint, b: Joint) => roleOf(a) === "in" && roleOf(b) === "in";
 /** Picks the side of a pipe that a branch leaves from. */
 function branch(tee: Joint, toward: THREE.Vector3) {
   const side = vec().crossVectors(tee.up, tee.on!.way).normalize();

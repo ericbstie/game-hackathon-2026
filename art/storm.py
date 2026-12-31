@@ -17,17 +17,17 @@ from planets.tempest import BOLTS, HIGH, RADIUS
 """Of every bolt: which cloud it comes from, how large that is, how far it is turned, how high it hangs, how thick the bolt
 is, and what makes it different from the others."""
 STORMS = [
-    ("tower", 1.0, 200, 43, 1.7, 21),
-    ("anvil", 1.0, 40, 24, 1.0, 12),
-    ("heap", 1.15, 250, 27, 1.0, 13),
-    ("heap", 0.85, 100, 21, 0.9, 14),
-    ("anvil", 1.2, 160, 31, 1.15, 15),
-    ("heap", 1.0, 10, 23, 0.9, 16),
-    ("anvil", 0.9, 300, 25, 1.0, 17),
+    ("tower", 1.0, 200, 43, 0.42, 21),
+    ("anvil", 1.0, 40, 24, 0.26, 12),
+    ("heap", 1.15, 250, 27, 0.26, 13),
+    ("heap", 0.85, 100, 21, 0.22, 14),
+    ("anvil", 1.2, 160, 31, 0.28, 15),
+    ("heap", 1.0, 10, 23, 0.22, 16),
+    ("anvil", 0.9, 300, 25, 0.26, 17),
 ]
 WIDE = dict(tower=34, anvil=21, heap=17)
-"""What a coil fits around: six sides, 1.7 m thick, this long."""
-ROD, LONG = 0.85, 3.4
+"""What a coil fits around: half as thick as it is, and how long."""
+ROD, LONG = 0.22, 2.4
 
 
 def turn(way):
@@ -70,17 +70,21 @@ class Bolt:
         at = np.array([foot[0], -0.6, foot[1]])
         around = random.uniform(0, 6.3)
         for i in range(count):
-            wide = 0.55 if i else 0.1
+            wide = 1.3 if i else 0.1
             to = (
                 np.array([foot[0], start, foot[1]])
                 if i == 0
-                else at + (np.cos(around) * wide, 0.95, np.sin(around) * wide)
+                else at + (np.cos(around) * wide, 0.75, np.sin(around) * wide)
             )
-            self.add([at, to], [ROD * 1.25 if i == 0 else ROD, ROD])
+            self.add([at, to], [ROD * 1.3 if i == 0 else ROD, ROD])
             around += 2.4 + random.normal() * 0.3
-            way = unit(np.array([lean[0] + 0.20 * np.cos(around), 1, lean[1] + 0.20 * np.sin(around)]))
+            way = unit(np.array([lean[0] + 0.42 * np.cos(around), 1, lean[1] + 0.42 * np.sin(around)]))
             at = to + way * LONG
             self.add([to, at], [ROD, ROD], slot=True)
+            if at[1] > 5:  # a fork that went nowhere
+                off = around + random.uniform(1.5, 4.5)
+                end = at + np.array([np.cos(off), random.uniform(-0.5, 0.3), np.sin(off)]) * random.uniform(2.5, 4.5)
+                self.add(*self.jagged(at, end, ROD * 0.5, 0.03, 4, 0.5))
         return at
 
     def roots(self, foot, count, far):
@@ -91,40 +95,39 @@ class Bolt:
             reach = np.linspace(0.3, far * random.uniform(0.7, 1.1), 6)
             around = around + np.cumsum(random.normal(size=6) * 0.17)
             points = [
-                self.on_ground(foot[0] + np.cos(a) * q, foot[1] + np.sin(a) * q, 0.04 + max(0, 1.7 - q) * 0.75)
+                self.on_ground(foot[0] + np.cos(a) * q, foot[1] + np.sin(a) * q, 0.02 + max(0, 0.7 - q) * 0.6)
                 for a, q in zip(around, reach)
             ]
-            thick = np.linspace(0.62, 0.09, 6)
-            thick[2:] = np.minimum(thick[2:], 0.24)
+            thick = np.linspace(0.13, 0.03, 6)
             self.add(points, thick)
             x, _, z = points[3]
             aside = around[3] + random.choice([-1, 1]) * 0.8
             q = random.uniform(1.5, 3)
-            self.add([points[3], self.on_ground(x + np.cos(aside) * q, z + np.sin(aside) * q, 0.03)], [0.13, 0.05])
+            self.add([points[3], self.on_ground(x + np.cos(aside) * q, z + np.sin(aside) * q, 0.03)], [0.07, 0.03])
 
     def crown(self, start, high, wide, thick, start_thick):
         """From there up into the cloud, with branches that fork again."""
         random = self.random
         top = np.array([random.normal() * wide * 0.05, high + 5, random.normal() * wide * 0.05])
-        count = max(4, round((high - start[1]) / 4.5))
-        trunk, radii = self.jagged(start, top, start_thick, thick * 0.6, count, 0.34)
+        count = max(5, round((high - start[1]) / 2.4))
+        trunk, radii = self.jagged(start, top, start_thick, thick * 0.6, count, 0.42)
         radii[1:] = np.maximum(radii[1:], thick * np.linspace(0.95, 0.6, count))
         self.add(trunk, radii)
         for i in range(1, count):
-            for _ in range(3 if i > 1 else 2):
+            for _ in range(2):
                 around, reach = random.uniform(0, 6.3), wide * random.uniform(0.3, 0.75)
                 up = min(trunk[i][1] + random.uniform(0.5, 1.0) * (high - trunk[i][1]) + 4, high + 4)
                 if random.random() < 0.25:  # one that never got there
                     up, reach = trunk[i][1] + random.uniform(-0.05, 0.3) * (high - trunk[i][1]), reach * 0.7
                 end = trunk[i] * (1, 0, 1) + (np.cos(around) * reach, up, np.sin(around) * reach)
-                branch, size = self.jagged(trunk[i], end, radii[i] * 0.55, radii[i] * 0.16, 5, 0.42)
+                branch, size = self.jagged(trunk[i], end, radii[i] * 0.6, radii[i] * 0.2, 6, 0.46)
                 self.add(branch, size)
                 for _ in range(3):
-                    j, way = random.integers(1, 5), end - trunk[i]
+                    j, way = random.integers(1, 6), end - trunk[i]
                     far = np.linalg.norm(way)
                     to = branch[j] + unit(way / far + random.normal(size=3) * 0.7) * far * random.uniform(0.18, 0.4)
                     to[1] = max(to[1], 9)
-                    self.add(*self.jagged(branch[j], to, size[j] * 0.55, 0.05, 3, 0.5))
+                    self.add(*self.jagged(branch[j], to, size[j] * 0.6, 0.03, 3, 0.5))
 
     def across(self, start, to, thick):
         """Over to the cloud of another bolt."""
@@ -133,14 +136,14 @@ class Bolt:
         long = np.linalg.norm(a) * (1 - k) + np.linalg.norm(b) * k + 7 * np.sin(k * np.pi)
         points = unit(a * (1 - k) + b * k) * long + random.normal(size=(13, 3)) * 2.4 * np.sin(k * np.pi)
         points = (points - self.foot) @ self.turn
-        size = thick * (1 - k[:, 0]) + 0.4 * k[:, 0]
+        size = thick * (1 - k[:, 0]) + 0.2 * k[:, 0]
         self.add(points, size)
         for i in range(2, 12):
             if random.random() < 0.7:
                 end = points[i] + (unit(points[-1] - points[0]) * 0.6 + random.normal(size=3) * 0.6) * random.uniform(
                     5, 11
                 )
-                self.add(*self.jagged(points[i], end, size[i] * 0.5, 0.06, 4, 0.45))
+                self.add(*self.jagged(points[i], end, size[i] * 0.5, 0.03, 4, 0.45))
 
     def file(self):
         def row(piece):
@@ -163,21 +166,21 @@ def bolt(which):
     cloud, size, _, high, thick, _ = STORMS[which]
     out, wide = Bolt(which), WIDE[cloud] * size
     if which:
-        out.roots((0, 0), 7, 9)
+        out.roots((0, 0), 5, 8)
         out.crown(out.rods((0, 0), (0, 0), 3), high, wide, thick, ROD)
         return out
     # the largest came down in three strands, that meet high up
     for k in range(3):
         around = 0.5 + k * 2 * np.pi / 3
         foot = np.array([np.cos(around), np.sin(around)]) * 5.4
-        out.roots(foot, 5, 6)
+        out.roots(foot, 4, 6)
         end = out.rods(foot, -foot / 5.4 * 0.10, 1, 2.2)
-        out.add(*out.jagged(end, (foot[0] * 0.08, 14.5 + k, foot[1] * 0.08), ROD, 1.1, 3, 0.22))
-    out.crown(np.array([0, 14.0, 0]), high, wide, thick, 1.5)
+        out.add(*out.jagged(end, (foot[0] * 0.08, 14.5 + k, foot[1] * 0.08), ROD, 0.3, 6, 0.4))
+    out.crown(np.array([0, 14.0, 0]), high, wide, thick, 0.4)
     for other in (1, 2, 4):
         away = out.turn.T @ BOLTS[other]
         start = np.array([away[0], 0, away[2]]) / np.hypot(away[0], away[2]) * wide * 0.45 + (0, high + 5, 0)
-        out.across(start, BOLTS[other] * (RADIUS + STORMS[other][3] + 9), 0.85)
+        out.across(start, BOLTS[other] * (RADIUS + STORMS[other][3] + 9), 0.3)
     return out
 
 

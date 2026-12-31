@@ -8,6 +8,8 @@ import { loadStructure, pictureTools, type StructureModel } from "./building/mod
 import type { Tool } from "./building/hud";
 import { STRUCTURES, type Structure } from "./building/structures";
 import { Dust, Stardust } from "./effects";
+import { Guide } from "./guide/guide";
+import { Pane } from "./guide/pane";
 import { Hud } from "./hud";
 import { Inventory } from "./inventory";
 import { markForRemoval } from "./look/hologram";
@@ -29,12 +31,11 @@ import { Player } from "./player";
 import { entriesOf, RECIPES, type Resource, RESOURCES } from "./resources";
 import type { Screen } from "./screen";
 import { listenFrom, loadSounds, play } from "./sound";
-import { updateAmbience } from "./sound/ambience";
+import { hearEnding, updateAmbience } from "./sound/ambience";
 import { music } from "./sound/music";
 import { Ship } from "./ships/ship";
 import { Story } from "./story";
 import { Orbit } from "./world/orbit";
-import { SUN_AT } from "./world/sun";
 import { World } from "./world/world";
 
 /** how close by a tank opens, and how far off a building says what it is doing, in metres */
@@ -45,6 +46,8 @@ const REACH_SOLAR = 18;
 const REACH_SHIP = 13;
 /** how far beside the grip of a lever you can look, in metres */
 const LEVER = 1.2;
+/** how high above the ground the blades of a universe filter end */
+const TIPS = 19;
 /** how high above a planet you still stand on it */
 const GROUNDED = 3;
 /** while a mixer or a storage chest is open */
@@ -61,6 +64,7 @@ export class Game {
   private readonly stardust: Stardust;
   private readonly hud = new Hud();
   private readonly overlay: Overlay;
+  private readonly guide: Guide;
   private time = 0;
 
   private constructor(
@@ -74,7 +78,9 @@ export class Game {
     models: Map<Structure, StructureModel>,
     tools: Record<Tool, string>,
     parent: HTMLElement,
+    pane: Pane,
   ) {
+    this.guide = new Guide(scene, pane, hand);
     this.dust = new Dust(scene);
     this.stardust = new Stardust(scene);
     this.buildings = new Buildings(scene, this.dust, models, world);
@@ -95,14 +101,16 @@ export class Game {
     this.meet();
     this.story.fresh.clear();
     this.story.onOffer = () => play("offer");
+    this.builder.setTool("build");
     this.warmUp(models);
     world.fog.thick = 1;
   }
   static async load(screen: Screen, parent: HTMLElement) {
     const scene = new THREE.Scene();
-    const [world, hand] = await Promise.all([
+    const [world, hand, pane] = await Promise.all([
       World.load(scene),
       Hand.load(),
+      Pane.load(),
       loadPictures(),
       loadPipeKit(),
       loadSounds(),
@@ -126,7 +134,7 @@ export class Game {
       world.planets,
     );
     const inventory = new Inventory(parent, RESOURCES.filter(canGet), story.met, bag);
-    return new Game(screen, scene, world, inventory, bag, story, hand, models, await pictureTools(), parent);
+    return new Game(screen, scene, world, inventory, bag, story, hand, models, await pictureTools(), parent, pane);
   }
 
   get camera() {
@@ -185,6 +193,7 @@ export class Game {
     this.world.guide(this.story.next, this.story.visited, camera.position, dt);
     this.world.update(this.time, camera.position);
     this.world.sphere.update(dt, camera.position);
+    this.end(dt);
     const tank = this.tankInReach();
     builder.key = this.inventory.isOpen
       ? ""
@@ -206,23 +215,39 @@ export class Game {
     else this.overlay.update(builder.change, null);
     this.stardust.update(camera.position, player.velocity, player.high, isStill);
     this.dust.update(dt);
-    if (this.isPlaying) this.hud.update(this);
+    if (this.isPlaying) {
+      this.hud.update(this);
+      this.guide.update(dt, this, isStill);
+    }
     updateAmbience(dt, player, this.world.sphere, this.isPlaying);
     music.update(this.isPlaying ? dt : 0, this.world.sphere);
   }
   draw() {
     const { renderer } = this.screen;
-    const { sphere, planets } = this.world;
+    const { planets } = this.world;
     updateInk(this.time, this.camera, innerHeight);
-    lightFrom(SUN_AT, this.camera);
-    const day = letIn((point) => sphere.sunAt(point), planets, this.camera);
-    this.scene.backgroundIntensity = lerp(NIGHT_SKY, 1, day);
+    lightFrom(this.world.lightAt, this.camera);
+    const day = letIn((point) => this.world.dayAt(point), planets, this.camera);
+    this.scene.backgroundIntensity = lerp(NIGHT_SKY, 1, day) * (1 + 0.45 * this.world.ending.swell);
     this.world.drawFog(renderer, this.camera, this.time, day);
     renderer.render(this.scene, this.camera);
     lightFrom(null, this.camera);
     this.hand.render(renderer);
   }
 
+  private end(dt: number) {
+    const { world, buildings } = this;
+    const filters = buildings.all.flatMap(({ machine, place }) =>
+      machine instanceof Filter && machine.eaten ? [{ machine, place }] : [],
+    );
+    world.end(
+      dt,
+      filters.map(({ place }) => place.position.clone().addScaledVector(place.up, TIPS)),
+      music.since,
+    );
+    for (const { machine } of filters) machine.drive = world.ending.drive;
+    hearEnding(world.ending.drive, world.fog.thick * world.fog.gloom);
+  }
   private meet() {
     const { story, bag, buildings, player, world } = this;
     story.update(bag, buildings, player.high < GROUNDED ? world.nearest(player.position) : undefined);

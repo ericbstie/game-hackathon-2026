@@ -218,7 +218,8 @@ export class SolarStation implements Tank {
       out: OUT.map(at),
       aside: at(OUT[1]!),
       arm: new Arm(model, ARM, SCALE),
-      accepts: (resource, coming) => this.wants(resource, coming) === TAKES,
+      takes: (resource) => !!HEXAGON[resource],
+      accepts: (resource) => this.wants(resource) === TAKES,
       take: (resource) => this.take(resource),
       harden: (isThere) => this.park(isThere ? PARKED_HITBOXES : []),
     });
@@ -239,8 +240,9 @@ export class SolarStation implements Tank {
     const wanted = (CELLS.length - this.made) * (HEXAGON[resource] ?? 0);
     return Math.max(0, wanted - this.counts[resource] - coming.filter((other) => other === resource).length);
   }
-  wants(resource: Resource, coming: Resource[]) {
-    return this.roomFor(resource, coming) ? TAKES : FULL;
+  /** A ship can always get rid of what the sphere is made of, or one with too much of it would lie here forever. */
+  wants(resource: Resource) {
+    return HEXAGON[resource] ? TAKES : FULL;
   }
   take(resource: Resource) {
     this.eaten++;

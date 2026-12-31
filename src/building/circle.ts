@@ -86,6 +86,8 @@ export class Circle {
   private hovered = -1;
   /** how much was in the bag when it was last drawn */
   private had = 0;
+  /** what the guide wants you to take */
+  private wanted: Id | undefined;
   private x = 0;
   private y = 0;
 
@@ -236,6 +238,12 @@ export class Circle {
     this.svg.animate([ENTRANCES[how], {}], { duration: 160, easing: "cubic-bezier(0.3, 1.6, 0.5, 1)" });
     play(how === "back" ? "close" : "open");
   }
+  /** Lights up where you find this. */
+  lead(wanted: Id | undefined) {
+    if (wanted === this.wanted) return;
+    this.wanted = wanted;
+    this.show();
+  }
   close() {
     this.element.hidden = true;
     this.group = undefined;
@@ -282,6 +290,10 @@ export class Circle {
       segment.classList.toggle("on", i === this.hovered);
       segment.classList.toggle("spent", inside.every(isSpent));
       segment.classList.toggle("short", inside.length === 1 && inside.every(isShort));
+      segment.classList.toggle(
+        "wanted",
+        inside.some(({ id }) => id === this.wanted),
+      );
       segment.classList.toggle(
         "fresh",
         inside.some(({ id }) => fresh.has(id)),

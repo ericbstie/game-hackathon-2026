@@ -37,6 +37,8 @@ export const FILTERING = 12;
 /** How many lumps a mixing chamber holds. It is this much so that you don't have to come back all the time when you fill it by
  * hand: half of it in dense ore makes 20 coils. */
 export const MIXER_ROOM = 160;
+/** how many lumps a ship holds: about five trips fill the Dyson sphere */
+export const SHIP_ROOM = 240;
 /** what one hexagon of the Dyson sphere is made of */
 export const HEXAGON: Some = { coil: 1, dense: 2 };
 /** how many of them are added each second, when there is enough */

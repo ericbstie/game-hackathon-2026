@@ -111,6 +111,21 @@
     opacity: 0.6;
   }
 }
+/* what the guide is about */
+.circle .wanted .glow {
+  --glow: #7ff3ec;
+  fill: #7ff3ec;
+  mix-blend-mode: normal;
+  animation: wanted-part 1.1s ease-in-out infinite alternate;
+}
+@keyframes wanted-part {
+  from {
+    opacity: 0.12;
+  }
+  to {
+    opacity: 0.42;
+  }
+}
 .circle .spent .thing {
   opacity: 0.55;
 }

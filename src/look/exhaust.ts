@@ -1,6 +1,7 @@
 // What comes out of the engines of a ship: fire, a glow that you still see from another planet, and a trail that hangs in space.
 import * as THREE from "three";
 import { TAU, vec, type XYZ } from "../math";
+import { FOG, fog } from "./fog";
 import { asExtra, FIRE, NOISE } from "./paint";
 
 /** as a layer of light with some cover of its own */
@@ -16,7 +17,7 @@ const LIGHT = {
 const FLAME = new THREE.CylinderGeometry(0.02, 0.2, 1, 14, 16, true).rotateX(-TAU / 4).translate(0, 0, -0.5);
 /** Fire out of a nozzle that is 0.2 wide, towards -z, and as long as `push`, from 0 to 1, makes it. */
 export class Flames {
-  private readonly uniforms = { time: { value: Math.random() * 9 }, push: { value: 0 } };
+  private readonly uniforms = { ...fog, time: { value: Math.random() * 9 }, push: { value: 0 } };
   private readonly meshes: THREE.Mesh[];
 
   constructor(ship: THREE.Object3D, nozzles: { at: XYZ; turn?: THREE.Quaternion; wide?: number; long?: number }[]) {
@@ -28,12 +29,12 @@ export class Flames {
           vec3 p=vec3(position.xy*(1.+.7*sin(k*3.1416)*push+.5*wild*k)+wild*.12*k,position.z*(.35+1.9*push)*(1.+.12*sin(time*31.)+.12*sin(time*47.)));
           at=vec3(position.xy*5.,k); out_=normalize(mat3(modelMatrix)*vec3(position.xy,0.));
           vec4 world=modelMatrix*vec4(p,1.); w=world.xyz; gl_Position=projectionMatrix*viewMatrix*world; }`,
-      fragmentShader: `uniform float time, push; varying vec3 at, out_, w; ${NOISE} ${FIRE}
+      fragmentShader: `uniform float time, push; varying vec3 at, out_, w; ${NOISE} ${FIRE} ${FOG}
         void main(){ float streak=n3(vec3(at.xy*3.5,at.z*2.6+time*7.)), ahead=abs(dot(normalize(out_),normalize(cameraPosition-w)));
           if(at.z>.45+.75*streak) discard;
           // hottest right behind the nozzle, with bright knots further down as in a jet
           float knots=.30*push*smoothstep(.2,1.,cos(at.z*21.))*(1.-at.z);
-          gl_FragColor=vec4(fire(.30+.95*ahead*(1.-at.z)+.7*(streak-.5)+knots)*(1.+.5*push),1.);
+          vec3 c=fire(.30+.95*ahead*(1.-at.z)+.7*(streak-.5)+knots)*(1.+.5*push); gl_FragColor=vec4(fogged(c,c,0.,(viewMatrix*vec4(w,1.)).xyz),1.);
           #include <colorspace_fragment>
         }`,
     });
@@ -64,14 +65,14 @@ export class Glow {
   constructor(ship: THREE.Object3D, at: XYZ, size: number) {
     const material = new THREE.ShaderMaterial({
       ...LIGHT,
-      uniforms: { ...this.uniforms, size: { value: size } },
-      vertexShader: `uniform float size, power; varying vec2 u;
+      uniforms: { ...fog, ...this.uniforms, size: { value: size } },
+      vertexShader: `uniform float size, power; varying vec2 u; varying vec3 seenAt;
         void main(){ u=position.xy; vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.); float wide=size*length(modelMatrix[0].xyz)*(.4+.6*power);
-          p.xy+=u*max(wide,-p.z*.011*min(power*4.,1.)); p.z+=min(wide*.5,-p.z*.5); gl_Position=projectionMatrix*p; }`,
-      fragmentShader: `uniform float power, time; varying vec2 u; ${FIRE}
+          p.xy+=u*max(wide,-p.z*.011*min(power*4.,1.)); p.z+=min(wide*.5,-p.z*.5); seenAt=p.xyz; gl_Position=projectionMatrix*p; }`,
+      fragmentShader: `uniform float power, time; varying vec2 u; varying vec3 seenAt; ${FIRE} ${FOG}
         void main(){ float r=length(u), star=max(1.-abs(u.x*u.y)*90.,0.)*max(1.-r,0.);
           float a=pow(max(1.-r,0.),2.4)*(.92+.08*sin(time*37.))+.30*star*star;
-          gl_FragColor=vec4((fire(.35+a)*a*.85+vec3(1.,.9,.7)*smoothstep(.72,1.,a))*min(power*3.,1.),0.);
+          gl_FragColor=vec4((fire(.35+a)*a*.85+vec3(1.,.9,.7)*smoothstep(.72,1.,a))*min(power*3.,1.)*sqrt(clearTo(seenAt)),0.);
           #include <colorspace_fragment>
         }`,
     });
@@ -118,17 +119,17 @@ export class Trail {
     geometry.setAttribute("side", new THREE.Float32BufferAttribute(ends, 1));
     const material = new THREE.ShaderMaterial({
       ...LIGHT,
-      uniforms: { wide: { value: wide }, time: { value: 0 } },
-      vertexShader: `attribute vec3 way; attribute vec2 life; attribute float side; uniform float wide; varying vec3 u; varying vec2 l;
+      uniforms: { ...fog, wide: { value: wide }, time: { value: 0 } },
+      vertexShader: `attribute vec3 way; attribute vec2 life; attribute float side; uniform float wide; varying vec3 u, seenAt; varying vec2 l;
         void main(){ l=life; vec4 p=viewMatrix*vec4(position,1.); vec3 across=normalize(cross((viewMatrix*vec4(way,0.)).xyz,p.xyz)+vec3(1e-6));
           float real=wide*(.4+1.7*sqrt(life.x))*step(.001,life.y), least=-p.z*.0016; p.xyz+=across*side*max(real,least*life.y);
-          u=vec3(side,life.x,real/max(least,.0001)); gl_Position=projectionMatrix*p; }`,
-      fragmentShader: `uniform float time; varying vec3 u; varying vec2 l; ${NOISE} ${FIRE}
+          u=vec3(side,life.x,real/max(least,.0001)); seenAt=p.xyz; gl_Position=projectionMatrix*p; }`,
+      fragmentShader: `uniform float time; varying vec3 u, seenAt; varying vec2 l; ${NOISE} ${FIRE} ${FOG}
         void main(){ float t=u.y, x=abs(u.x), streak=n3(vec3(u.x*2.6,(t*${STAYS.toFixed(2)}-time)*5.,3.)), fine=n3(vec3(u.x*7.,(t*${STAYS.toFixed(2)}-time)*13.,8.));
           float cover=smoothstep(1.,.5,x+(.5+.9*t)*(streak-.35)+.45*(fine-.5))*smoothstep(1.,.35,t+.35*(streak-.5))*l.y;
           vec3 hot=fire(1.05-7.*t+.5*(streak-.5)-.35*x), cool=mix(vec3(.80,.42,.50),vec3(.40,.30,.62),smoothstep(.15,.7,t+.2*(fine-.5)));
           vec3 c=mix(hot*1.2,cool,smoothstep(.05,.16,t+.05*(streak-.5))); float a=cover*mix(.95,.42,smoothstep(.03,.3,t));
-          gl_FragColor=vec4(c*a,a*mix(.35,.8,smoothstep(.02,.2,t)));
+          gl_FragColor=vec4(c*a,a*mix(.35,.8,smoothstep(.02,.2,t)))*clearTo(seenAt);
           #include <colorspace_fragment>
         }`,
     });

@@ -25,7 +25,7 @@ export function atmosphere(radius: number, colour: string, lowest: number) {
         float from=max(-b-sqrt(h),0.), to=-b+sqrt(h), g=b*b-dot(q,q)+low*low; if(g>0. && -b-sqrt(g)>0.) to=min(to,-b-sqrt(g));
         float air=max(to-from,0.), miss=sqrt(max(dot(q,q)-b*b*step(b,0.),0.));
         vec4 fog=fogHere(); float t=thick>0.?through(mid,fog):1.;
-        gl_FragColor=vec4(mix(c,mix(fog.rgb*1.5,gloomy(c,vec3(0.),.5,mid),.35),thick),t*mix(.06,1.,day)*(1.-exp(-air/(R*2.4)))*.85*(1.-smoothstep(R,top,miss)*step(top,length(q))));
+        gl_FragColor=vec4(mix(c,mix(fog.rgb*1.5,gloomy(c,vec3(0.),.5,mid),.35),thick*fog.a),t*mix(.06,1.,day)*(1.-exp(-air/(R*2.4)))*.85*(1.-smoothstep(R,top,miss)*step(top,length(q))));
         #include <colorspace_fragment>
       }`,
   });

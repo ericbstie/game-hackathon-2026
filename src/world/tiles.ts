@@ -443,7 +443,7 @@ export class Tiles {
             c+=vec3(.16,.26,.24)*ink(crease,.04)*(.25+2.*young)*step(.02,side);
             float snap=max(age-${SHUT},0.), ring=step(.001,snap)*step(abs(at.z-at.y-snap*26.),1.2+2.6*s);
             c+=vec3(.42,.62,.56)*min(1.,max(ring,max(lit*.7,age<${SHUT}?.7:young*.35)));
-            gl_FragColor=vec4(c*show*mix(1.,mix(.35,.05,dark),shut)*(thick>0.?through(seenAt,fogHere()):1.),1.);
+            gl_FragColor=vec4(c*show*mix(1.,mix(.35,.05,dark),shut)*clearTo(seenAt),1.);
           #endif
         }`,
     });

@@ -17,11 +17,13 @@ const AHEAD = 0.3;
 export const positionOf = (thing: Thing) =>
   "centre" in thing
     ? thing.centre
-    : "place" in thing
-      ? thing.place.position
-      : "schedule" in thing
-        ? thing.model.position
-        : thing.position;
+    : "lever" in thing
+      ? thing.lever
+      : "place" in thing
+        ? thing.place.position
+        : "schedule" in thing
+          ? thing.model.position
+          : thing.position;
 
 /** `thing` is what the line is about, and `at` the planet that this is on. */
 export function firstOf(

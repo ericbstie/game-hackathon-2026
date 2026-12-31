@@ -42,10 +42,14 @@ import { World } from "./world/world";
 
 /** how close by a tank opens, and how far off a building says what it is doing, in metres */
 const REACH = 12;
-/** the same for the solar station, which is large, from the seat of the spaceship, which can't come close */
-const REACH_SOLAR = 22;
+/** the same for the solar station, which is large: from the edge of its ring it is this far to its middle */
+const REACH_SOLAR = 18;
+/** and for its lever */
+const REACH_LEVER = 22;
 /** and for a ship, which stands on a deck, from the ground beside that */
 const REACH_SHIP = 18;
+/** how far beside the grip of the lever you can look, in metres */
+const LEVER = 4;
 /** how high above the ground the blades of a universe filter end */
 const TIPS = 19;
 /** how high above a planet you still stand on it */
@@ -53,6 +57,8 @@ const GROUNDED = 3;
 /** while a mixer or a storage chest is open */
 const NO_KEYS = new Set<string>();
 const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Whether all that is left to do there is to pull the lever. */
+const hasLever = (machine: Building["machine"]) => machine instanceof SolarStation && machine.canPull;
 
 export class Game {
   readonly keys = new Set<string>();
@@ -264,7 +270,7 @@ export class Game {
     const { story, bag, buildings, player, world } = this;
     story.update(bag, buildings, player.high < GROUNDED ? world.nearest(player.position) : undefined);
   }
-  /** Pulls the lever of the solar station in front of you, or opens the mixing chamber or the storage chest there. */
+  /** Pulls the lever in front of you, or opens the mixing chamber or the storage chest there. */
   interact() {
     const lever = this.leverInReach();
     if (lever) return lever.pull();
@@ -293,9 +299,13 @@ export class Game {
     return !!this.craft?.isInReach(this.camera.position, this.player.look);
   }
   private leverInReach() {
-    const tank = this.tankInReach();
-    if (!tank || tank instanceof Ship) return null;
-    return tank.machine instanceof SolarStation && tank.machine.canPull ? tank.machine : null;
+    const to = vec();
+    for (const { machine } of this.buildings.all) {
+      if (!(machine instanceof SolarStation) || !machine.canPull) continue;
+      const far = to.subVectors(machine.lever, this.camera.position).length();
+      if (far < REACH_LEVER && to.angleTo(this.player.look) < Math.atan(LEVER / far)) return machine;
+    }
+    return null;
   }
   private tankInReach(): Ship | Building | null {
     const { look } = this.player;
@@ -308,7 +318,7 @@ export class Game {
     if (ship) return ship;
     // from your seat you only get at what is in space
     return this.nearestAimed(REACH_SOLAR, ({ machine, structure: { heights, scale, girth, place } }) =>
-      isTank(machine) && (!isSeated || place === "orbit")
+      isTank(machine) && !hasLever(machine) && (!isSeated || place === "orbit")
         ? {
             reach: machine instanceof SolarStation ? REACH_SOLAR : REACH,
             heights: [...heights, 1.45].map((height) => height * scale),
@@ -337,7 +347,7 @@ export class Game {
     });
     if (!building) return "";
     const { structure, machine } = building;
-    return `<b>${structure.name}</b>${isTank(machine) ? "Come closer to open it<br>" : ""}${machine!.words}`;
+    return `<b>${structure.name}</b>${isTank(machine) && !hasLever(machine) ? "Come closer to open it<br>" : ""}${machine!.words}`;
   }
   /** The nearest building that you look at. `sizeOf` says where to look, how far beside it still counts and how close by you have to be, in metres. */
   private nearestAimed(

@@ -14,7 +14,7 @@ import { SUN_AT, SUN_RADIUS } from "../world/sun";
 
 const SUN = { centre: SUN_AT, radius: SUN_RADIUS };
 /** Something in the world that a line can be about. */
-export type Thing = Building | Ship | Spaceship | Spot | Rod | Planet | typeof SUN;
+export type Thing = Building | Ship | Spaceship | Spot | Rod | Planet | SolarStation | typeof SUN;
 export interface Line {
   words: string;
   isDone(game: Game): boolean;
@@ -401,6 +401,6 @@ export const LINES: Line[] = [
     words: "Pull the lever!",
     flies: true,
     isDone: ({ world }) => world.sphere.isShut,
-    about: (game) => [all(game, "solar")],
+    about: (game) => [all(game, "solar").flatMap(({ machine }) => (machine instanceof SolarStation ? [machine] : []))],
   },
 ];

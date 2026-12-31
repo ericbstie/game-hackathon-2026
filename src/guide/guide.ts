@@ -31,12 +31,13 @@ const FAR = 90;
 /** The planet it is on, or that it is, and for a cargo ship the one that it belongs to. */
 function planetOf(thing: Thing, world: World) {
   if ("file" in thing) return thing;
-  const isInSpace = "centre" in thing || ("structure" in thing && thing.structure.place === "orbit");
+  const isInSpace =
+    "centre" in thing || "lever" in thing || ("structure" in thing && thing.structure.place === "orbit");
   if (isInSpace) return undefined;
   return world.nearest("schedule" in thing ? thing.home.place(thing.home.berth.at).position : positionOf(thing));
 }
 function litOf(thing: Thing): Lit | null {
-  if ("centre" in thing) return null;
+  if ("centre" in thing || "lever" in thing) return null;
   if ("building" in thing) return litOf(thing.building);
   if ("schedule" in thing) {
     const { position, quaternion } = thing.model;
@@ -54,7 +55,7 @@ function litOf(thing: Thing): Lit | null {
 }
 /** The planet it is at, when that is between you and it. */
 function planetBefore(thing: Thing, eye: THREE.Vector3, world: World) {
-  if ("centre" in thing) return undefined;
+  if ("centre" in thing || "lever" in thing) return undefined;
   const planet = world.nearest(positionOf(thing));
   const from = vec().subVectors(eye, planet.centre);
   const to = vec().subVectors(positionOf(thing), planet.centre);

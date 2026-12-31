@@ -6,6 +6,7 @@ import { clamp, ease, TAU, vec, type XYZ, Y } from "../math";
 import { entriesOf, nameOf, noCounts, type Resource, sum } from "../resources";
 import { play, playAt } from "../sound";
 import { Dock } from "../ships/dock";
+import { music } from "../sound/music";
 import type { Frame, Hitbox } from "../world/hitbox";
 import type { Orbit } from "../world/orbit";
 import { CELLS, type DysonSphere } from "../world/sphere";
@@ -269,6 +270,7 @@ export class SolarStation implements Tank {
   pull() {
     if (!this.canPull) return;
     this.pulled = 0;
+    void music.finish();
     this.sphere.onShut = (share) => this.hearShut(share);
   }
 

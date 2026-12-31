@@ -7,7 +7,7 @@ import { Hold } from "../machines/hold";
 import { FULL, TAKES, type Tank } from "../machines/machine";
 import { clamp, ease, flatten, smoothstep, vec } from "../math";
 import { entriesOf, noCounts, type Resource } from "../resources";
-import { playAt } from "../sound";
+import { hum, playAt } from "../sound";
 import type { Frame } from "../world/hitbox";
 import type { Dock } from "./dock";
 import { Route } from "./route";
@@ -216,7 +216,7 @@ export class Ship implements Tank, Load {
     dock.forget(this);
     this.dock = null;
     this.fly(goal, goal.isAside ? dock.way(1).slice(0, 2) : dock.way(1), dock);
-    playAt("ignite", this.model.position, 1.4);
+    playAt("launch", this.model.position, 1.4);
   }
   /** Somewhere else than where it was going. */
   private turnTo(goal: Ship["goal"], { to, speed, gone, route }: Flight) {
@@ -309,6 +309,7 @@ export class Ship implements Tank, Load {
     const near = gone < left ? from?.dock : isAside ? undefined : to;
     this.look.dust = near && !near.berth.ahead ? this.dust : undefined;
     const thrust = clamp(0.45 + 0.55 * push, isAside && left < 1 ? 0.12 : 0.25, 1);
+    hum("ship", model.position, thrust, 90);
     this.look.fly(dt, thrust, near ? clamp(1 - Math.min(gone, left) / HOVER, 0, 0.999) : 0);
     if (!isAside && left < 0.02) this.land(to);
   }

@@ -19,7 +19,7 @@ import { isTank, type Tank } from "./machines/machine";
 import { Mixer } from "./machines/mixer";
 import { SolarStation } from "./machines/solar";
 import { Station } from "./machines/station";
-import { lerp, smoothstep, vec } from "./math";
+import { lerp, vec } from "./math";
 import { lineThrough } from "./pipes/line";
 import { LivePipe } from "./pipes/paint";
 import { loadPipeKit, Shape } from "./pipes/shape";
@@ -28,7 +28,9 @@ import { loadPictures } from "./pictures";
 import { Player } from "./player";
 import { entriesOf, RECIPES, type Resource, RESOURCES } from "./resources";
 import type { Screen } from "./screen";
-import { listenFrom, play, setAir } from "./sound";
+import { listenFrom, loadSounds, play } from "./sound";
+import { updateAmbience } from "./sound/ambience";
+import { music } from "./sound/music";
 import { Ship } from "./ships/ship";
 import { Story } from "./story";
 import { Orbit } from "./world/orbit";
@@ -92,13 +94,19 @@ export class Game {
     // what is here from the start is not news
     this.meet();
     this.story.fresh.clear();
-    this.story.onOffer = () => play("linked");
+    this.story.onOffer = () => play("offer");
     this.warmUp(models);
     world.fog.thick = 1;
   }
   static async load(screen: Screen, parent: HTMLElement) {
     const scene = new THREE.Scene();
-    const [world, hand] = await Promise.all([World.load(scene), Hand.load(), loadPictures(), loadPipeKit()]);
+    const [world, hand] = await Promise.all([
+      World.load(scene),
+      Hand.load(),
+      loadPictures(),
+      loadPipeKit(),
+      loadSounds(),
+    ]);
     // only what has a place somewhere in the world
     const places = new Set<string>([
       "open",
@@ -173,7 +181,7 @@ export class Game {
     player.ride();
     if (this.isPlaying) player.update(dt, this.inventory.isOpen ? NO_KEYS : this.keys);
     player.aim(camera, isStill);
-    listenFrom(camera.position);
+    listenFrom(camera);
     this.world.guide(this.story.next, this.story.visited, camera.position, dt);
     this.world.update(this.time, camera.position);
     this.world.sphere.update(dt, camera.position);
@@ -198,16 +206,9 @@ export class Game {
     else this.overlay.update(builder.change, null);
     this.stardust.update(camera.position, player.velocity, player.high, isStill);
     this.dust.update(dt);
-    if (this.isPlaying) {
-      const near = 1 - smoothstep(player.high, 10, 70);
-      setAir({
-        jet: player.thrust * (0.55 + 0.45 * player.boost),
-        wind: near * smoothstep(player.speed, 7, 40),
-        space: 1 - near,
-        speed: smoothstep(player.speed, 5, 120),
-      });
-      this.hud.update(this);
-    } else setAir({});
+    if (this.isPlaying) this.hud.update(this);
+    updateAmbience(dt, player, this.world.sphere, this.isPlaying);
+    music.update(this.isPlaying ? dt : 0, this.world.sphere);
   }
   draw() {
     const { renderer } = this.screen;

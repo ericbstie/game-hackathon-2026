@@ -1,6 +1,6 @@
 // What everything sounds like: things that are struck, scraped, blown and poured, and no notes. Each is made a few times over,
 // so that you never hear the same one twice in a row.
-import { clamp } from "../../src/math";
+import { clamp, TAU } from "../../src/math";
 import {
   bubbles,
   crumbs,
@@ -11,6 +11,7 @@ import {
   mix,
   noise,
   random,
+  RATE,
   reseed,
   rumble,
   shape,
@@ -45,6 +46,15 @@ const thud = (deep: number, fall: number) =>
     ],
     [strike("stone", deep * 1.4, 900, 10), 0, 0.5],
   );
+/** A blow so deep that you feel it: it drops to `deep` Hz at once, and is driven so hard that small speakers have it too. */
+function boom(deep: number, fall: number) {
+  let phase = 0;
+  const swing = noise(fall * 6).map((_, i) => {
+    phase += (TAU * deep * (1 + 1.7 * Math.exp(-i / RATE / 0.03))) / RATE;
+    return Math.sin(phase);
+  });
+  return shape(swing, hit(0.003, fall)).map((x) => Math.tanh(x * 2.6));
+}
 const gravel = (seconds: number, pace: number, fall: number, from = 1200, to = 7000) =>
   crumbs(seconds, (t) => pace * Math.exp(-t / fall), from, to);
 /** Two pieces of metal that take hold of each other. */
@@ -415,12 +425,30 @@ const EFFECTS = {
         1300,
       ),
   },
-  /** and then the last one, with all of space behind it */
-  blackout: {
-    loud: -11,
+  /** and the weight of it. They are so many at first that it is one big rumble, and later you hear each of them land. */
+  slam: {
+    loud: -13,
+    takes: 6,
     make: () =>
       echo(
         mix(
+          [boom(random(38, 46), 0.17), 0, 1],
+          [thud(52, 0.09), 0, 0.5],
+          [shape(filter(rumble(1.1), "low", 120), hit(0.02, 0.3)), 0, 1.2],
+          [strike("steel", 62, 480, 20), 0, 0.35],
+        ),
+        1.3,
+        0.1,
+        700,
+      ),
+  },
+  /** and then the last one, with all of space behind it */
+  blackout: {
+    loud: -9,
+    make: () =>
+      echo(
+        mix(
+          [boom(31, 0.5), 0, 1.1],
           [thud(38, 0.24), 0, 1],
           [strike("steel", 47, 520, 28), 0, 0.8],
           [

@@ -135,7 +135,7 @@ export class Pane {
     }
     this.pointing += (Number(!!way && !isLeaving) - this.pointing) * ease(9, dt);
     this.arrow.visible = this.pointing > 0.02;
-    this.arrow.scale.setScalar(this.pointing * 0.038);
+    this.arrow.scale.setScalar(this.pointing * 0.05);
     this.glow.uniforms.time!.value = this.time;
     this.glow.uniforms.strength!.value = 1.7;
     if (!way) return;
@@ -223,7 +223,7 @@ function makeArrow() {
       [-0.75, 0],
     ].map(([x, y]) => new THREE.Vector2(x, y)),
   );
-  return new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: false })
-    .translate(0, 0, -0.11)
+  return new THREE.ExtrudeGeometry(shape, { depth: 0.4, bevelEnabled: false })
+    .translate(0, 0, -0.2)
     .rotateX(-Math.PI / 2);
 }

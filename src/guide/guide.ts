@@ -55,7 +55,7 @@ export class Guide {
     // the next thing can take a while to come
     const line = this.line?.takes && !story.offers.has(this.line.takes) ? undefined : this.line;
     this.things = line?.about?.(game).flatMap((some) => this.nearest(some, camera.position) ?? []) ?? [];
-    builder.circle.wanted = line?.takes;
+    builder.circle.lead(line?.takes);
     builder.hud.glow("pipe", line?.tool === "pipe" && builder.tool !== "pipe");
     const isBusy = builder.circle.isOpen || inventory.isOpen;
     this.pane.say(line && !isBusy ? line.words : "");

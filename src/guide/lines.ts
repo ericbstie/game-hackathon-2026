@@ -35,7 +35,10 @@ const isOn = (planets: Planet[], { place }: Building) => planets.some((planet) =
 
 export const LINES: Line[] = [
   // Prism
-  { words: "Press [B] to open the build menu", isDone: (game) => game.builder.circle.isOpen || !!all(game).length },
+  {
+    words: "Press [B] to open the build menu",
+    isDone: (game) => game.builder.circle.isOpen || !!game.buildings.all.length,
+  },
   {
     words: "Place an ore drill on a deposit",
     isDone: (game) => all(game, ...DRILLS).length > 0,

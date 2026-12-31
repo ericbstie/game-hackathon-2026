@@ -33,7 +33,7 @@ export class World {
   readonly ending = new Ending();
   private readonly tiles: Tiles;
   /** what glows through the fog: every planet, and last the sun */
-  private readonly glows: Glow[];
+  readonly glows: Glow[];
   private tears: Fog["holes"] = [];
 
   private constructor(

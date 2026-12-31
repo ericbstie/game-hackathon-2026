@@ -39,6 +39,11 @@ const LOOK = 0.0021;
 // the speed limit in flight rises with how far off the nearest thing is
 const CRUISE = { floor: 13, gain: 0.62, top: 62 };
 const BOOST = { floor: 22, gain: 1.05, top: 125 };
+/** The ground of a small planet falls away so fast that you would only see sky over the dashboard. So near a planet the nose of
+ * your ship points at the horizon by itself, at most this far down, and there it flies level. The further up or down you steer
+ * from there, the more exactly it flies where you look, and it does once you steer up to another planet, this close to its
+ * middle. */
+const NOSE = { most: 0.75, high: 40, gone: 110, above: 1, below: 1.3, aim: 0.16, up: 0.08 };
 /** how long it takes to get in or out, in seconds */
 const CLIMB = 0.8;
 
@@ -71,6 +76,11 @@ export class Player {
 
   /** 1 close to a planet, where its up is yours; 0 in space, where there is none */
   private pull = 1;
+  /** metres above the ground in your ship, without the bumps */
+  private over = 0;
+  /** whether you steered your ship towards another planet or the sun, and how much of its own steering that takes away */
+  private isAway = false;
+  private away = 0;
   private readonly turned = new THREE.Vector2();
   private jumped = false;
   private body = ON_FOOT;
@@ -139,7 +149,7 @@ export class Player {
     this.velocity.set(0, 0, 0);
     this.grounded = true;
     this.flying = false;
-    this.lift = this.dip = this.dipSpeed = 0;
+    this.lift = this.dip = this.dipSpeed = this.over = this.away = 0;
   }
   private get isClimbing() {
     return !!this.climb && this.climb.age < CLIMB;
@@ -157,6 +167,41 @@ export class Player {
 
   private get elevation() {
     return Math.asin(clamp(this.look.dot(this.up), -1, 1));
+  }
+  /** How far down the nose of your ship points while it flies this much upwards. */
+  private nose(planet: Planet, climb: number) {
+    const dip = Math.acos(planet.radius / (planet.radius + this.over));
+    const near = (1 - smoothstep(this.over, NOSE.high, NOSE.gone)) * (1 - this.away);
+    return Math.min(dip, NOSE.most) * near * smoothstep(climb, -NOSE.below, 0) * (1 - smoothstep(climb, 0, NOSE.above));
+  }
+  /** How much upwards your ship flies when you look where you look now. */
+  private climbOf(planet: Planet) {
+    let [low, top] = [this.elevation, this.elevation + NOSE.most];
+    for (let i = 0; i < 16; i++) {
+      const middle = (low + top) / 2;
+      if (middle - this.nose(planet, middle) < this.elevation) low = middle;
+      else top = middle;
+    }
+    return low;
+  }
+  /** Turns the nose along with the height, so that you go on flying the same way, and out of a dive close to the ground, unless
+   * you are steering down yourself. */
+  private nod(planet: Planet, high: number, dt: number) {
+    this.isAway = this.isAimedAway(planet) && (this.isAway || this.climbOf(planet) > NOSE.up);
+    this.away += (Number(this.isAway) - this.away) * ease(3, dt);
+    let climb = this.climbOf(planet);
+    const isLow = 1 - smoothstep(high, 4, 20);
+    if (climb < 0) climb *= Math.exp(-dt * 2 * isLow * (1 - smoothstep(this.aimDown, 0.5, 4)));
+    this.over += (high - this.over) * ease(3, dt);
+    this.pitch(climb - this.nose(planet, climb) - this.elevation);
+  }
+  /** Whether you look at another planet or the sun, above the horizon of this one. */
+  private isAimedAway({ centre, radius }: Planet) {
+    const horizon = -Math.acos(radius / (radius + this.over));
+    return this.world.glows.some(({ at }) => {
+      const way = vec().subVectors(at, this.position).normalize();
+      return at !== centre && way.angleTo(this.look) < NOSE.aim && Math.asin(way.dot(this.up)) > horizon + NOSE.aim;
+    });
   }
   private pitch(angle: number) {
     const turn = new THREE.Quaternion().setFromAxisAngle(vec().crossVectors(this.look, this.head).normalize(), angle);
@@ -276,6 +321,7 @@ export class Player {
     this.pull = this.grounded ? 1 : 1 - smoothstep(high, 32, 115);
     if (this.climb) this.climbOn(this.climb, dt);
     this.applyTurn(dt);
+    if (this.isSeated) this.nod(planet, this.grounded ? 0 : high, dt);
     if (this.isClimbing || (this.isSeated && this.grounded)) {
       velocity.set(0, 0, 0);
       this.high = 0;
@@ -311,7 +357,11 @@ export class Player {
       velocity.addScaledVector(push, -Math.min(0, velocity.dot(push)));
     }
     up.copy(at).normalize();
-    const carry = this.grounded ? 1 : (1 - smoothstep(high, 14, 60)) * (1 - smoothstep(elevation, 0.2, 0.65));
+    const carry = this.grounded
+      ? 1
+      : (1 - smoothstep(high, ...(this.isSeated ? ([NOSE.high, NOSE.gone] as const) : ([14, 60] as const)))) *
+        (1 - smoothstep(elevation, 0.2, 0.65)) *
+        (1 - this.away);
     if (carry > 0) {
       const curve = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(before, up), carry);
       for (const v of [this.look, this.head, velocity]) v.applyQuaternion(curve);
@@ -415,9 +465,12 @@ export class Player {
     const { floor, gain, top } = fast ? BOOST : CRUISE;
     const free = Math.min(high - 1.5, this.world.roomAt(this.position));
     const limit = Math.min(top, floor + Math.max(free, 0) * gain);
+    const right = vec().crossVectors(this.look, this.head).normalize();
+    const ahead = this.look.clone();
+    if (this.isSeated) ahead.applyAxisAngle(right, this.climbOf(planet) - elevation);
     const wanted = vec()
-      .addScaledVector(this.look, go > 0 ? 1 : go * 0.6)
-      .addScaledVector(vec().crossVectors(this.look, this.head).normalize(), strafe * 0.7)
+      .addScaledVector(ahead, go > 0 ? 1 : go * 0.6)
+      .addScaledVector(right, strafe * 0.7)
       .addScaledVector(vec().copy(this.head).lerp(up, this.pull).normalize(), rise * (go > 0 ? 0.5 : 0.8));
     if (wanted.lengthSq() > 1) wanted.normalize();
     const thrust = Math.min(wanted.length(), 1);
@@ -425,7 +478,7 @@ export class Player {
     if (thrust) {
       // swoop out of a dive instead of diving into the ground, unless you are steering down yourself
       const close = 1 - smoothstep(high, 5, 46);
-      const lowest = -lerp(1.5, 0.12, close);
+      const lowest = -lerp(1.5, 0.12, close) - (this.isSeated ? this.nose(planet, 0) : 0);
       if (go > 0 && rise >= 0 && elevation < lowest && close > 0) {
         const sinking = smoothstep(-velocity.dot(up), 1.5, 6);
         this.pitch((lowest - elevation) * ease(2.8 * close * sinking * (1 - smoothstep(this.aimDown, 0.5, 4)), dt));

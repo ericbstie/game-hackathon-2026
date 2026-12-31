@@ -336,8 +336,9 @@ export class Game {
     }
     if (this.builder.isBusy) return "";
     if (this.world.sun.isTooHotAt(this.player.position)) return "<b>Sun</b>Too hot to go any closer";
-    const building = this.nearestAimed(60, ({ machine, structure: { heights, scale, girth }, place }) => {
-      if (!machine?.words) return null;
+    const building = this.nearestAimed(60, ({ machine, structure, place }) => {
+      const { heights, scale, girth } = structure;
+      if (!machine?.words || (this.player.isSeated && structure.place !== "orbit")) return null;
       const isLarge = machine instanceof Filter || machine instanceof SolarStation;
       if (!isLarge && place.position.distanceTo(this.camera.position) > 34) return null;
       return { heights: heights.map((height) => height * scale), wide: girth * scale };

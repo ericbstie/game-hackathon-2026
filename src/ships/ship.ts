@@ -172,7 +172,9 @@ export class Ship implements Tank, Load {
     const { flight, dock } = this;
     if (dock) {
       const isIdle = this.idle > QUIET;
-      if (this.out < 1) return `${isIdle ? "Needs a pipe out of the dock" : "Unloading"} at ${dock.name}`;
+      // the sun has no pipes: what waits there is what the sphere needs later
+      if (this.out < 1)
+        return `${isIdle && !dock.berth.ahead ? "Needs a pipe out of the dock" : "Unloading"} at ${dock.name}`;
       if (!this.room) return `Full, at ${dock.name}`;
       return `${isIdle ? "Nothing to load" : "Loading"} at ${dock.name}`;
     }

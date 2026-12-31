@@ -314,6 +314,191 @@
 .inventory .recipes u::before {
   background: color-mix(in srgb, var(--stuff) 75%, white);
 }
+/* a ship has two tabs, which are as high as each other */
+.inventory .ship section {
+  height: clamp(250px, 100vh - 290px, 440px);
+}
+.inventory [role="tablist"] {
+  display: flex;
+  gap: 22px;
+  margin-right: auto;
+  padding-left: 18px;
+}
+.inventory [role="tab"] {
+  --paint: var(--wash);
+  padding: 0 12px;
+  font: 900 23px/1 var(--title);
+}
+.inventory [role="tab"][aria-selected="true"] {
+  --paint: var(--glow);
+  --dab: var(--dab3);
+  color: var(--night);
+}
+/* the stops of a ship, with what it waits for below each */
+.inventory .schedule {
+  display: block;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--wash) transparent;
+  padding: 4px 14px 8px;
+}
+.inventory .schedule ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.inventory .schedule button {
+  font: 900 20px/1 var(--title);
+  letter-spacing: 0.02em;
+}
+.inventory .schedule .top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.inventory .schedule em {
+  font-style: normal;
+}
+.inventory .schedule [role="switch"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.inventory .schedule [role="switch"] i {
+  --paint: var(--wash);
+  --dab: var(--dab2);
+  width: 58px;
+  height: 28px;
+}
+.inventory .schedule [role="switch"] i::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  width: 26px;
+  height: 26px;
+  background: var(--glow);
+  mask: var(--dab4) center / 100% 100%;
+  transition: translate 0.2s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.inventory .schedule [aria-checked="false"] i::after {
+  translate: 28px 0;
+  background: var(--ink);
+}
+.inventory .schedule [aria-checked="true"] span:first-child {
+  color: var(--glow);
+}
+.inventory .schedule [aria-checked="true"] span:last-child,
+.inventory .schedule [aria-checked="false"] span:first-child {
+  opacity: 0.6;
+}
+.inventory .schedule ol ol {
+  padding-left: 58px;
+}
+.inventory .schedule li li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.inventory .port,
+.inventory .wait {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  --paint: var(--wash);
+}
+.inventory .port {
+  --dab: var(--dab2);
+  margin-top: 14px;
+}
+.inventory .wait {
+  grid-column: 2;
+  --dab: var(--dab3);
+  padding-left: 14px;
+}
+.inventory .port b {
+  flex: 1;
+  font: 900 26px/1 var(--title);
+}
+.inventory .wait span {
+  font: 700 18px/1 var(--text);
+}
+.inventory .wait .off {
+  margin-left: auto;
+}
+.inventory .schedule .off {
+  width: 44px;
+  padding: 14px;
+}
+.inventory .schedule .off::before {
+  content: "";
+  display: block;
+  height: 16px;
+  background: var(--ink);
+  clip-path: polygon(0 18%, 18% 0, 50% 33%, 82% 0, 100% 18%, 67% 50%, 100% 82%, 82% 100%, 50% 67%, 18% 100%, 0 82%, 33% 50%);
+}
+/* how far it is with a wait */
+.inventory .wait u {
+  position: absolute;
+  z-index: -1;
+  inset: -3px -7px;
+  clip-path: inset(0 calc(100% - var(--done, 0) * 100%) 0 0);
+}
+.inventory .wait u::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    var(--dab) center / 100% 100%,
+    #4b8f63;
+  background-blend-mode: hard-light;
+  mask: var(--dab) center / 100% 100%;
+}
+.inventory .schedule :is(.join, .add, [data-do="time"], .choices button) {
+  --paint: color-mix(in oklch, var(--wash) 70%, var(--ink));
+  padding: 0 14px;
+  min-height: 38px;
+}
+.inventory .schedule > .add {
+  margin: 18px 0 0 10px;
+}
+.inventory .choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  margin: 10px 0 0 132px;
+}
+.inventory .schedule > .choices {
+  margin: 18px 0 0 10px;
+}
+/* go there now, or stop */
+.inventory .port :is(.go, .halt) {
+  width: 46px;
+  display: grid;
+  place-items: center;
+}
+.inventory .port .halt {
+  --paint: var(--glow);
+}
+.inventory .port :is(.go, .halt) i {
+  width: 18px;
+  height: 20px;
+  background: currentcolor;
+  clip-path: polygon(8% 0, 100% 50%, 8% 100%);
+}
+.inventory .port .halt i {
+  width: 16px;
+  height: 16px;
+  background: var(--night);
+  clip-path: none;
+}
 @media (max-width: 760px) {
   .inventory > div {
     padding-inline: 11%;

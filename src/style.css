@@ -192,17 +192,17 @@ kbd,
 .hint,
 .bar li,
 .bag :is(button, i:not(:empty)),
-.inventory .sieve button {
+.inventory :is(.sieve button, [role="tab"], .port, .halt, .wait, .join, .add, .choices button, [data-do="time"], [role="switch"] i) {
   isolation: isolate;
 }
 kbd,
 #play,
 .bar li,
 .bag :is(button, i:not(:empty)),
-.inventory .sieve button {
+.inventory :is(.sieve button, [role="tab"], .port, .halt, .wait, .join, .add, .choices button, [data-do="time"], [role="switch"] i) {
   position: relative;
 }
-:is(kbd, #play, #tip, .hint, .bar li, .circle li, .bag :is(button, i:not(:empty)), .inventory .sieve button)::before {
+:is(kbd, #play, #tip, .hint, .bar li, .circle li, .bag :is(button, i:not(:empty)), .inventory :is(.sieve button, [role="tab"], .port, .halt, .wait, .join, .add, .choices button, [data-do="time"], [role="switch"] i))::before {
   content: "";
   position: absolute;
   inset: -3px -7px;

@@ -1,5 +1,6 @@
-// What you see when you open a mixing chamber, a storage tank or a universe filter: its layers, how much there is of
-// everything, and what may come in and go out. A click on a layer takes it with you, and a click on something in your bag puts it in.
+// What you see when you open a mixing chamber, a storage tank, a universe filter or a ship: its layers, how much there is of
+// everything, and what may come in and go out. A click on a layer takes it with you, and a click on something in your bag puts it
+// in. A ship has its schedule on a second tab.
 import type { Bag } from "./bag";
 import { Filter } from "./machines/filter";
 import type { Tank } from "./machines/machine";
@@ -8,6 +9,8 @@ import { Store } from "./machines/store";
 import type { Change } from "./overlay";
 import { pictureOf } from "./pictures";
 import { CSS, entriesOf, nameOf, RECIPES, type Resource, SHINE, sum } from "./resources";
+import type { Port } from "./ships/schedule";
+import { type Ship, Timetable } from "./ships/timetable";
 import { play } from "./sound";
 
 const WAYS = [
@@ -23,6 +26,9 @@ export class Inventory {
   private readonly board = document.createElement("div");
   private tank: Tank | null = null;
   private coming = (): Resource[] => [];
+  /** the schedule, when it is a ship, and whether that is what you look at */
+  private timetable: Timetable | null = null;
+  private isOnTime = false;
   /** how many of everything are on show */
   private shown = "";
   /** the resources that it is about, which are only those you have met */
@@ -53,9 +59,20 @@ export class Inventory {
   }
   /** `coming` says what is on its way to it. */
   open(name: string, tank: Tank, coming: () => Resource[]) {
+    this.timetable = null;
+    this.isOnTime = false;
+    this.start(name, tank, coming);
+  }
+  /** `ports` are where it can go. */
+  openShip(ship: Ship, ports: () => Port[]) {
+    this.timetable = new Timetable(ship, ports);
+    this.start("Ship", ship, () => []);
+  }
+  private start(name: string, tank: Tank, coming: () => Resource[]) {
     this.tank = tank;
     this.coming = coming;
     tank.isOpen = true;
+    this.board.classList.toggle("ship", !!this.timetable);
     this.element.ariaLabel = name;
     this.draw(tank);
     this.element.hidden = false;
@@ -65,14 +82,15 @@ export class Inventory {
   }
   private draw(tank: Tank) {
     this.resources = this.all.filter((resource) => this.met.has(resource));
-    const { layer, way, pass } = (document.activeElement as HTMLElement).dataset;
+    const { layer, way, pass, tab } = (document.activeElement as HTMLElement).dataset;
     this.board.innerHTML = this.build(this.element.ariaLabel!, tank);
+    if (this.isOnTime) this.board.querySelector("section")!.replaceWith(this.timetable!.element);
     this.shown = "";
     this.showSieves(tank);
     // the button that you were on is still there
-    if (layer ?? way)
+    if (layer ?? way ?? tab)
       [...this.board.querySelectorAll("button")]
-        .find(({ dataset }) => dataset.layer === layer && dataset.way === way && dataset.pass === pass)
+        .find(({ dataset: d }) => d.layer === layer && d.way === way && d.pass === pass && d.tab === tab)
         ?.focus();
   }
   close() {
@@ -103,6 +121,7 @@ export class Inventory {
   }
   /** How much of something in your bag a click would put in. A mixer only gets what it can mix, or one click would fill it up. */
   fits(resource: Resource) {
+    if (this.isOnTime) return 0;
     if (this.tank instanceof Mixer && !this.recipes.some(({ from }) => from[resource])) return 0;
     return this.tank ? Math.min(this.bag.counts[resource], this.tank.roomFor(resource, this.coming())) : 0;
   }
@@ -131,13 +150,19 @@ export class Inventory {
       ({ way, title }) =>
         `<div class="sieve ${way}" role="group" aria-label="${title}"><h2>${title}</h2><button type="button" data-way="${way}">Anything</button>${kinds.map((resource) => `<button type="button" data-way="${way}" data-pass="${resource}" style="--stuff:${SHINE[resource]}">${pictureOf(resource)}<span>${nameOf(resource)}</span></button>`).join("")}</div>`,
     );
-    return `<header><b>${name}</b><span></span></header>
-      <section>${into ?? ""}<div class="tank"><i></i>${tank instanceof Filter ? "" : "<i></i>"}<div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div></div>${out ?? ""}</section>
+    const tab = (title: string, isOn: boolean) =>
+      `<button type="button" role="tab" data-tab="${title}" aria-selected="${isOn}">${title}</button>`;
+    const tabs = this.timetable
+      ? `<div role="tablist">${tab("Storage", !this.isOnTime)}${tab("Schedule", this.isOnTime)}</div>`
+      : "";
+    const pipes = this.timetable ? "" : tank instanceof Filter ? "<i></i>" : "<i></i><i></i>";
+    return `<header><b>${name}</b>${tabs}<span></span></header>
+      <section>${into ?? ""}<div class="tank">${pipes}<div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div></div>${out ?? ""}</section>
       <footer>${this.buildFoot(tank)}<button type="button" data-close><kbd>Esc</kbd> Close</button></footer>`;
   }
   /** What goes on in it: a bar for each thing it can make, or for what it burns. */
   private buildFoot(tank: Tank) {
-    if (tank instanceof Store) return "<small>Click a layer to take it with you</small>";
+    if (this.timetable || tank instanceof Store) return "<small>Click a layer to take it with you</small>";
     const bar = (resource: Resource) => `<s style="--stuff:${SHINE[resource]}"><u></u></s>`;
     if (tank instanceof Filter)
       return `<div class="recipes"><div data-burns><span>${pictureOf("cube")}</span>${bar("cube")}<em></em></div></div>`;
@@ -152,9 +177,17 @@ export class Inventory {
 
   private press(button: HTMLElement) {
     const { tank } = this;
-    const { layer, way, pass, close } = button.dataset;
+    const { layer, way, pass, close, tab } = button.dataset;
     if (!tank) return;
     if (close !== undefined) return this.close();
+    if (button.dataset.do) return this.timetable!.press(button);
+    if (tab) {
+      if ((tab === "Schedule") === this.isOnTime) return;
+      this.isOnTime = !this.isOnTime;
+      play("tick");
+      this.draw(tank);
+      return this.update();
+    }
     if (way) {
       const sieve = tank.sieves![way as "in" | "out"];
       if (!pass) sieve.clear();
@@ -191,6 +224,10 @@ export class Inventory {
       row.style.setProperty("--done", String(tank.counts.cube && 1 - tank.burned));
       row.querySelector("em")!.textContent = tank.words;
     }
+    if (this.isOnTime) {
+      this.timetable!.update();
+      element.querySelector("small")!.textContent = this.timetable!.hint;
+    }
     const { counts, space } = tank;
     const now = JSON.stringify(counts);
     if (now === this.shown) return;
@@ -198,6 +235,7 @@ export class Inventory {
     this.shown = now;
     const total = sum(counts);
     element.querySelector("header span")!.textContent = `${total} of ${space}`;
+    if (this.isOnTime) return;
     element.querySelector("p")!.hidden = total > 0;
     for (const resource of this.resources) {
       const count = counts[resource];

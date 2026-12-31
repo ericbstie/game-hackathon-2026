@@ -14,7 +14,8 @@ import { markForRemoval } from "./look/hologram";
 import { letIn, NIGHT_SKY } from "./look/daylight";
 import { lightFrom, updateInk } from "./look/paint";
 import { Filter } from "./machines/filter";
-import { isTank } from "./machines/machine";
+import { CARRIER, HOLD } from "./machines/carrier";
+import { isTank, type Tank } from "./machines/machine";
 import { Mixer } from "./machines/mixer";
 import { SolarStation } from "./machines/solar";
 import { Station } from "./machines/station";
@@ -28,6 +29,7 @@ import { Player } from "./player";
 import { entriesOf, RECIPES, type Resource, RESOURCES } from "./resources";
 import type { Screen } from "./screen";
 import { listenFrom, play, setAir } from "./sound";
+import { Ship } from "./ships/ship";
 import { Story } from "./story";
 import { Orbit } from "./world/orbit";
 import { SUN_AT } from "./world/sun";
@@ -37,6 +39,8 @@ import { World } from "./world/world";
 const REACH = 8.5;
 /** the same for the solar station, which is large: from the edge of its ring it is this far to its middle */
 const REACH_SOLAR = 18;
+/** and for a ship, which stands on a deck, from the ground beside that */
+const REACH_SHIP = 13;
 /** how far beside the grip of a lever you can look, in metres */
 const LEVER = 1.2;
 /** how high above a planet you still stand on it */
@@ -224,10 +228,12 @@ export class Game {
     const lever = this.leverInReach();
     if (lever) return lever.pull();
     const tank = this.tankInReach();
-    if (!tank || !isTank(tank.machine)) return;
+    if (!tank) return;
     this.builder.release();
     this.builder.closeCircle();
-    this.inventory.open(tank.structure.name, tank.machine, () => this.buildings.pipes.comingTo(tank));
+    const { fleet, pipes } = this.buildings;
+    if (tank instanceof Ship) this.inventory.openShip(tank, () => fleet.docks);
+    else this.inventory.open(tank.structure.name, tank.machine as Tank, () => pipes.comingTo(tank));
   }
   private leverInReach() {
     const to = vec();
@@ -238,7 +244,14 @@ export class Game {
     }
     return null;
   }
-  private tankInReach() {
+  private tankInReach(): Ship | Building | null {
+    const { look } = this.player;
+    const isAimed = ({ model }: Ship) => {
+      const to = model.localToWorld(vec(0, HOLD.middle, 0)).sub(this.camera.position);
+      return to.length() < REACH_SHIP && to.angleTo(look) < Math.atan(CARRIER / to.length());
+    };
+    const ship = this.buildings.fleet.ships.find(isAimed);
+    if (ship) return ship;
     return this.nearestAimed(REACH_SOLAR, ({ machine, structure: { heights, scale, girth } }) =>
       isTank(machine)
         ? {
@@ -250,10 +263,10 @@ export class Game {
     );
   }
   /** What a building that you look at is doing. */
-  private describe(tank: Building | null) {
+  private describe(tank: Ship | Building | null) {
     if (tank) {
-      const words = tank.machine!.words!;
-      return `<b>${tank.structure.name}</b><kbd>E</kbd> Open, ${words[0]!.toLowerCase()}${words.slice(1)}`;
+      const [name, words] = tank instanceof Ship ? ["Ship", tank.words] : [tank.structure.name, tank.machine!.words!];
+      return `<b>${name}</b><kbd>E</kbd> Open, ${words[0]!.toLowerCase()}${words.slice(1)}`;
     }
     if (this.builder.isBusy) return "";
     if (this.world.sun.isTooHotAt(this.player.position)) return "<b>Sun</b>Too hot to go any closer";

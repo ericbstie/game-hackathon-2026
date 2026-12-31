@@ -164,12 +164,15 @@ export class Ship implements Tank, Load {
     this.hold.shake(strength);
   }
   get words() {
-    const { count } = this.hold;
-    const load = count ? `${count} of ${ROOM}` : "Empty";
-    const { flight } = this;
-    if (!flight) return load;
-    if (flight.isAside) return `${load}, making room for others`;
-    return `${load}, ${flight.speed < 1 && flight.gone > 30 && flight.to.ship !== this ? "waiting for the dock at" : "on its way to"} ${flight.to.name}`;
+    const { flight, dock } = this;
+    if (dock) {
+      if (this.out < 1) return `Unloading at ${dock.name}`;
+      return this.room ? `Loading at ${dock.name}` : `Full, at ${dock.name}`;
+    }
+    if (!flight) return "";
+    const { to, isAside, speed, gone } = flight;
+    if (isAside) return `Making room at ${to.name}`;
+    return `${speed < 1 && gone > 30 && to.ship !== this ? "Waiting for the dock at" : "On its way to"} ${to.name}`;
   }
 
   // ---------- where it goes ----------

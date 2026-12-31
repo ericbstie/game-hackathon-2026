@@ -230,6 +230,10 @@ export class SolarStation implements Tank {
   get space() {
     return (CELLS.length - this.made) * sum({ ...noCounts(), ...HEXAGON });
   }
+  /** how much of the sphere there is */
+  get share() {
+    return this.sphere.share;
+  }
   roomFor(resource: Resource, coming: Resource[]) {
     const wanted = (CELLS.length - this.made) * (HEXAGON[resource] ?? 0);
     return Math.max(0, wanted - this.counts[resource] - coming.filter((other) => other === resource).length);

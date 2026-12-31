@@ -5,6 +5,7 @@ import { TAU, vec, type XYZ } from "../math";
 import { SUN } from "../world/sun";
 import { daylight, DAYLIGHT } from "./daylight";
 import { lookThrough, seen } from "./glass";
+import { JAG, LEMON } from "./lemon";
 import { asExtra, inkMaterial, NOISE } from "./paint";
 
 /** A straight piece with six sides, in metres from the foot of the bolt. */
@@ -24,17 +25,10 @@ export interface Bolt {
 
 const SIDES = 6;
 /** how many pulls can be seen at once */
-const PULLS = 3;
+const PULLS = 4;
 
-/** Lightning in four flat colours, for `t` from 0 to 1. */
-export const LEMON = /* glsl */ `
-vec3 lemon(float t){ vec3 c=mix(vec3(.80,.30,.045),vec3(1.,.66,.035),smoothstep(.20,.26,t));
-  c=mix(c,vec3(1.,.90,.17),smoothstep(.44,.50,t)); return mix(c,vec3(1.,1.,.76),smoothstep(.72,.78,t)); }`;
-
-/** A jagged line with a corner every `size` metres, which is another one every tick. */
-export const JAG = /* glsl */ `
-vec3 h33(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx)*2.-1.; }
-vec3 corners(float s, float size, float tick, float who){ float i=floor(s/size); return mix(h33(vec3(i,tick,who)),h33(vec3(i+1.,tick,who)),fract(s/size)); }
+/** Where the charge is, in times the thickness of the glass: a corner every metre, with smaller ones between them. */
+const PATH = /* glsl */ `
 vec3 jag(float s, float tick, float who){ return .72*corners(s,.85,tick,who)+.34*corners(s+7.,.27,tick,who+5.); }`;
 
 const time = { value: 0 };
@@ -52,7 +46,7 @@ void main(){ at=position; out_=normal; vFrom=from; vTo=to; vAcross=across; vEdge
 const FRAGMENT = /* glsl */ `
 uniform float time, reach, own; uniform vec2 pulls[${PULLS}]; uniform vec3 sun; uniform mat4 modelMatrix, modelViewMatrix, projectionMatrix; uniform sampler2D behind;
 varying vec3 at, eye, vFrom, vTo, vAcross, out_; varying vec4 vEdges, vRun; varying float day;
-${NOISE} ${LEMON} ${JAG} ${DAYLIGHT}
+${NOISE} ${LEMON} ${JAG} ${PATH} ${DAYLIGHT}
 float dice(float a, float b){ return h33(vec3(a,b,own)).x*.5+.5; }
 
 // how much charge there is this far along the bolt, for the one of this number
@@ -87,10 +81,10 @@ void main(){
   // where it passes the middle, and the charge that jumps about there
   vec3 cross_=cross(d,way); float thin=max(length(cross_),.05); cross_/=thin; float off=dot(p,cross_), b=dot(d,way);
   float s=clamp(dot(p+d*(b*dot(p,way)-dot(p,d))/max(1.-b*b,.02),way),-.3,size+.3), run=vRun.x+s;
-  float room=r*.62, core=0., halo=0., near=0., lit=0.;
+  float room=r*mix(.62,.34,smoothstep(.6,.25,r)), core=0., halo=0., near=0., lit=0.;
   for(int i=0;i<3;i++){ float tick, e=charge(run,float(i),tick); lit+=charge(vRun.x+dot(at-vFrom,way),float(i),tick); if(e<.015) continue;
-    float far=abs(off-dot(jag(run,tick,float(i)),cross_)*room), wide=max(.020+.042*e*min(r*2.,1.),pixel*1.3);
-    core+=smoothstep(wide*1.5,wide*.7,far)*min(1.,e*2.2); halo+=e*exp(-far/(.05+.13*r)); }
+    float far=abs(off-dot(jag(run,tick,float(i)),cross_)*room), wide=max(.018+.034*e*min(.4+r,1.),pixel*1.8);
+    core+=smoothstep(wide*1.5,wide*.7,far)*min(1.,e*2.2); halo+=e*exp(-far/(.07+.11*r)); }
   float drawn=pulled(run), tick=floor(time*21.); lit+=drawn;
   if(drawn>.02) for(int i=0;i<2;i++){ float far=abs(off-dot(jag(run,tick,9.+float(i)),cross_)*room), wide=max(.045,pixel); core+=smoothstep(wide*1.5,wide*.7,far)*min(1.,drawn*1.6); halo+=drawn*exp(-far/(.08+.15*r)); }
   // static that never quite goes out, a short piece at a time
@@ -117,8 +111,8 @@ void main(){
   float full=1.-exp(-halo*1.25), glow=1.-exp(-lit*1.5), from=smoothstep(12.,70.,length(at-eye)); vec3 c=glass*(1.-.6*full)*(1.-.35*glow);
   c+=lemon(.24+.40*glow+.40*(stroke-.5)+.25*rim)*(glow*(.30+.55*rim+.6*line)+.03+.20*from+.12*rim);
   c+=lemon(.18+.62*full)*full*.80;
-  // so thin that there is nothing to see inside
-  float twig=smoothstep(.20,.07,r); c=mix(c,lemon(.42+.35*glow+.3*(light-.5))*(.72+.4*glow),twig*.8);
+  // so thin, or so far away, that there is nothing to see inside
+  float twig=max(smoothstep(.13,.05,r),smoothstep(16.,75.,length(at-eye))*.85); c=mix(c,lemon(.42+.35*glow+.3*(light-.5))*(.78+.45*glow),twig*.85);
   c=mix(c,vec3(1.3,1.26,.98),min(core,1.)); gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`;

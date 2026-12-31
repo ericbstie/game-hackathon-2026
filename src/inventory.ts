@@ -254,7 +254,7 @@ export class Inventory {
     this.shown = now;
     const total = sum(counts);
     element.querySelector("header span")!.textContent =
-      tank instanceof SolarStation ? `${total} of the ${space} it still needs` : `${total} of ${space}`;
+      tank instanceof SolarStation ? (space ? `${total} of the ${space} it still needs` : "") : `${total} of ${space}`;
     if (this.isOnTime) return;
     const empty = element.querySelector("p")!;
     empty.hidden = total > 0;

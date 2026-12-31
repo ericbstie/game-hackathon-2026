@@ -87,7 +87,7 @@ export class Builder {
   key = "";
   /** what a click would do to what is in the bag */
   change: Change | null = null;
-  private readonly pipeTool: PipeTool;
+  readonly pipeTool: PipeTool;
   /** the second part of what you just placed */
   private readonly coil: Coil | undefined;
   private readonly marks: Marks;

@@ -162,12 +162,12 @@ export class Inventory {
     const pipes =
       this.timetable || tank instanceof SolarStation ? "" : tank instanceof Mixer ? "<i></i><i></i>" : "<i></i>";
     return `<header><b>${name}</b>${tabs}<span></span></header>
-      <section>${into ?? ""}<div class="tank">${pipes}<div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div></div>${out ?? ""}</section>
+      <section>${into ?? ""}<div class="tank">${pipes}<div class="layers"><p></p>${layers.join("")}</div></div>${out ?? ""}</section>
       <footer>${this.buildFoot(tank)}<button type="button" data-close><kbd>Esc</kbd> Close</button></footer>`;
   }
   /** What goes on in it: a bar for each thing it can make, or for what it burns. */
   private buildFoot(tank: Tank) {
-    if (this.timetable || tank instanceof Store) return "<small>Click a layer to take it with you</small>";
+    if (this.timetable || tank instanceof Store) return "<small></small>";
     const bar = (resource: Resource) => `<s style="--stuff:${SHINE[resource]}"><u></u></s>`;
     if (tank instanceof Filter)
       return `<div class="recipes"><div data-burns><span>${pictureOf("cube")}</span>${bar("cube")}<em></em></div></div>`;
@@ -256,7 +256,12 @@ export class Inventory {
     element.querySelector("header span")!.textContent =
       tank instanceof SolarStation ? `${total} of the ${space} it still needs` : `${total} of ${space}`;
     if (this.isOnTime) return;
-    element.querySelector("p")!.hidden = total > 0;
+    const empty = element.querySelector("p")!;
+    empty.hidden = total > 0;
+    const canFill = this.resources.some((resource) => this.fits(resource));
+    empty.textContent = canFill ? "Empty. Click what you carry to put it in" : "Nothing in here yet";
+    const small = element.querySelector("small");
+    if (small) small.textContent = total ? "Click a layer to take it with you" : "";
     element
       .querySelector<HTMLElement>(".layers")!
       .style.setProperty("--kinds", String(Object.values(counts).filter((count) => count).length));

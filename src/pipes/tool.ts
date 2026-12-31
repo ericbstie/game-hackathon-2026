@@ -24,8 +24,14 @@ export const TURN = Math.PI / 12;
 type Start = Joint & { out: THREE.Vector3 };
 const isSame = (a: Joint | null, b: Joint | null) =>
   a === b || (!!a?.on && a.on.run === b?.on?.run && a.on.s === b.on.s);
-const nameOf = (joint: Joint) =>
-  isNode(joint) && joint.role === "in" ? "this input" : isNode(joint) && joint.role === "out" ? "this output" : "";
+/** The machine it belongs to, and which side of it when things go in and come out. */
+function nameOf(joint: Joint, withSide = false) {
+  const { building, role } = isNode(joint) ? joint : {};
+  if (!building) return "";
+  const hasSides = withSide && new Set(building.structure.ports.map((port) => port.role)).size > 1;
+  const side = !hasSides ? "" : role === "in" ? "the way into " : role === "out" ? "the way out of " : "";
+  return `${side}the ${building.structure.name.toLowerCase()}`;
+}
 
 export class PipeTool {
   hint = "";
@@ -81,7 +87,7 @@ export class PipeTool {
       else if (hit.on) {
         branch(hit, ray.origin);
         this.say("Click to branch off here");
-      } else this.say(`Click to start ${nameOf(hit) ? `at ${nameOf(hit)}` : "here"}`);
+      } else this.say(`Click to start ${nameOf(hit) ? `at ${nameOf(hit, true)}` : "here"}`);
       if (hit) this.preview(hit as Start);
       return;
     }
@@ -134,7 +140,7 @@ export class PipeTool {
             : `Click to connect${nameOf(hit) && ` to ${nameOf(hit)}`}`
           : isStretched
             ? "As long as one piece goes. Click, then keep going"
-            : "Click to lay it, scroll to turn the end",
+            : "Aim at a ring of another machine, or click to lay it here",
     );
     this.showWay(way.line, start, end!, way.problem, !!hit);
   }
@@ -230,6 +236,10 @@ export class PipeTool {
   // ---------- clicks ----------
   get isLaying() {
     return !!this.start;
+  }
+  /** the machine that the pipe you are laying starts at */
+  get from() {
+    return this.start && isNode(this.start) ? this.start.building : undefined;
   }
   /** Returns whether it did anything. */
   click() {

@@ -10,7 +10,9 @@ import { FULL, TAKES, type Tank } from "./machine";
 const SPACE = 1000;
 
 export function fitStore(model: THREE.Object3D) {
-  model.add(holdWindow());
+  const pane = holdWindow(0.56);
+  pane.position.y = -0.35;
+  model.add(pane);
 }
 
 export class Store implements Tank {
@@ -63,7 +65,7 @@ export class Store implements Tank {
       this.lid = 0;
       this.swing *= -0.25;
     }
-    this.hatch.rotation.x = -1.95 * this.lid;
+    this.hatch.rotation.x = -1.25 * this.lid;
     this.hold.update(dt, this.model.getWorldPosition(vec()).distanceTo(eye) < 260);
   }
 }

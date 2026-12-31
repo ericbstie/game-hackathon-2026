@@ -44,6 +44,8 @@ import { World } from "./world/world";
 const REACH = 12;
 /** the same for the solar station, which is large: from the edge of its ring it is this far to its middle */
 const REACH_SOLAR = 18;
+/** a lever from the seat of the spaceship, which can't come as close */
+const REACH_SEATED = 22;
 /** and for a ship, which stands on a deck, from the ground beside that */
 const REACH_SHIP = 18;
 /** how far beside the grip of a lever you can look, in metres */
@@ -299,7 +301,8 @@ export class Game {
     for (const { machine } of this.buildings.all) {
       if (!(machine instanceof SolarStation) || !machine.canPull) continue;
       const far = to.subVectors(machine.lever, this.camera.position).length();
-      if (far < REACH && to.angleTo(this.player.look) < Math.atan(LEVER / far)) return machine;
+      if (far < (this.craft?.isIn ? REACH_SEATED : REACH) && to.angleTo(this.player.look) < Math.atan(LEVER / far))
+        return machine;
     }
     return null;
   }

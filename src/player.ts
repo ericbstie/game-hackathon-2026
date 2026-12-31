@@ -23,6 +23,8 @@ const JUMP = 6.6;
 /** how much of the gravity is left while you hold on in a jump, and for how long, in seconds */
 const FLOAT = 0.3;
 const HOLD = 1.3;
+/** the ship makes itself heard when it hits something and loses this much of its speed at once, in metres a second */
+const THUD = 5;
 /** how fast the ship leaves the ground */
 const LIFT = 5;
 /** the highest step you walk up without jumping */
@@ -85,6 +87,8 @@ export class Player {
   private time = 0;
   private readonly held = vec();
   private wedged = 0;
+  /** how long the ship has lain against rock, just above the ground */
+  private resting = 0;
 
   constructor(private readonly world: World) {}
 
@@ -297,6 +301,7 @@ export class Player {
     // move, carrying your view around the curve of the planet when you are close to it
     const elevation = this.elevation;
     const before = up.clone();
+    const pace = velocity.length();
     planet.move(at, velocity, dt, eye, this.isSeated ? this.body.wide : undefined);
     const unpushed = at.clone();
     const under = high < 25 ? this.bump(planet, at, dt) : 0;
@@ -332,6 +337,11 @@ export class Player {
     this.position.copy(at).add(planet.centre);
     this.world.sun.repel(this.position, velocity, dt);
     this.world.block(this.position, from, velocity, this.isSeated ? this.body.wide : undefined);
+    const lost = pace - velocity.length();
+    if (this.flying && lost > THUD) {
+      this.shake = Math.min(2, lost / 12);
+      play("land", clamp(lost / 25, 0, 1));
+    }
     // slabs can hold you so tightly that you can't even jump, and then you come out on top of them
     this.wedged += dt;
     if (rise <= 0 || high > 1.5 || this.position.distanceTo(this.held) > 0.3) {
@@ -340,6 +350,8 @@ export class Player {
     } else if (this.wedged > 1.5) this.position.copy(planet.surface(up, eye));
     this.floor = floor;
     this.high = at.length() - eye - floor;
+    this.resting = this.flying && !thrust && this.high < 2.5 && velocity.length() < 1 ? this.resting + dt : 0;
+    if (this.resting > 0.4) this.land(0, 0, elevation);
     this.feel(dt, strafe, thrust, fast);
   }
 

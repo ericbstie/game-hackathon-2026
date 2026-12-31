@@ -299,17 +299,18 @@ export class Circle {
         inside.some(({ id }) => fresh.has(id)),
       );
     });
-    const { chosen, pointed } = this;
-    const names = pointed?.inside.map(({ name }) => name).join(", ");
+    const { chosen } = this;
+    // until you point at something it says what the lit up segment is
+    const pointed = this.pointed ?? this.parts.find(({ inside }) => inside.some(({ id }) => id === this.wanted));
+    const names = pointed?.inside.length === 1 ? undefined : pointed?.inside.map(({ name }) => name).join(", ");
     this.over.textContent = this.group ?? "";
     this.name.textContent = pointed?.name ?? "Build";
     this.price.innerHTML = chosen ? priceOf(chosen.cost, this.bag) : "";
     this.note.textContent = chosen
       ? (this.refusal(chosen) ?? `Goes on ${chosen.where}`)
-      : (names ?? "Point at something");
-    this.element.classList.toggle("group", !!pointed && !chosen);
-    this.list.innerHTML =
-      pointed && !chosen ? pointed.inside.map((one) => this.drawRow(one, isSpent(one))).join("") : "";
+      : (names ?? `Point at ${pointed ? "it" : "something"}`);
+    this.element.classList.toggle("group", !!names);
+    this.list.innerHTML = names && pointed ? pointed.inside.map((one) => this.drawRow(one, isSpent(one))).join("") : "";
   }
   private drawRow({ id, name, cost }: Structure, isSpent: boolean) {
     const kind = [isSpent && "spent", this.story.fresh.has(id) && "fresh"].filter(Boolean).join(" ");

@@ -66,7 +66,7 @@ export function pictureStructures(models: Map<Structure, StructureModel>) {
     Id,
     THREE.Object3D
   >;
-  return takePictures(objects, 192, { turn: 0.6, high: 0.35, near: 0.9 });
+  return takePictures(objects, 192, { turn: -0.6, high: 0.35, near: 0.9 });
 }
 
 /** The tool itself, and a piece of pipe with a bend in it. */

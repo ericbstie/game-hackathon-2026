@@ -314,12 +314,14 @@ export class SolarStation implements Tank {
     this.switch_.localToWorld(this.lever.copy(GRIP));
     this.switchAt.turn.copy(LEAN).multiply(this.switch_.quaternion);
   }
-  /** One sound for every few hexagons, lower and lower, and a deep one for the last. */
+  /** A blow for every few hexagons, heavier as they come further apart, and the heaviest for the last. */
   private hearShut(share: number) {
     if (share === 1) return play("blackout", 1);
-    if (this.time - this.heard < 0.085) return;
+    const gap = this.time - this.heard;
+    if (gap < 0.085) return;
     this.heard = this.time;
     play("shutter", 1 - share);
+    play("slam", Math.min(1, gap / 0.35));
   }
 
   /** Takes out what one hexagon is made of. */

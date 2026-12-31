@@ -10,9 +10,12 @@ let ground: Effect = "step on stone";
 export const walkOn = (step: Effect) => (ground = step);
 
 export type Sound = Effect | "step";
-/** How `play` uses its number: how far along a pipe, how many are still open, or how hard you land. */
+/** How `play` uses its number: how far along a pipe, how many are still open, how long ago the last one fell, or how hard you land. */
 const BY_K: Partial<Record<Sound, (k: number) => { loud?: number; rate?: number }>> = {
   clunk: (k) => ({ rate: lerp(0.85, 1.3, k) }),
+  slam: (k) => ({ loud: lerp(0.5, 1, k), rate: lerp(1.15, 0.85, k) }),
+  // louder than the file can hold, because the song has made everything quieter by then
+  blackout: () => ({ loud: 1.9 }),
   shutter: (k) => ({ rate: lerp(0.75, 1.35, k) }),
   land: (k) => ({ loud: 0.25 + 0.75 * k, rate: lerp(1.2, 0.9, k) }),
 };

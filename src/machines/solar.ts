@@ -3,12 +3,12 @@
 // complete, the lever on the station turns it on, and that blocks the sun.
 import * as THREE from "three";
 import { HEXAGONS } from "../balance";
-import { clamp, ease, TAU, vec, type XYZ, Y } from "../math";
+import { clamp, ease, smoothstep, TAU, vec, type XYZ, Y } from "../math";
 import { COLOURS, type Resource } from "../resources";
 import { play, playAt } from "../sound";
 import type { Frame, Hitbox } from "../world/hitbox";
 import type { DysonSphere } from "../world/sphere";
-import { addArm, addWindows, Arm, CARRIER, CARRIER_HITBOXES, Engines, HOLD, PORT, type Reach, ROOM } from "./carrier";
+import { addArm, Arm, CARRIER, CARRIER_HITBOXES, Carrier, HOLD, PORT, type Reach, ROOM } from "./carrier";
 import { Hold } from "./hold";
 import { FULL, type Machine } from "./machine";
 
@@ -148,7 +148,6 @@ const PARKED_HITBOXES = CARRIER_HITBOXES.map((hitbox) => {
 export function fitSolar(model: THREE.Object3D, carrier: THREE.Object3D, lever: THREE.Object3D) {
   const projector = model.getObjectByName("projector")!;
   projector.rotation.set(-SUN_UP, 0, 0, "YXZ");
-  addWindows(carrier);
   carrier.position.copy(PARKED);
   carrier.scale.setScalar(SIZE);
   lever.position.set(...HINGE);
@@ -182,7 +181,7 @@ export class SolarStation implements Machine {
   private readonly projector: THREE.Object3D;
   private readonly carrier: THREE.Object3D;
   private readonly lamp: THREE.MeshBasicMaterial;
-  private readonly engines: Engines;
+  private readonly ship: Carrier;
   private readonly hold: Hold;
   private readonly arm: Arm;
   private readonly lens = vec();
@@ -215,7 +214,7 @@ export class SolarStation implements Machine {
     this.projector.rotation.x = -TAU / 4;
     this.carrier = model.getObjectByName("carrier")!;
     this.carrier.visible = false;
-    this.engines = new Engines(this.carrier);
+    this.ship = new Carrier(this.carrier);
     this.hold = new Hold(this.carrier, ROOM);
     for (let i = 0; i < ROOM; i++) this.hold.add(i % 2 ? "ore" : "magma", 0);
     this.arm = new Arm(model, ARM, SCALE);
@@ -296,7 +295,7 @@ export class SolarStation implements Machine {
 
   /** The carrier swings in from the side, and the arm reaches out to it. */
   private comeIn(dt: number) {
-    if (this.isDocked) return;
+    if (this.isDocked) return this.ship.fly(dt, 0, 1);
     const { carrier } = this;
     const k = (this.time - WAIT) / COMES;
     if (k < 0) return;
@@ -312,7 +311,7 @@ export class SolarStation implements Machine {
       .divideScalar(SCALE)
       .add(PARKED);
     carrier.rotation.set(-0.12 * left, 0.9 * left ** 1.6, 0.35 * Math.sin(Math.min(1, left * 1.4) * Math.PI) * left);
-    this.engines.burn(left ** 0.6, dt);
+    this.ship.fly(dt, left ** 0.6, 1 - smoothstep(left, 0, 0.35));
     const reached = clamp((this.time - WAIT - COMES - REST) / REACH, 0, 1);
     this.arm.slide(reached);
     if (reached < 1) return;

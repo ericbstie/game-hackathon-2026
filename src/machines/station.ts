@@ -7,7 +7,7 @@ import { clamp, TAU, vec } from "../math";
 import { enliven, type LivePipe, spoutGeometry, stillMesh } from "../pipes/paint";
 import { COLOURS, type Resource } from "../resources";
 import { playAt } from "../sound";
-import { addArm, addWindows, Arm, CARRIER, Engines, HOLD, PORT, type Reach, ROOM } from "./carrier";
+import { addArm, Arm, CARRIER, Carrier, HOLD, HOVER, PORT, type Reach, ROOM } from "./carrier";
 import { Hold } from "./hold";
 import { FULL, type Machine, TAKES } from "./machine";
 
@@ -68,7 +68,6 @@ const HULL: Body[] = [-1, -0.55, 0, 0.55, 1.05].map((z) => {
 
 /** Adds the arm and the parked carrier to the painted station, holding on to each other. */
 export function fitStation(model: THREE.Object3D, carrier: THREE.Object3D) {
-  addWindows(carrier);
   carrier.position.copy(PARKED);
   carrier.scale.setScalar(SIZE);
   model.add(carrier);
@@ -84,7 +83,7 @@ export function fitStation(model: THREE.Object3D, carrier: THREE.Object3D) {
 export class Station implements Machine {
   eaten = 0;
   private readonly carrier: THREE.Object3D;
-  private readonly engines: Engines;
+  private readonly ship: Carrier;
   private readonly hold: Hold;
   private readonly riser: { live: LivePipe; length: number };
   private readonly arm: Arm;
@@ -98,13 +97,13 @@ export class Station implements Machine {
 
   constructor(
     private readonly model: THREE.Object3D,
-    private readonly dust: Dust,
+    dust: Dust,
     /** Makes what has just come down solid. */
     private readonly harden: (bodies: Body[]) => void,
   ) {
     this.carrier = model.getObjectByName("carrier")!;
     this.carrier.visible = false;
-    this.engines = new Engines(this.carrier);
+    this.ship = new Carrier(this.carrier, dust);
     this.hold = new Hold(this.carrier, ROOM);
     this.riser = enliven(model.getObjectByName("riser") as THREE.Mesh);
     this.arm = new Arm(model, ARM, SCALE);
@@ -159,44 +158,17 @@ export class Station implements Machine {
       const high = (HIGH * left ** 2.6) / SCALE;
       carrier.position.copy(PARKED).add(vec(0, high, -0.7 * high * left));
       carrier.rotation.set(-0.35 * left, 0.5 * left ** 2, 0.04 * Math.sin(this.time * 2.3) * left);
-      this.engines.burn(left ** 0.6, dt);
-      if (Math.random() < dt * 40) this.blow(high * SCALE);
+      this.ship.fly(dt, 0.25 + 0.75 * left ** 0.6, clamp(1 - (high * SCALE) / HOVER, 0, 1));
       return;
     }
-    const age = this.time - WAIT - DOWN;
     if (!this.isLanded) {
       this.isLanded = true;
-      this.engines.burn(0, dt);
       this.harden(HULL);
       carrier.position.copy(PARKED);
       carrier.rotation.set(0, 0, 0);
       playAt("land", this.model.localToWorld(PARKED.clone()), 1.5);
-      for (let i = 0; i < 16; i++) this.blow(0, 1.6);
     }
-    // it sinks through its legs, and comes back up
-    if (age > 1.2) carrier.scale.setScalar(SIZE);
-    else {
-      const tall = 1 - 0.13 * Math.exp(-4.5 * age) * Math.sin(13 * age);
-      carrier.scale.set(1 + (1 - tall) * 0.4, tall, 1 + (1 - tall) * 0.4).multiplyScalar(SIZE);
-    }
-  }
-  /** Hot air from under the carrier, that spreads over the deck when it is close. */
-  private blow(high: number, strength = 1) {
-    const { quaternion } = this.model;
-    const a = Math.random() * TAU;
-    const way = vec(Math.sin(a), 0, Math.cos(a));
-    const isLow = high < 9;
-    const at = isLow
-      ? vec(PARKED.x, DECK_TOP + 0.03, PARKED.z).addScaledVector(way, 0.45)
-      : this.carrier.position.clone().addScaledVector(way, 0.25);
-    const velocity = isLow ? way.multiplyScalar(5.5).add(vec(0, 0.7, 0)) : way.multiplyScalar(1.5).add(vec(0, -9, 0));
-    this.dust.puff(
-      this.model.localToWorld(at),
-      velocity.applyQuaternion(quaternion).multiplyScalar(strength),
-      isLow ? 1.5 : 1.9,
-      isLow ? 0.8 : 0.6,
-      isLow ? "#ffffff" : "#ffd9a8",
-    );
+    this.ship.fly(dt, 0, 1);
   }
 
   /** From the dock up its back, through the arm and on board. */

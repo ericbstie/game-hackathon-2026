@@ -89,11 +89,8 @@ export function makeRaw(
   return mesh.add(asExtra(new THREE.Mesh(smooth, line), "ink"));
 }
 /** A copy that still gets what everything shares. */
-function own(material: THREE.ShaderMaterial) {
-  const copy = material.clone();
-  copy.uniforms = { ...material.uniforms };
-  return copy;
-}
+const own = ({ vertexShader, fragmentShader, uniforms }: THREE.ShaderMaterial) =>
+  new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...uniforms } });
 /** The lightning in one line of raw ore. */
 export class Beads {
   readonly long: number;

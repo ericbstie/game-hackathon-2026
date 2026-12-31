@@ -4,8 +4,7 @@ You start small, always have something to improve, and learn one new thing at a 
 
 ## The start
 
-- You start with 20 dense ore.
-- An ore drill costs 2 dense ore, and a mixing chamber costs 15.
+You start with enough dense ore for your first mixing chamber and a few miners. The prices are in [`src/balance.ts`](../../src/balance.ts).
 
 ## Growth
 

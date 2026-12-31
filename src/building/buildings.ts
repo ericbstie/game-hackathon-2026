@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { setLevel } from "../assets";
 import type { Dust } from "../effects";
+import { Electric } from "../machines/electric";
 import { Engine } from "../machines/engine";
 import { Filter } from "../machines/filter";
 import { COIL_SCALE, Harvester, makeWire } from "../machines/harvester";
@@ -147,8 +148,9 @@ export class Buildings {
     switch (structure.id) {
       case "drill":
       case "fastdrill":
-      case "electricdrill":
         return new Engine(model, this.dust, structure.id);
+      case "electricdrill":
+        return new Electric(model, this.dust);
       case "filter":
         return new Filter(model, this.dust);
       case "mixer":

@@ -34,11 +34,11 @@ export class Engine implements Machine {
   private strokes = 0;
   private since = Infinity;
   private speed = 0;
-  private readonly digger;
+  protected readonly digger;
   private readonly cylinders;
 
   constructor(
-    private readonly model: THREE.Object3D,
+    protected readonly model: THREE.Object3D,
     private readonly dust: Dust,
     private readonly kind: keyof typeof SPEEDS,
   ) {
@@ -63,10 +63,14 @@ export class Engine implements Machine {
     this.since = 0;
   }
 
+  protected get isDigging() {
+    return this.since < PATIENCE;
+  }
+
   update(dt: number, eye: THREE.Vector3) {
     this.since += dt;
     const { idle, digs } = SPEEDS[this.kind];
-    this.speed += ((this.since < PATIENCE ? digs : idle) - this.speed) * ease(2.6, dt);
+    this.speed += ((this.isDigging ? digs : idle) - this.speed) * ease(2.6, dt);
     this.digger.userData.spin = this.speed;
     if (this.model.position.distanceTo(eye) > 160) return;
     for (const cylinder of this.cylinders) {

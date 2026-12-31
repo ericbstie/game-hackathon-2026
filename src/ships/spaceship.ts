@@ -16,7 +16,7 @@ const LEAN = 0.3;
 const DOORSTEP = 2.5;
 export const REACH = 7;
 /** just under its hatch, that you go through */
-const HATCH: XYZ = [0, 1.4, SEAT[2]];
+const HATCH: XYZ = [0, 1.2, -0.7];
 
 export class Spaceship {
   /** whether you are in its seat */

@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { loadCube, loadShape } from "../assets";
 import { DAYLIGHT, daylight, NIGHT_SKY } from "./daylight";
+import { FOG, fog } from "./fog";
 import { inked, inkMaterial, loadModel, NOISE } from "./paint";
 import { loadMarble } from "./slab";
 import { clamp } from "../math";
@@ -18,8 +19,8 @@ const BOUNCES = 3;
 export const seen = { behind: { value: null as THREE.Texture | null }, size: { value: new THREE.Vector2() } };
 
 const VERTEX = /* glsl */ `
-varying vec3 at, eye; varying vec2 which; varying float day; ${DAYLIGHT}
-void main(){ day=dayAt(modelViewMatrix[3].xyz); at=position; which=uv*64.; eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;
+varying vec3 at, eye, seenAt; varying vec2 which; varying float day; ${DAYLIGHT}
+void main(){ day=dayAt(modelViewMatrix[3].xyz); seenAt=(modelViewMatrix*vec4(position,1.)).xyz; at=position; which=uv*64.; eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 
 /** The colours of light from red... to violet, for `t` from 0 to 1. */
@@ -29,7 +30,7 @@ vec3 rainbow(float t){ vec3 c=clamp(1.5-abs(4.*t-vec3(1.,2.,3.)),0.,1.); c.r+=.4
 const FRAGMENT = (pieces: number) => /* glsl */ `
 uniform vec4 planes[${pieces * SIDES}]; uniform samplerCube sky; uniform sampler2D behind; uniform vec2 size;
 uniform mat4 modelMatrix, modelViewMatrix, projectionMatrix; uniform vec3 sun, body, core; uniform vec2 bend; uniform float rough, film, line;
-varying vec3 at, eye; varying vec2 which; varying float day; ${NOISE} ${RAINBOW} ${DAYLIGHT}
+varying vec3 at, eye, seenAt; varying vec2 which; varying float day; ${NOISE} ${RAINBOW} ${DAYLIGHT} ${FOG}
 
 // where a ray leaves the piece that it is in, and through which side
 float leave(int piece, vec3 o, vec3 d, out int side){ float far=1e9; side=0;
@@ -110,7 +111,7 @@ void main(){
   float near=edge(piece,face,at,beyond), sunny=smoothstep(-.1,.75,dot(normalize(n+beyond),normalize(sun*mat3(modelMatrix)))), wide=max(.0028+.004*patch_,line*fwidth(near));
   float fringe=.022+.06*patch_; light+=rainbow(clamp((near-wide)/fringe,0.,1.))*smoothstep(1.,.75,(near-wide)/fringe)*step(wide,near)*(.10+.55*smoothstep(.45,.75,patch_))*day;
   light=mix(light,vec3(1.,.98,.92),smoothstep(wide,wide*.6,near)*mix(.30,1.,sunny)*mix(.12,1.,day));
-  gl_FragColor=vec4(light,1.);
+  gl_FragColor=vec4(size.x==0.?light:fogged(light,light*.35,.15,seenAt),1.);
   #include <colorspace_fragment>
 }`;
 
@@ -118,7 +119,7 @@ void main(){
 const REACH = 2.1;
 const FINE = 512;
 const CAST = /* glsl */ `
-uniform sampler2D found; uniform vec2 away; varying vec2 at; varying vec3 eye; varying float day; ${NOISE} ${RAINBOW}
+uniform sampler2D found; uniform vec2 away; varying vec2 at; varying vec3 eye, seenAt; varying float day; ${NOISE} ${RAINBOW} ${FOG}
 void main(){
   float far=length(at)/${REACH.toFixed(2)}, stroke=n3(vec3(at*vec2(9.,22.),3.))-.5, turn=dot(normalize(eye-vec3(at.x,0.,at.y)),vec3(away.x,.6,away.y))*.4;
   vec3 light=vec3(0.), all=vec3(0.); float shade=0.;
@@ -130,7 +131,7 @@ void main(){
   float fade=smoothstep(1.,.6,far); shade=shade/${COLOURS.toFixed(1)}*fade;
   gl_FragColor=vec4(light*fade,1.); 
   #include <colorspace_fragment>
-  gl_FragColor=vec4(gl_FragColor.rgb*.75,clamp(shade*.42+.5*max(light.r,max(light.g,light.b))*fade,0.,1.))*day;
+  gl_FragColor=vec4(gl_FragColor.rgb*.75,clamp(shade*.42+.5*max(light.r,max(light.g,light.b))*fade,0.,1.))*day*(thick>0.?through(seenAt,fogHere())*mix(1.,.45,thick):1.);
 }`;
 
 /** Follows the sun back from the ground through the glass. Red: how much light comes together there, green: whether there
@@ -189,12 +190,13 @@ function pointsOf(geometry: THREE.BufferGeometry) {
 function castMesh(geometry: THREE.BufferGeometry, planes: number[]) {
   const uniforms = {
     ...daylight,
+    ...fog,
     found: { value: null as THREE.Texture | null },
     away: { value: new THREE.Vector2() },
   };
   const material = new THREE.ShaderMaterial({
-    vertexShader: `varying vec2 at; varying vec3 eye; varying float day; ${DAYLIGHT}
-      void main(){ day=dayAt(modelViewMatrix[3].xyz); at=position.xz; eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    vertexShader: `varying vec2 at; varying vec3 eye, seenAt; varying float day; ${DAYLIGHT}
+      void main(){ seenAt=modelViewMatrix[3].xyz; day=dayAt(seenAt); at=position.xz; eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader: CAST,
     uniforms,
     transparent: true,
@@ -223,16 +225,16 @@ function castMesh(geometry: THREE.BufferGeometry, planes: number[]) {
 /** Stars that a brush put on some of the corners. */
 const GLINT = {
   vertex: /* glsl */ `
-attribute vec4 luck; uniform bool always; varying vec2 at; varying vec3 own; ${DAYLIGHT}
+attribute vec4 luck; uniform bool always; varying vec2 at; varying vec3 own, seenAt; ${DAYLIGHT}
 void main(){ vec3 eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz, lean=normalize(luck.xyz*2.-1.);
   float bright=always?1.:dayAt(modelViewMatrix[3].xyz)*pow(max(0.,cos(dot(normalize(eye-position),lean)*4.5+luck.w*6.2832)),9.);
-  at=uv*2.-1.; own=vec3(luck.w,bright,luck.x);
+  at=uv*2.-1.; own=vec3(luck.w,bright,luck.x); seenAt=modelViewMatrix[3].xyz;
   vec4 p=modelViewMatrix*vec4(position,1.); float wide=length(modelMatrix[0].xyz)*bright*(.10+.16*luck.y*luck.y);
   wide=max(wide,-p.z*.012*bright);
   // in front of the glass around its corner
   vec4 nearer=projectionMatrix*(p+vec4(0.,0.,wide+.05,0.)); p.xy+=at*wide; gl_Position=projectionMatrix*p; gl_Position.z=nearer.z/nearer.w*gl_Position.w; }`,
   fragment: /* glsl */ `
-varying vec2 at; varying vec3 own; ${NOISE} ${RAINBOW}
+varying vec2 at; varying vec3 own, seenAt; ${NOISE} ${RAINBOW} ${FOG}
 void main(){ float turn=(own.x-.5)*.5; vec2 q=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*at;
   // two strokes that cross, thin at their ends
   vec2 far=abs(q)/vec2(.70+.25*own.z,.98), wide=.055*pow(max(vec2(0.),1.-far.yx),vec2(1.3))+.006;
@@ -242,7 +244,7 @@ void main(){ float turn=(own.x-.5)*.5; vec2 q=mat2(cos(turn),-sin(turn),sin(turn
   float glow=.35*pow(max(0.,1.-r/.4),2.); star*=smoothstep(.02,.2,own.y);
   gl_FragColor=vec4(light,1.);
   #include <colorspace_fragment>
-  gl_FragColor=vec4(gl_FragColor.rgb*star+vec3(1.,.97,.9)*glow*own.y,star); }`,
+  gl_FragColor=vec4(gl_FragColor.rgb*star+vec3(1.,.97,.9)*glow*own.y,star)*(thick>0.?through(seenAt,fogHere()):1.); }`,
 };
 /** Each only shows from a few sides, so they come and go as you pass, unless they shine `always`. */
 function glints(corners: THREE.Vector3[], always = false) {
@@ -270,7 +272,7 @@ function glints(corners: THREE.Vector3[], always = false) {
   const material = new THREE.ShaderMaterial({
     vertexShader: GLINT.vertex,
     fragmentShader: GLINT.fragment,
-    uniforms: { ...daylight, always: { value: always } },
+    uniforms: { ...daylight, ...fog, always: { value: always } },
     transparent: true,
     depthWrite: false,
     blending: THREE.CustomBlending,
@@ -304,6 +306,7 @@ async function loadGlass(name: string, body: THREE.Vector3, uniforms: object) {
     fragmentShader: FRAGMENT(planes!.length / 4 / SIDES),
     uniforms: {
       ...daylight,
+      ...fog,
       sky: { value: sky },
       sun: { value: SUN },
       planes: { value: planes },

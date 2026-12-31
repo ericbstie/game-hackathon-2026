@@ -115,7 +115,8 @@ function lookedAt({ world, camera, player }: Game): Sight | undefined {
   };
   const isHidden = ({ centre }: Sight) =>
     centre !== player.near.centre && isBehind(centre, player.near, camera.position);
-  return sights.filter((sight) => isAimed(sight) && !isHidden(sight)).sort((a, b) => farTo(a) - farTo(b))[0];
+  const isInFog = ({ centre }: Sight) => !world.isInSight(centre, camera.position);
+  return sights.filter((sight) => isAimed(sight) && !isHidden(sight) && !isInFog(sight)).sort((a, b) => farTo(a) - farTo(b))[0];
 }
 function isBehind(point: THREE.Vector3, { centre, radius }: Planet, eye: THREE.Vector3) {
   const to = vec().subVectors(centre, eye);

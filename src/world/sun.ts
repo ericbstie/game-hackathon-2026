@@ -1,6 +1,7 @@
 // The sun: a real ball of fire that you can fly to. It lights everything, from wherever it stands as you see it.
 import * as THREE from "three";
 import { loadTexture } from "../assets";
+import { FOG, fog, isHidden } from "../look/fog";
 import { FIRE, NOISE } from "../look/paint";
 import { smoothstep, vec } from "../math";
 
@@ -40,16 +41,16 @@ export class Sun {
   /** Strokes that drift around slowly, pale in the middle and deep orange at the edge. */
   private makeBall(strokes: THREE.Texture) {
     const material = new THREE.ShaderMaterial({
-      uniforms: { time: this.time, strokes: { value: strokes } },
-      vertexShader: `varying vec3 o, w;
-        void main(){ o=normalize(position); vec4 at=modelMatrix*vec4(position,1.); w=at.xyz; gl_Position=projectionMatrix*viewMatrix*at; }`,
-      fragmentShader: `uniform sampler2D strokes; uniform float time; varying vec3 o, w; ${NOISE} ${FIRE}
+      uniforms: { ...fog, time: this.time, strokes: { value: strokes } },
+      vertexShader: `varying vec3 o, w, seenAt;
+        void main(){ o=normalize(position); vec4 at=modelMatrix*vec4(position,1.); w=at.xyz; seenAt=(viewMatrix*at).xyz; gl_Position=projectionMatrix*vec4(seenAt,1.); }`,
+      fragmentShader: `uniform sampler2D strokes; uniform float time; varying vec3 o, w, seenAt; ${NOISE} ${FIRE} ${FOG}
         void main(){ vec3 n=normalize(o); float ahead=dot(n,normalize(cameraPosition-w));
           vec3 swirl=vec3(n3(n*3.+time*.03),n3(n*3.+7.-time*.02),n3(n*3.+13.+time*.025))-.5;
           vec3 p=n*.62+swirl*.30, k=pow(abs(n),vec3(6.)); k/=k.x+k.y+k.z;
           float s=dot(k,vec3(texture2D(strokes,p.zy,.8).g,texture2D(strokes,p.xz,.8).g,texture2D(strokes,p.xy,.8).g))-.5;
           float t=.08+.70*ahead+.50*(n3(n*4.5+swirl*2.+time*.04)-.5)+2.1*s;
-          gl_FragColor=vec4(fire(t),1.);
+          vec3 c=fire(t); gl_FragColor=vec4(fogged(c,c,0.,seenAt),1.);
           #include <colorspace_fragment>
         }`,
     });
@@ -60,11 +61,11 @@ export class Sun {
     const material = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { time: this.time, edge: { value: 1 }, glow: { value: 1 } },
+      uniforms: { ...fog, time: this.time, edge: { value: 1 }, glow: { value: 1 } },
       vertexShader:
-        "varying vec2 u; void main(){ u=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+        "varying vec2 u; varying vec3 seenAt; void main(){ u=position.xy; seenAt=(modelViewMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*vec4(seenAt,1.); }",
       // three layers of strokes, each in rows around the sun: how wide a row is, how long its strokes are, how many there are
-      fragmentShader: `uniform float time, edge, glow; varying vec2 u; ${NOISE} ${FIRE}
+      fragmentShader: `uniform float time, edge, glow; varying vec2 u; varying vec3 seenAt; ${NOISE} ${FIRE} ${FOG}
         vec4 strokes(float r, float a, float ragged, float wide, float long_, float many, float seed){
           float ring=(r-1.)/wide+(ragged-.5)*1.6+seed, row=floor(ring), count=floor(6.2832*(1.+max(0.,row-seed)*wide)/long_);
           float pace=(.10+.16*h3(vec3(row,3.,seed)))*(h3(vec3(row,8.,seed))<.5?-1.:1.);
@@ -83,7 +84,7 @@ export class Sun {
           vec4 c=vec4(fire(.66-.55*out_),veil);
           for(int i=0;i<3;i++){ float k=float(i);
             vec4 s=strokes(r,a,ragged,.15-.035*k,.62-.14*k,1.15-.15*k,11.*k); c=vec4(mix(c.rgb,s.rgb,s.a/max(s.a+c.a*(1.-s.a),.001)),s.a+c.a*(1.-s.a)); }
-          c.a*=smoothstep(0.,.35,glow); gl_FragColor=c;
+          c.a*=smoothstep(0.,.35,glow)*(thick>0.?through(seenAt,fogHere()):1.); gl_FragColor=c;
           #include <colorspace_fragment>
         }`,
     });
@@ -97,9 +98,10 @@ export class Sun {
   update(time: number, eye: THREE.Vector3, glow = 1) {
     this.time.value = time;
     this.halo.material.uniforms.glow!.value = glow;
-    // the light and its shadows stay around whoever is looking
     const way = vec().subVectors(SUN_AT, eye);
     const far = way.length();
+    this.group.visible = !isHidden(eye, vec().copy(SUN_AT).addScaledVector(way, -SUN_RADIUS / far), SUN_AT);
+    // the light and its shadows stay around whoever is looking
     this.light.target.position.copy(eye);
     this.light.position.copy(eye).addScaledVector(way, 190 / far);
     // from close by you see less than half of a ball, and its edge moves outwards

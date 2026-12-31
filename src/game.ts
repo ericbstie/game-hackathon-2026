@@ -88,6 +88,7 @@ export class Game {
     this.story.fresh.clear();
     this.story.onOffer = () => play("linked");
     this.warmUp(models);
+    world.fog.thick = 1;
   }
   static async load(screen: Screen, parent: HTMLElement) {
     const scene = new THREE.Scene();
@@ -159,6 +160,7 @@ export class Game {
     if (this.isPlaying) player.update(dt, this.inventory.isOpen ? NO_KEYS : this.keys);
     player.aim(camera, isStill);
     listenFrom(camera.position);
+    this.world.guide(this.story.next, this.story.visited, camera.position, dt);
     this.world.update(this.time, camera.position);
     this.world.sphere.update(dt, camera.position);
     const tank = this.tankInReach();
@@ -200,6 +202,7 @@ export class Game {
     lightFrom(SUN_AT, this.camera);
     const day = letIn((point) => sphere.sunAt(point), planets, this.camera);
     this.scene.backgroundIntensity = lerp(NIGHT_SKY, 1, day);
+    this.world.drawFog(renderer, this.camera, this.time, day);
     renderer.render(this.scene, this.camera);
     lightFrom(null, this.camera);
     this.hand.render(renderer);

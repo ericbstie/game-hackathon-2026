@@ -14,7 +14,7 @@ const FEET = 1.9;
 const LEAN = 0.3;
 /** how much higher or lower than the ship you can get out, and from how close by you get in, in metres */
 const DOORSTEP = 2.5;
-const REACH = 7;
+export const REACH = 7;
 /** just under its hatch, that you go through */
 const HATCH: XYZ = [0, 1.4, SEAT[2]];
 

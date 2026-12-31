@@ -1,5 +1,6 @@
 // What to do first when the next thing is somewhere else: get into your spaceship, fly there, land and get out.
 import type { Game } from "../game";
+import { REACH } from "../ships/spaceship";
 import type { Planet } from "../world/planet";
 import type { Line, Thing } from "./lines";
 
@@ -20,9 +21,9 @@ export function firstOf(
   const isElsewhere = !!at && (at !== player.near || player.high > HIGH);
   if (!craft.isIn) {
     if (!isElsewhere && !flies) return null;
-    return craft.position.distanceTo(camera.position) < LOST
-      ? { words: "Press [E] at your spaceship to get in", about: craft }
-      : { words: "Press [B] and bring your spaceship here", takes: "spaceship" };
+    const far = craft.position.distanceTo(camera.position);
+    if (far > LOST) return { words: "Press [B] and bring your spaceship here", takes: "spaceship" };
+    return { words: far < REACH ? "Press [E] at your spaceship to get in" : "Go to your spaceship", about: craft };
   }
   if (flies) return thing === player.near && player.high < LOW ? { words: "Hold [C] to land" } : null;
   if (isElsewhere) return { words: `Fly to ${at.file.label}`, about: thing };

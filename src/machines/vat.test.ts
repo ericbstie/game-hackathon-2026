@@ -25,13 +25,13 @@ test("two ore become one dense ore, once there is no magma to mix with", () => {
   const vat = fill({ ore: 6, magma: 1 });
   expect(run(vat, 10)).toEqual(["obsidian", "dense", "dense"]);
   expect(vat.counts).toMatchObject({ ore: 1, dense: 2 });
-  expect(vat.missing).toBe("ore");
+  expect(vat.missing).toEqual(["ore"]);
 });
 
 test("makes only what may leave", () => {
   const vat = fill({ ore: 5 }, "obsidian");
   expect(run(vat, 10)).toEqual([]);
-  expect(vat.missing).toBe("magma");
+  expect(vat.missing).toEqual(["magma"]);
   expect(run(fill({ ore: 2, magma: 2 }, "dense"), 10)).toEqual(["dense"]);
 });
 
@@ -53,10 +53,12 @@ test("never fills up with one half, so the other can still come in", () => {
 
 test("sends out what the filter asks for, and otherwise the bottom first and only what it can't mix", () => {
   const counts = { ore: 5, magma: 1, obsidian: 2 };
-  expect(fill(counts).offers()).toEqual(["obsidian"]);
   expect(fill(counts, "obsidian").offers()).toEqual(["obsidian"]);
   expect(fill(counts, "magma").offers()).toEqual(["magma"]);
-  expect(fill({ magma: 5, obsidian: 1 }).offers()).toEqual(["obsidian"]);
+  expect(fill({ ...counts, cube: 1 }).offers()).toEqual(["cube"]);
+  const making = fill({ ore: 2, magma: 5 });
+  run(making, 10);
+  expect(making.offers()).toEqual(["obsidian"]);
 });
 
 test("four dense ore and two lightning charges become one energy cube", () => {
@@ -64,18 +66,28 @@ test("four dense ore and two lightning charges become one energy cube", () => {
   expect(run(vat, 30)).toEqual(["cube", "cube"]);
   expect(vat.counts).toMatchObject({ dense: 1, charge: 1, cube: 2 });
   expect(vat.offers()).toEqual(["cube"]);
-  expect(vat.missing).toBe("dense");
+  expect(vat.missing).toEqual(["dense"]);
 });
 
 test("dense ore stays until the lightning charges come, but leaves where it is made", () => {
   const waiting = fill({ dense: 24 });
   expect(waiting.offers()).toEqual([]);
-  expect(waiting.missing).toBe("charge");
+  expect(waiting.missing).toEqual(["charge", "obsidian"]);
   const making = fill({ ore: 9 });
   run(making, 3);
   expect(making.recipe?.makes).toBe("dense");
   expect(making.offers()).toEqual(["dense"]);
   run(making, 10);
   expect(making.offers()).toEqual(["dense"]);
-  expect(making.missing).toBe("ore");
+  expect(making.missing).toEqual(["ore"]);
+});
+
+test("four dense ore and one obsidian become one obsidian coil", () => {
+  const vat = fill({ dense: 9, obsidian: 2 });
+  expect(vat.offers()).toEqual([]);
+  expect(run(vat, 30)).toEqual(["coil", "coil"]);
+  expect(vat.offers()).toEqual(["coil"]);
+  const making = fill({ ore: 9, magma: 9 });
+  run(making, 5);
+  expect(making.offers()).toEqual(["obsidian"]);
 });

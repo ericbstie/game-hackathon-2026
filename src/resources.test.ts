@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { missingFor, nameOf, noCounts, passes, type Recipe, RECIPES, shortOf, type Sieve } from "./resources";
 
 test("what a recipe still needs, also when it needs more of the same", () => {
-  const [cube, obsidian, dense] = RECIPES as [Recipe, Recipe, Recipe];
+  const [cube, , obsidian, dense] = RECIPES as [Recipe, Recipe, Recipe, Recipe];
   expect(missingFor(obsidian, { ...noCounts(), ore: 2, magma: 1 })).toEqual({});
   expect(missingFor(obsidian, noCounts())).toEqual({ ore: 1, magma: 1 });
   expect(missingFor(dense, { ...noCounts(), ore: 1 })).toEqual({ ore: 1 });

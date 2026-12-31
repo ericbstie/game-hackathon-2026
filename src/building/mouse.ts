@@ -1,4 +1,4 @@
-// A drawing of a mouse in the corner, with a line from each button to what it does now, and beside it the same for two keys.
+// A drawing of a mouse in the corner, with a line from each button to what it does now, and beside it the same for some keys.
 
 /** What each button and key does. Without a word, it does nothing now. */
 export interface Clicks {
@@ -13,6 +13,7 @@ export interface Clicks {
 const USUAL = { left: "Place", right: "Remove", wheel: "Rotate" };
 const BUTTONS = ["left", "right", "wheel"] as const;
 const KEYS = [
+  { does: "right", key: "X" },
   { does: "menu", key: "B" },
   { does: "escape", key: "Esc" },
 ] as const;
@@ -49,8 +50,11 @@ export class MouseHint {
     this.shown = key;
     this.element.hidden = !clicks;
     this.keys.forEach((element, i) => {
-      const word = clicks?.[KEYS[i]!.does];
-      element.hidden = !word;
+      const { does } = KEYS[i]!;
+      const word = clicks?.[does] ?? (does === "right" ? USUAL.right : undefined);
+      // one key is enough for the same thing
+      element.hidden = !word || (does !== "escape" && word === clicks?.escape);
+      element.classList.toggle("idle", !clicks?.[does]);
       element.querySelector("span")!.textContent = word ?? "";
     });
     this.groups.forEach((group, i) => {

@@ -41,6 +41,7 @@ export class Input {
     document.addEventListener("keydown", (event) => this.keyDown(event));
     document.addEventListener("keyup", ({ code }) => {
       game.keys.delete(code);
+      if (code === "KeyX") game.builder.release();
       if (code !== "Escape") return;
       this.isEscaping = false;
       if (this.isLoose) this.lock();
@@ -52,8 +53,8 @@ export class Input {
     });
     addEventListener("contextmenu", (event) => event.preventDefault());
     document.addEventListener("mouseup", ({ button }) => {
-      if (button === 2) game.builder.release();
-      else this.drag = null;
+      game.builder.release();
+      if (button !== 2) this.drag = null;
     });
     document.addEventListener("pointermove", (event) => this.move(event));
     canvas.addEventListener("mousedown", (event) => this.press(event));
@@ -156,7 +157,9 @@ export class Input {
     const tool = TOOLS[Number(code.match(/^Digit(\d)$/)?.[1]) - 1];
     if (tool) builder.toggle(tool);
     else if (code === "KeyB") builder.toggleCircle();
-    else if (code === "KeyX" || code === "KeyQ") builder.setTool(null);
+    else if (code === "KeyQ") builder.setTool(null);
+    // on a trackpad you can't hold a right click
+    else if (code === "KeyX") builder.pressRemove(true);
     else if (code === "KeyE") {
       game.interact();
       // you need the mouse to choose something
@@ -164,12 +167,13 @@ export class Input {
     }
   }
 
-  private press({ button, clientX, clientY }: MouseEvent) {
+  private press({ button, ctrlKey, clientX, clientY }: MouseEvent) {
     const { isPlaying, inventory, builder } = this.game;
     if (!isPlaying) return;
     if (inventory.isOpen) return inventory.close();
     this.lock();
-    if (button === 2) builder.pressRemove();
+    // Control and a click is a right click on a Mac
+    if (button === 2 || (button === 0 && ctrlKey)) return builder.pressRemove();
     if (button !== 0) return;
     builder.press();
     if (!this.canLock) this.drag = { x: clientX, y: clientY };

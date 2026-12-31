@@ -269,9 +269,10 @@ export class Builder {
       else this.hud.refuse();
     }
   }
-  /** Starts to remove what you aim at. It goes when you hold on for long enough. */
-  pressRemove() {
+  /** Starts to remove what you aim at. It goes when you hold on for long enough. `takesOut`: also with nothing in your hands. */
+  pressRemove(takesOut = false) {
     if (this.circle.isOpen || this.half) return void this.unselect();
+    if (takesOut && !this.tool && !this.buildings.craft?.isIn) this.setTool("build");
     this.isHolding = !!this.tool;
     this.markTarget();
   }
@@ -796,7 +797,7 @@ export class Builder {
       return "";
     }
     this.hud.showHold(this.held);
-    return `<b>${"run" in target ? "Pipe" : target.building.structure.name}</b>Hold to remove`;
+    return `<b>${"run" in target ? "Pipe" : target.building.structure.name}</b>${this.isHolding ? "Hold to remove" : "Hold right click or <kbd>X</kbd> to remove"}`;
   }
 }
 

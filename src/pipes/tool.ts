@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { FITS, hologram, hologramMesh, REFUSED, SNAPPED } from "../look/hologram";
 import { clamp, ease, lerp, vec } from "../math";
 import { play } from "../sound";
+import type { Building } from "../building/building";
 import type { Planet } from "../world/planet";
 import { along, type Line, lineThrough } from "./line";
 import { isFree, isNode, type Joint, joins, type Node } from "./network";
@@ -36,6 +37,8 @@ function nameOf(joint: Joint, withSide = false) {
 export class PipeTool {
   hint = "";
   state: "" | "ok" | "no" = "";
+  /** the machines whose rings stand out and are easier to point at, or none to treat them all the same */
+  lead: Building[] = [];
   private start: Start | null = null;
   /** what a click would join, and the way there */
   private end: Joint | null = null;
@@ -137,7 +140,7 @@ export class PipeTool {
         : hit
           ? hit.on
             ? "Click to join this pipe"
-            : `Click to connect${nameOf(hit) && ` to ${nameOf(hit)}`}`
+            : `Click to connect${nameOf(hit) && ` it to ${nameOf(hit, true)}`}`
           : isStretched
             ? "As long as one piece goes. Click, then keep going"
             : "Aim at a ring of another machine, or click to lay it here",
@@ -148,6 +151,12 @@ export class PipeTool {
     this.hint = `<b>Pipe</b>${words}`;
   }
 
+  /** Whether you rather mean another one now: of a machine that stands out, or a way in for what comes out of a machine. */
+  private isAside({ building, role }: Node) {
+    const { start, lead } = this;
+    if (start && isNode(start) && start.hub && role === "out") return true;
+    return !!lead.length && !!building && !lead.includes(building);
+  }
   /** What is pointed at: a free port or an open end first, then the side of a pipe. */
   private pick(ray: THREE.Ray, from: Joint | null): Joint | null {
     const away = vec();
@@ -158,7 +167,8 @@ export class PipeTool {
       if (node.kind === "tee" || !isFree(node) || node === from || (building && node.building === building)) continue;
       const ahead = away.subVectors(node.at, ray.origin).dot(ray.direction);
       if (ahead < 0 || away.length() > 46) continue;
-      const off = ray.distanceToPoint(node.at) / (1.15 + ahead * 0.055) + (node.out.dot(away) > 0 ? 0.3 : 0);
+      const near = ray.distanceToPoint(node.at) / (1.15 + ahead * 0.055) + (node.out.dot(away) > 0 ? 0.3 : 0);
+      const off = near * (this.isAside(node) ? 1.6 : 1);
       if (off >= score) continue;
       score = off;
       best = node;
@@ -291,7 +301,10 @@ export class PipeTool {
     this.rings.update(dt, this.pipes.network.nodes, eye, (node: Node) => {
       if (!isOut || node.kind === "tee" || !isFree(node)) return 0;
       if (node === goal || node === start) return 1.5;
-      return building && node.building === building ? 0 : 1;
+      if (building && node.building === building) return 0;
+      // out of one and into the other
+      if (start && isNode(start) && start.role && start.role !== "through" && node.role === start.role) return 0;
+      return this.isAside(node) ? 0.3 : 1;
     });
   }
 }

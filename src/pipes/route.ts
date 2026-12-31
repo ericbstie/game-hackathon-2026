@@ -25,7 +25,7 @@ export const PROBLEMS = {
   tight: "Too tight a bend",
   pipe: "Another pipe is in the way",
   solid: "Something is in the way",
-  outputs: "Both of these are outputs",
+  outputs: "Things come out of both of these",
 };
 export type Problem = keyof typeof PROBLEMS;
 export interface Way {

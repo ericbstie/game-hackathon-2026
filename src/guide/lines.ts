@@ -105,7 +105,7 @@ export const LINES: Line[] = [
     about: (game) => [all(game, ...DRILLS)],
   },
   {
-    words: "Now click on a ring of the mixing chamber",
+    words: "Now click on a side ring of the mixing chamber",
     follows: true,
     isDone: isMixing,
     about: (game) => [all(game, "mixer")],

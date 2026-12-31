@@ -30,7 +30,7 @@ const CHIMNEY = vec(-0.19, 2.1, -0.19);
 const CHIMNEY_SMOKE = 3.6;
 
 /** What you bump into on the coil of a harvester, in metres. */
-const COIL = { r: [1.6], top: 2.4 };
+const COIL = { r: [0.7], top: 1.5 };
 
 /** Where a building is put: its place, and the way it faces there. */
 export interface Seat {
@@ -119,7 +119,7 @@ export class Buildings {
     this.scene.add(coil, wire);
     building.rod = rod;
     building.parts = [coil, wire];
-    building.machine = new Harvester(model, coil, wire, rod);
+    building.machine = new Harvester(model, coil, wire, rod, this.dust);
     const at = seated.position.clone().sub(place.planet!.centre);
     const solid = { at: at.addScaledVector(rod.way, -COIL.top / 2), up: rod.way, scale: 1, ...COIL };
     place.planet!.solids.push(solid);

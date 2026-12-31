@@ -161,6 +161,25 @@ const SOUNDS = {
     tone(0.1, 170, 80, 0.14, 0.34);
     tone(0.1, 420, 330, 0.06, 0.12, "square");
   },
+  // lightning
+  zap(k: number) {
+    const pitch = 900 + Math.random() * 900;
+    for (let i = 0; i < 4; i++)
+      hiss(i * 0.022 + Math.random() * 0.02, 2600 + Math.random() * 4200, 1800, 0.03, 0.2 * k, "bandpass", 3, 0.001);
+    tone(0, pitch, pitch * 2.4, 0.07, 0.05 * k, "sawtooth", 0.002);
+  },
+  press(k: number) {
+    tone(0, 96, 36, 0.3, 0.75 * k);
+    tone(0, 260, 170, 0.09, 0.22 * k, "square");
+    hiss(0, 900, 240, 0.14, 0.3 * k, "lowpass", 0.8);
+    hiss(0.05, 6200, 3600, 0.3, 0.07 * k, "highpass", 0.8, 0.02); // it lets off steam
+  },
+  discharge(k: number) {
+    tone(0, 1500, 180, 0.22, 0.2 * k, "sawtooth", 0.002);
+    tone(0, 140, 48, 0.26, 0.6 * k);
+    hiss(0, 7000, 1500, 0.2, 0.34 * k, "bandpass", 0.9, 0.001);
+    hiss(0.16, 900, 3800, 0.4, 0.08 * k, "highpass", 0.7, 0.1); // the press goes up again
+  },
   // the end
   throw(k: number) {
     tone(0, 120, 34, 0.5, 0.9 * k);

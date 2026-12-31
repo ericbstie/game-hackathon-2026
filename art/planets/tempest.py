@@ -36,8 +36,10 @@ def beside(d, to, metres_):
 BOLTS = [there(50, 8), there(43, 128), there(46, 248), there(98, 70), there(100, 306), there(104, 188), there(160, 20)]
 """Room for a space station: one in the middle of the first three, and one beside each of the others."""
 FIELDS = [there(3, 0)] + [beside(BOLTS[i], BOLTS[to], 25) for i, to in ((3, 1), (4, 0), (5, 2), (6, 5))]
+"""Ore, near all of them but the largest."""
+DEPOSITS = [beside(BOLTS[i], BOLTS[to], 21) for i, to in ((1, 5), (2, 4), (3, 6), (4, 6), (5, 1), (6, 3))]
 """What is level: a place, how far around it, and where the slopes begin."""
-LEVEL = [(d, 11.0, 17.0) for d in BOLTS] + [(d, 8.4, 14.0) for d in FIELDS]
+LEVEL = [(d, 11.0, 17.0) for d in BOLTS] + [(d, 8.4, 14.0) for d in FIELDS] + [(d, 6.5, 11.0) for d in DEPOSITS]
 HIGH = 2.6  # above the lowest ground, for all of those
 
 """The bolts melt and light up what is around them, up to this many metres off."""
@@ -115,6 +117,8 @@ def _tree(points):
 def spots():
     for d in BOLTS:
         yield "bolt", d, 2.2, HIGH
+    for d in DEPOSITS:
+        yield "outcrop", d, 1.6, HIGH
 
 
 # ---------- its colours ----------

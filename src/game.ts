@@ -106,7 +106,10 @@ export class Game {
       structures.some(({ gives }) => gives === resource) ||
       RECIPES.some(({ from, makes }) => makes === resource && entriesOf(from).every(([other]) => canGet(other)));
     const bag = new Bag();
-    const story = new Story(structures.map(({ id }) => id));
+    const story = new Story(
+      structures.map(({ id }) => id),
+      world.planets,
+    );
     const inventory = new Inventory(parent, RESOURCES.filter(canGet), story.met, bag);
     return new Game(screen, scene, world, inventory, bag, story, hand, models, await pictureTools(), parent);
   }

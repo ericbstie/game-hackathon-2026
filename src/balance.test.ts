@@ -181,12 +181,7 @@ function makes(wanted: Resource, metres: number, ...feeds: Feed[]) {
   }
   network.reroute();
   const dust = { puff() {} } as unknown as Dust;
-  const traffic = new Traffic(
-    network,
-    dust,
-    (_, resource) => vat.counts[resource]++,
-    () => {},
-  );
+  const traffic = new Traffic(network, dust, (_, resource) => vat.counts[resource]++);
   let made = 0;
   const run = (seconds: number) => {
     made = 0;

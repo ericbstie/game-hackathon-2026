@@ -45,11 +45,12 @@ RAMPS = {
         obsidian="#05030c #0d0818 #181026 #2c1f42 #e6d8ee",
         # light
         ember="#c23a18 #ec6a1c #ffa032 #ffd062 #fff2b4",
+        lemon="#c8860e #f4bc1c #ffe14a #fff3a4 #fffde6",
         crystal="#127c98 #26b8c4 #62ecdc #aefaee #f4fffa",
     ).items()
 }
 """These shine by themselves in the game, and get no ink."""
-GLOWS = {"ember", "crystal"}
+GLOWS = {"ember", "crystal", "lemon"}
 """How much the light glints on it. Everything else is matt."""
 SHINE = dict(
     porcelain=0.3,

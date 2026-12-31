@@ -96,7 +96,7 @@ export const LINES: Line[] = [
     tool: "pipe",
   },
   {
-    words: "Click on a ring of the drill",
+    words: "Click on the drill",
     follows: true,
     isDone: (game) => {
       const { isLaying, from } = game.builder.pipeTool;
@@ -105,7 +105,7 @@ export const LINES: Line[] = [
     about: (game) => [all(game, ...DRILLS)],
   },
   {
-    words: "Now click on a side ring of the mixing chamber",
+    words: "Now click on the mixing chamber",
     follows: true,
     isDone: isMixing,
     about: (game) => [all(game, "mixer")],

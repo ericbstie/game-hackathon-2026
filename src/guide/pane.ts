@@ -114,6 +114,7 @@ export class Pane {
     this.cone.frustumCulled = false;
     this.pane.renderOrder = 2;
     this.arrow.renderOrder = this.ring.renderOrder = 3;
+    this.group.visible = false;
     this.group.add(this.cone, this.pane, this.sign);
   }
   static async load() {

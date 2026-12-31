@@ -15,8 +15,10 @@ export type Thing = Building | Ship | Spot | Planet | typeof SUN;
 export interface Line {
   words: string;
   isDone(game: Game): boolean;
-  /** What you have to have on you. How much you have already stands below the words. */
+  /** What you have to have on you. How much you have already stands below the words, as it does for what you can't pay yet. */
   needs?: Some;
+  /** Something else below the words. */
+  note?(game: Game): string;
   /** Lights up the nearest of each of these. */
   about?(game: Game): Thing[][];
   /** what to take from the build menu. The line waits until it is in there. */
@@ -200,7 +202,6 @@ export const LINES: Line[] = [
   // the sun
   {
     words: "Save up for a solar station, and fly to the sun!",
-    needs: COSTS.solar,
     isDone: (game) =>
       all(game, "solar").length > 0 ||
       (!entriesOf(shortOf(game.bag.counts, COSTS.solar)).length && game.camera.position.distanceTo(SUN_AT) < 420),
@@ -221,12 +222,12 @@ export const LINES: Line[] = [
     about: (game) => [all(game, "solar")],
   },
   {
-    words: "Place a space station, its ship can bring the rest",
+    words: "Place a space station where you make coils",
     isDone: (game) => all(game, "station").length > 0 || game.world.sphere.isComplete,
     takes: "station",
   },
   {
-    words: "Press [E] at the ship and give it a schedule",
+    words: "Press [E] at its ship and plan a trip to the sun",
     isDone: (game) =>
       game.buildings.fleet.ships.some(({ schedule }) => schedule.stops.length > 1) || game.world.sphere.isComplete,
     about: (game) => [game.buildings.fleet.ships],
@@ -234,6 +235,7 @@ export const LINES: Line[] = [
   },
   {
     words: "Finish the Dyson sphere",
+    note: ({ world }) => `${Math.floor(world.sphere.share * 100)}%`,
     isDone: ({ world }) => world.sphere.isComplete,
     about: (game) => [all(game, "solar")],
   },

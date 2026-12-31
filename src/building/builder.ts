@@ -4,7 +4,7 @@ import type { Bag } from "../bag";
 import { FITS, FITS_SUN, hologram, markForRemoval, REFUSED, toHologram } from "../look/hologram";
 import { isTank } from "../machines/machine";
 import { Station } from "../machines/station";
-import { clamp, ease, TAU, vec, Y } from "../math";
+import { clamp, flatten, ease, TAU, vec, Y } from "../math";
 import type { Change } from "../overlay";
 import { priceOf } from "../pictures";
 import type { Run } from "../pipes/network";
@@ -35,6 +35,8 @@ const MENU = "Build menu";
 /** how uneven the ground under something in the open may be, in metres, and how much a slab may lean */
 const LEVEL = { open: 1.25, slab: 0.6 };
 const STEEPEST = 0.5;
+/** how far from your feet it stands at least, as a part of how far off you can put it down */
+const AT_FEET = 0.75;
 /** why something can't stand somewhere, when it could a little further on */
 const [STEEP, LOW, CLOSE] = ["Too steep here", "Not enough room above", "Too close to something"];
 const CAN_MOVE = new Set([STEEP, LOW, CLOSE]);
@@ -356,8 +358,9 @@ export class Builder {
   }
   /** A place in the open where you aim or else close by, and why the structure can't stand there. */
   private inTheOpen(structure: Structure): { place: Place; problem?: string } | null {
-    const at = this.footing(this.caster.ray, structure.near, 26);
-    if (!at) return null;
+    const aimed = this.footing(this.caster.ray, structure.near, 26);
+    if (!aimed) return null;
+    const at = this.beforeYou(aimed, structure.near * AT_FEET);
     const here = this.standAt(structure, at);
     if (!here.problem) this.nearby = null;
     if (!here.problem || !(CAN_MOVE.has(here.problem) || structure.isWired)) return here;
@@ -381,6 +384,18 @@ export class Builder {
       return there;
     }
     return here;
+  }
+  /** The same place, or one straight ahead when that is right at your feet, where what you build would be all around you. */
+  private beforeYou(at: THREE.Vector3, least: number) {
+    const { position } = this.camera;
+    if (at.distanceTo(position) >= least) return at;
+    const planet = this.world.nearest(at);
+    const up = planet.upAt(position);
+    // looking straight down, ahead is where the top of the picture is
+    const ahead = flatten(this.caster.ray.direction.clone(), up);
+    if (ahead.length() < 0.2) flatten(ahead.set(0, 1, 0).applyQuaternion(this.camera.quaternion), up);
+    const point = ahead.setLength(least).add(position);
+    return planet.surface(planet.upAt(point), 0, position.distanceTo(planet.centre) + OVERHANG);
   }
   private standAt(structure: Structure, at: THREE.Vector3): { place: Place; problem?: string } {
     const { wide } = structure;

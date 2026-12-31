@@ -77,7 +77,7 @@ export class PipeTool {
     this.ghost.visible = false;
     const { start } = this;
     const planet = start?.planet ?? planetHere;
-    let hit = this.pick(ray, start);
+    let hit: Joint | null = this.pick(ray, start) ?? this.ofMachine(ray, start)[0] ?? null;
     if (hit?.planet !== planet) hit = null;
     if (hit && !isSame(hit, before)) {
       play("valid");
@@ -86,7 +86,7 @@ export class PipeTool {
     if (!start) {
       this.goal = this.end = hit;
       this.state = hit ? "ok" : "";
-      if (!hit) this.say("Start at a glowing ring");
+      if (!hit) this.say("Click on a machine to start there");
       else if (hit.on) {
         branch(hit, ray.origin);
         this.say("Click to branch off here");
@@ -122,7 +122,15 @@ export class PipeTool {
     if (start.on) branch(start, end!.at);
     const { network } = this.pipes;
     let way = findWay(start, end!, planet, network);
-    if (isOutput(start) && isOutput(end!)) way.problem = "outputs";
+    if (areOutputs(start, end!)) way.problem = "outputs";
+    // aiming at a machine is enough: it takes the best of its rings that a pipe can go to
+    for (const other of hit && way.problem ? this.ofMachine(ray, start).filter((node) => node !== hit) : []) {
+      const its = findWay(start, other, planet, network);
+      if (its.problem) continue;
+      hit = end = other;
+      way = its;
+      break;
+    }
     for (let i = 0; !hit && i < 5 && way.problem === "far"; i++) {
       this.below = lerp(this.below, start.at.distanceTo(planet.centre) + OVERHANG, 0.12);
       this.soft!.lerp(planet.upAt(start.at), 0.12).normalize();
@@ -143,7 +151,7 @@ export class PipeTool {
             : `Click to connect${nameOf(hit) && ` it to ${nameOf(hit, true)}`}`
           : isStretched
             ? "As long as one piece goes. Click, then keep going"
-            : "Aim at a ring of another machine, or click to lay it here",
+            : "Aim at another machine, or click to lay it here",
     );
     this.showWay(way.line, start, end!, way.problem, !!hit);
   }
@@ -197,6 +205,34 @@ export class PipeTool {
       }
     }
     return best;
+  }
+  /** The free rings of the machine that is pointed at, the best one first. */
+  private ofMachine(ray: THREE.Ray, from: Joint | null) {
+    let building: Building | undefined;
+    let near = 34;
+    const middle = vec();
+    const nodes = [...this.pipes.network.nodes];
+    for (const its of new Set(nodes.map((node) => node.building))) {
+      if (!its) continue;
+      const { heights, girth, scale } = its.structure;
+      for (const height of heights) {
+        middle.copy(its.place.position).addScaledVector(its.place.up, height * scale);
+        const off = ray.distanceToPoint(middle);
+        const ahead = middle.sub(ray.origin).dot(ray.direction);
+        if (ahead < 0 || ahead > near || off > girth * scale) continue;
+        near = ahead;
+        building = its;
+      }
+    }
+    const isIn = roleOf(from) === "in";
+    const goes = (role: Node["role"]) => (from && !isIn ? role !== "out" : role !== "in");
+    const at = from?.at ?? ray.origin;
+    return nodes
+      .filter(
+        (node) => building && node.building === building && node.kind === "port" && isFree(node) && goes(node.role),
+      )
+      .filter((node) => !from || (node.building !== (from as Node).building && !areOutputs(from, node)))
+      .sort((a, b) => a.at.distanceTo(at) - b.at.distanceTo(at));
   }
   /** An open end on the ground, where `soft` points. */
   private openEnd(planet: Planet): Joint {
@@ -309,7 +345,12 @@ export class PipeTool {
   }
 }
 
-const isOutput = (joint: Joint) => isNode(joint) && joint.role === "out";
+const roleOf = (joint: Joint | null) => (joint && isNode(joint) ? joint.role : undefined);
+/** Whether nothing can go from one to the other: a drill passes on what other drills dig, but takes in nothing else. */
+const areOutputs = (a: Joint, b: Joint) => {
+  const roles = [roleOf(a), roleOf(b)];
+  return roles.includes("out") && !roles.includes("in") && !roles.includes(undefined);
+};
 /** Picks the side of a pipe that a branch leaves from. */
 function branch(tee: Joint, toward: THREE.Vector3) {
   const side = vec().crossVectors(tee.up, tee.on!.way).normalize();

@@ -3,7 +3,7 @@ hatch.py. The game draws what is behind the window."""
 
 from kit import *
 
-model = Model((-1.25, -0.7, -1.0), (1.25, 1.3, 1.0), ships=1536)
+model = Model((-1.25, -0.95, -1.0), (1.25, 1.3, 1.0), ships=1536)
 
 # half as wide and as deep as it is, its bottom and its top, and how deep it is inside
 WIDE, DEEP, LOW, HIGH, FLOOR = 0.98, 0.64, 0.17, 1.02, 0.74
@@ -38,7 +38,7 @@ def frame(p):
 def base(p):
     """The foot, with the same cut as every white machine."""
     side = smooth_max(outline(p, 0.10), slanted(outline(p, 0.10), p[:, Y] - 0.14), 0.02)
-    return smooth_max(side, np.maximum(p[:, Y] - LOW - 0.03, -0.60 - p[:, Y]), 0.03)
+    return smooth_max(side, np.maximum(p[:, Y] - LOW - 0.03, -0.85 - p[:, Y]), 0.03)
 
 
 def band(y, half, grow):

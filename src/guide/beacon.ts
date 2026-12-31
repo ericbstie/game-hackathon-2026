@@ -1,5 +1,6 @@
 // What the guide is about lights up in the world: light rises around it, and a building glows itself.
 import * as THREE from "three";
+import { FOG, fog } from "../look/fog";
 import { hologram, overlay } from "../look/hologram";
 import { NOISE } from "../look/paint";
 import { ease } from "../math";
@@ -37,13 +38,13 @@ export class Beacon {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      uniforms: { color: { value: new THREE.Color(LIGHT) }, time: { value: 0 }, glow: { value: 0 } },
+      uniforms: { ...fog, color: { value: new THREE.Color(LIGHT) }, time: { value: 0 }, glow: { value: 0 } },
       vertexShader:
-        "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      fragmentShader: `uniform vec3 color; uniform float time, glow; varying vec2 u; ${NOISE}
+        "varying vec2 u; varying vec3 seenAt; void main(){ u=uv; vec4 seen=modelViewMatrix*vec4(position,1.); seenAt=seen.xyz; gl_Position=projectionMatrix*seen; }",
+      fragmentShader: `uniform vec3 color; uniform float time, glow; varying vec2 u; varying vec3 seenAt; ${NOISE} ${FOG}
         void main(){ float s=n3(vec3(u.x*40.,u.y*2.4-time*.7,3.)), low=1.-u.y, band=fract(u.y*1.4-time*.32);
           float a=low*low*(.2+.45*smoothstep(.42,.75,s))+low*.3*smoothstep(.82,.97,band)*smoothstep(1.,.97,band);
-          gl_FragColor=vec4(color,a*glow);
+          gl_FragColor=vec4(color,a*glow*sqrt(clearTo(seenAt)));
           #include <colorspace_fragment>
         }`,
     });

@@ -2,20 +2,47 @@
 
 from kit import *
 
-model = Model((-0.5, -0.2, -0.2), (0.5, 0.45, 0.75), pixels=1024, ships=512)
+model = Model((-1.1, -0.12, -0.12), (1.1, 0.45, 1.45), pixels=1536, ships=1024, levels=(3200, 1000, 300))
 
-MIDDLE = 0.33
+WIDE, DEEP, MIDDLE, HIGH = 0.98, 0.64, 0.64, 0.30
 
-lid = overlap(ellipsoid((0, 0.02, MIDDLE), (0.315, 0.135, 0.315)), above(0.015), 0.02)
-model.part("lid", wobble(lid, 0.004, 5, 2), "porcelain", 1120, calm=True)
-model.part("rim", ring((0, 0.025, MIDDLE), 0.300, 0.032), "brass", 930, 0.007, along="around y", sharp=1.3)
-model.part("stem", cylinder((0, 0.20, MIDDLE), 0.032, 0.07, 0.01), "brass", 220, 0.006)
-rim, spokes = wheel((0, 0.255, MIDDLE))
-model.part("wheel", rim, "scarf", 740, 0.007, along="around y")
-model.part("spokes", spokes, "brass", 370, 0.006)
-hinge = union(cylinder((0, 0, 0), 0.040, 0.13, axis=X), box((0, 0.012, 0.06), (0.075, 0.022, 0.07), 0.012))
-model.part("hinge", hinge, "brass", 430, 0.007)
 
-model.region(
-    "lid", lambda p, n: np.abs(np.hypot(p[:, X], p[:, Z] - MIDDLE) - 0.215 - 0.004 * noise(p, 4, 4)) - 0.015, "bottle"
-)
+def outline(p, grow=0.0):
+    x, z = np.abs(p[:, X]) - WIDE - grow, np.abs(p[:, Z] - MIDDLE) - DEEP - grow
+    return smooth_max(np.maximum(x, z), (x + z + 0.16) / np.sqrt(2), 0.02)
+
+
+def lid(p, grow=0.0):
+    """Straight up, and then in at the same angle as every white machine."""
+    q = bend(p, 0.006, 1.7, 6)
+    out = outline(q, grow)
+    return smooth_max(smooth_max(out, slanted(out, q[:, Y] - 0.17), 0.02), np.maximum(q[:, Y] - HIGH - grow, 0.022 - q[:, Y]), 0.025)
+
+
+def hollow(p):
+    return np.maximum(outline(p, -0.13), p[:, Y] - 0.13)
+
+
+def strap(p):
+    x = np.abs(np.abs(p[:, X]) - 0.70) - 0.062
+    return smooth_max(np.maximum(np.maximum(x, lid(p, 0.028)), -lid(p, -0.02)), 0.03 - p[:, Y], 0.01)
+
+
+model.part("lid", cut(lid, hollow, by=0.012), "porcelain", 3200, 0.011, calm=True)
+model.part("straps", wobble(strap, 0.003, 6, 2), "brass", 1300, 0.009)
+rim = lambda p: smooth_max(np.abs(outline(p, 0.004)) - 0.020, np.abs(p[:, Y] - 0.045) - 0.022, 0.010)
+model.part("rim", wobble(rim, 0.003, 6, 1), "brass", 1300, 0.009, along="around y")
+model.part("bolts", balls([(s * 0.70, 0.095, 2 * DEEP + 0.030) for s in (1, -1)], 0.030), "brass", 120, 0.006)
+
+# the lock: a small wheel in front that pulls the lid down
+FRONT = MIDDLE + DEEP
+model.part("plate", box((0, 0.10, FRONT + 0.01), (0.16, 0.075, 0.03), 0.02), "brass", 300, 0.007)
+turned_ = lambda shape: lambda p: shape(np.stack([p[:, X], p[:, Z] - FRONT, 0.10 - p[:, Y]], 1))
+grip, spokes = wheel((0, 0.085, 0), 0.105)
+model.part("stem", cylinder((0, 0.10, FRONT + 0.05), 0.030, 0.05, 0.01, Z), "brass", 160, 0.006)
+model.part("wheel", turned_(grip), "scarf", 640, 0.007, along="around z")
+model.part("spokes", turned_(spokes), "brass", 340, 0.006)
+hinges = union(*[cylinder((s * 0.70, 0.0, -0.035), 0.045, 0.11, 0.01, X) for s in (1, -1)])
+model.part("hinges", hinges, "brass", 300, 0.007)
+model.region("lid", lambda p, n: np.where((hollow(p) < 0.03) & (p[:, Y] > 0.06), 0.0, 9.0) - 0.001, "slate")
+model.region("lid", lambda p, n: np.where(p[:, Y] > 0.25, np.abs(outline(p) + 0.36 - 0.004 * noise(p, 3, 4)) - 0.016, 9.0), "bottle")

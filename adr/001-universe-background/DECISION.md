@@ -1,6 +1,6 @@
 # Universe background
 
-The sky around every planet is one painting: thick brush strokes in warm and cold purples, with a bright band across it, galaxies and stars.
+The sky around every planet is one painting: thick brush strokes in warm and cold purples, with a bright band across it, galaxies and stars. For most of the game it is hidden behind [the fog](../015-fog/DECISION.md).
 
 ![From the ground](references/from-the-ground.jpg)
 

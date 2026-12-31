@@ -2,9 +2,11 @@
 
 A shell of hexagons around the sun. They are translucent until you turn the sphere on, but they never let you through.
 
+Each hexagon costs 1 [obsidian coil](../011-obsidian-and-miners/DECISION.md) and 2 dense ore.
+
 ## Turning it on
 
-When every hexagon is there, you press E at the lever on the solar station.
+When every hexagon is there, you press E at the lever on the solar station. The song "Tracing Constellations" starts to play.
 
 ![The lever](references/lever.jpg)
 

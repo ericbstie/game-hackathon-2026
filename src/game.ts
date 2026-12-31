@@ -16,7 +16,9 @@ import { markForRemoval } from "./look/hologram";
 import { letIn, NIGHT_SKY } from "./look/daylight";
 import { lightFrom, updateInk } from "./look/paint";
 import { Filter } from "./machines/filter";
-import { CARRIER, HOLD } from "./machines/carrier";
+import { CARRIER, Carrier, HOLD } from "./machines/carrier";
+import { Electric } from "./machines/electric";
+import { Harvester, makeWire } from "./machines/harvester";
 import { isTank, type Tank } from "./machines/machine";
 import { Mixer } from "./machines/mixer";
 import { SolarStation } from "./machines/solar";
@@ -146,7 +148,7 @@ export class Game {
     this.player.aim(this.camera, isStill);
     const at = this.camera.localToWorld(vec(0, 0, -14));
     const samples = new THREE.Group();
-    for (const [{ id }, { model }] of models) {
+    for (const [{ id }, { model, second }] of models) {
       const copy = model.clone();
       markForRemoval(copy);
       if (id === "filter") {
@@ -155,7 +157,16 @@ export class Game {
         filter.update(0, at);
       }
       if (id === "mixer") new Mixer(copy);
-      if (id === "station") new Station(copy, () => {}, "");
+      if (id === "station") {
+        copy.add(new Carrier(new Station(copy, () => {}, "").ship).model);
+      }
+      if (id === "electricdrill") new Electric(copy, this.dust);
+      if (id === "harvester") {
+        const wire = makeWire(new THREE.LineCurve3(vec(), vec(0, 3, 0)));
+        const rod = { bolt: { mesh: copy, pull() {} }, slot: 0 };
+        copy.add(second!.clone(), wire);
+        new Harvester(copy, copy, wire, rod, this.dust);
+      }
       if (id === "solar")
         new SolarStation(
           copy,

@@ -38,6 +38,15 @@ test("you start on the slab of the first deposit", () => {
   expect(Math.abs(ground.sub(position).dot(up))).toBeLessThan(0.01);
 });
 
+test("you don't drop out of sight when you step back from the start", () => {
+  const high = slabs.topAt(start.clone().normalize())!.far;
+  const back = start.clone().sub(deposits[0]!.position).normalize();
+  for (let far = 0; far < 18; far++) {
+    const at = start.clone().addScaledVector(back, far).normalize();
+    expect(slabs.topAt(at)!.far).toBeGreaterThan(high - 1);
+  }
+});
+
 test("the core only shows in cracks", () => {
   let bare = 0;
   for (let i = 0; i < 4000; i++) {

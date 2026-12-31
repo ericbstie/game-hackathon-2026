@@ -145,6 +145,8 @@ const CLEAR = 7.5;
 const START = 15;
 /** and how far that deposit lies from the middle of its slab */
 const BACK = 6;
+/** the slab behind that: how far, how high in metres, and how much it leans in degrees */
+const STEP = { back: 18.5, high: 2.4, lean: 0 };
 /** how many rows of slabs broke through the others */
 const RIDGES = 38;
 /** The regions, each with a way its slabs lean (as an angle) and how much, in degrees. */
@@ -315,5 +317,12 @@ export function layOut(shapes: Shapes, radius: number, coreAt: (direction: THREE
   const [{ at, side }] = LANDMARKS as [Landmark];
   const up = at.clone().normalize();
   const start = up.clone().multiplyScalar(radius).addScaledVector(along(up, side), -START);
+  // last, so that it moves none of the others: you don't drop out of sight when you step back
+  const behind = up
+    .clone()
+    .multiplyScalar(radius)
+    .addScaledVector(along(up, side), -START - STEP.back)
+    .normalize();
+  lay(make("slab1", behind, STEP.high, along(behind, side), STEP.lean, side));
   return { laid, slabs, deposits, start };
 }

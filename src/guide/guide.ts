@@ -36,11 +36,12 @@ const positionOf = (thing: Thing) =>
       : "schedule" in thing
         ? thing.model.position
         : thing.position;
-/** The planet it is on, or that it is. */
+/** The planet it is on, or that it is, and for a cargo ship the one that it belongs to. */
 function planetOf(thing: Thing, world: World) {
   if ("file" in thing) return thing;
   const isInSpace = "centre" in thing || ("structure" in thing && thing.structure.place === "orbit");
-  return isInSpace ? undefined : world.nearest(positionOf(thing));
+  if (isInSpace) return undefined;
+  return world.nearest("schedule" in thing ? thing.home.place(thing.home.berth.at).position : positionOf(thing));
 }
 function litOf(thing: Thing): Lit | null {
   if ("centre" in thing) return null;

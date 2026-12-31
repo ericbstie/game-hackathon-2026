@@ -72,6 +72,10 @@
   grid-template-columns: minmax(0, 440px);
   justify-content: center;
 }
+/* nothing on the way out: the tank gets that room */
+.inventory section:where(:has(> .in):not(:has(> .out))) {
+  grid-template-columns: 132px minmax(0, 1fr);
+}
 .inventory .sieve {
   position: relative;
   display: flex;

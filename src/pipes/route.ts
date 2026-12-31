@@ -1,10 +1,10 @@
 // Finds a way for a pipe over the curve of a planet.
 import * as THREE from "three";
-import { flatten, lerp, smoothstep, vec } from "../math";
+import { clamp, flatten, lerp, smoothstep, vec } from "../math";
 import type { Planet } from "../world/planet";
 import { type Point, flatWays } from "./flat";
 import { type Line, lineThrough } from "./line";
-import { type Joint, joins, type Run } from "./network";
+import { type Joint, joins, type Network } from "./network";
 import { CLEAR, RADIUS } from "./shape";
 
 /** metres of pipe in one go */
@@ -17,6 +17,8 @@ const TRIES = 7;
 const CLIMB = 0.3;
 /** what is this much higher than both its ends is a roof that it goes under, in metres */
 const ROOF = 14;
+/** what comes out of a machine needs this much room ahead, in metres */
+const AHEAD = 3;
 /** how high above the ground it may hang, in metres */
 const HIGHEST = 16;
 
@@ -25,6 +27,7 @@ export const PROBLEMS = {
   tight: "Too tight a bend",
   pipe: "Another pipe is in the way",
   solid: "Something is in the way",
+  exit: "This would block a way out",
   outputs: "Things come out of both of these",
 };
 export type Problem = keyof typeof PROBLEMS;
@@ -34,7 +37,8 @@ export interface Way {
 }
 
 /** From one joint to another: a bend at either end and straight in between, over the ground and over other pipes. */
-export function findWay(from: Joint & { out: THREE.Vector3 }, to: Joint, planet: Planet, runs: Set<Run>): Way {
+export function findWay(from: Joint & { out: THREE.Vector3 }, to: Joint, planet: Planet, network: Network): Way {
+  const { runs } = network;
   const { centre, radius } = planet;
   const a = vec().subVectors(from.at, centre);
   const b = vec().subVectors(to.at, centre);
@@ -84,11 +88,26 @@ export function findWay(from: Joint & { out: THREE.Vector3 }, to: Joint, planet:
     let problem = findProblem(line, from, to, planet, runs, blocked);
     if (heights.some((height, i) => height - ground[i]! > HIGHEST)) problem ??= "far";
     if (isUnder && line.frames.some(({ at }) => planet.isRock(at))) problem ??= "solid";
+    if (blocksExit(line, from, to, planet, network)) problem ??= "exit";
     const way = { line, problem };
     if (!way.problem) return way;
     first ??= way;
   }
   return first ?? { line: lineThrough([from.at.clone(), to.at.clone()], () => upA), problem: "tight" };
+}
+
+/** Whether it runs right in front of the only way out of a machine that has no pipe yet. */
+function blocksExit({ frames }: Line, from: Joint, to: Joint, planet: Planet, { nodes }: Network) {
+  const outs = [...nodes].filter((node) => node.role === "out" && node.planet === planet);
+  const near = vec();
+  return outs.some((node) => {
+    if (node.links.length || node === from || node === to) return false;
+    if (outs.some((other) => other !== node && other.building === node.building)) return false;
+    return frames.some(({ at }) => {
+      const ahead = clamp(near.subVectors(at, node.at).dot(node.out), 0, AHEAD);
+      return near.copy(node.at).addScaledVector(node.out, ahead).distanceTo(at) < 2.1 * RADIUS;
+    });
+  });
 }
 
 /** What the pipe lies on along the way: whatever is on top, unless one of its ends is under a roof. Then it is the way over
@@ -135,7 +154,7 @@ function lift(
   from: Joint,
   to: Joint,
   planet: Planet,
-  runs: Set<Run>,
+  runs: Network["runs"],
 ) {
   const { centre } = planet;
   let heights = ground.map((g) => g + CLEAR);
@@ -195,7 +214,7 @@ function findProblem(
   from: Joint,
   to: Joint,
   planet: Planet,
-  runs: Set<Run>,
+  runs: Network["runs"],
   blocked: boolean,
 ): Problem | undefined {
   if (line.length > LONGEST + 0.5) return "far";
@@ -234,7 +253,7 @@ function touchesSolid(line: Line, from: Joint, to: Joint, planet: Planet) {
 }
 
 /** Whether it runs into another pipe or into itself. Where it joins one doesn't count. */
-function touchesPipe({ frames, last, length }: Line, from: Joint, to: Joint, planet: Planet, runs: Set<Run>) {
+function touchesPipe({ frames, last, length }: Line, from: Joint, to: Joint, planet: Planet, runs: Network["runs"]) {
   const isClose = (p: THREE.Vector3, q: THREE.Vector3) => p.distanceToSquared(q) < (1.8 * RADIUS) ** 2;
   const step = length / last;
   for (let i = 0; i <= last; i += 2)

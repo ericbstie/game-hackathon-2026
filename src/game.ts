@@ -41,11 +41,11 @@ import { Orbit } from "./world/orbit";
 import { World } from "./world/world";
 
 /** how close by a tank opens, and how far off a building says what it is doing, in metres */
-const REACH = 8.5;
+const REACH = 12;
 /** the same for the solar station, which is large: from the edge of its ring it is this far to its middle */
 const REACH_SOLAR = 18;
 /** and for a ship, which stands on a deck, from the ground beside that */
-const REACH_SHIP = 13;
+const REACH_SHIP = 18;
 /** how far beside the grip of a lever you can look, in metres */
 const LEVER = 1.2;
 /** how high above the ground the blades of a universe filter end */
@@ -316,7 +316,9 @@ export class Game {
       if (!isLarge && place.position.distanceTo(this.camera.position) > 34) return null;
       return { heights: heights.map((height) => height * scale), wide: girth * scale };
     });
-    return building ? `<b>${building.structure.name}</b>${building.machine!.words}` : "";
+    if (!building) return "";
+    const { structure, machine } = building;
+    return `<b>${structure.name}</b>${isTank(machine) ? "Come closer to open it<br>" : ""}${machine!.words}`;
   }
   /** The nearest building that you look at. `sizeOf` says where to look, how far beside it still counts and how close by you have to be, in metres. */
   private nearestAimed(

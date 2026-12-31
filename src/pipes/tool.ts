@@ -120,15 +120,15 @@ export class PipeTool {
     }
     if (end!.on) branch(end!, start.at);
     if (start.on) branch(start, end!.at);
-    const { runs } = this.pipes.network;
-    let way = findWay(start, end!, planet, runs);
+    const { network } = this.pipes;
+    let way = findWay(start, end!, planet, network);
     if (isOutput(start) && isOutput(end!)) way.problem = "outputs";
     for (let i = 0; !hit && i < 5 && way.problem === "far"; i++) {
       this.below = lerp(this.below, start.at.distanceTo(planet.centre) + OVERHANG, 0.12);
       this.soft!.lerp(planet.upAt(start.at), 0.12).normalize();
       end = this.openEnd(planet);
       isStretched = true;
-      way = findWay(start, end, planet, runs);
+      way = findWay(start, end, planet, network);
     }
     this.goal = end;
     this.way = way;

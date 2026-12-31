@@ -2,7 +2,7 @@
 // around everything. Which look is wanted and why: adr/004-design-style.
 import * as THREE from "three";
 import { loadPack, type Pack } from "../assets";
-import { dims } from "./daylight";
+import { dims, shines } from "./daylight";
 
 type Shader = THREE.WebGLProgramParametersWithUniforms;
 
@@ -37,6 +37,8 @@ interface Bands {
   teal: number;
   coral: number;
   rim: [number, number];
+  /** how gray it gets in the fog: what you build stays easier to see than the ground */
+  grey: number;
 }
 const MODEL: Bands = {
   shade: [0.02, 0.16],
@@ -45,6 +47,7 @@ const MODEL: Bands = {
   teal: 0.95,
   coral: 0.62,
   rim: [0.56, 0.74],
+  grey: 0.3,
 };
 const GROUND: Bands = {
   shade: [0, 0.2],
@@ -53,13 +56,14 @@ const GROUND: Bands = {
   teal: 0.7,
   coral: 0.45,
   rim: [0.62, 0.82],
+  grey: 0.72,
 };
 
 function toon(shader: Shader, bands: Bands, edge: number, gloss?: THREE.Texture) {
   const step = ([from, to]: [number, number], of: string) => `smoothstep(${from.toFixed(3)},${to.toFixed(3)},${of})`;
   if (gloss) shader.uniforms.gloss = { value: gloss };
   shader.uniforms.sunlight = sunlight;
-  dims(shader, "totalEmissiveRadiance*1.3");
+  dims(shader, "totalEmissiveRadiance*1.3", bands.grey);
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <common>", "#include <common>\nuniform vec4 sunlight;")
     .replace("#include <lights_fragment_begin>", TOWARDS_SUN)
@@ -183,6 +187,8 @@ export function groundMaterial(
 export function glowMaterial({ map }: Pack) {
   const material = new THREE.MeshBasicMaterial({ map });
   material.color.setScalar(1.35);
+  material.onBeforeCompile = shines;
+  material.customProgramCacheKey = () => "glow";
   return material;
 }
 

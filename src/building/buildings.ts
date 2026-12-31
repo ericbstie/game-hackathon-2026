@@ -221,8 +221,14 @@ export class Buildings {
   update(dt: number, eye: THREE.Vector3) {
     this.time += dt;
     this.pipes.update(dt, eye);
-    for (const { model, place, machine, parts } of this.all) {
+    for (const building of this.all) {
+      const { model, place, machine, parts } = building;
       const far = place.position.distanceTo(eye);
+      const isLost = !!place.planet && !place.planet.group.visible;
+      if (isLost !== !!building.isLost) {
+        building.isLost = isLost;
+        for (const part of [model, ...(parts ?? [])]) part.visible = !isLost;
+      }
       for (const part of [model, ...(parts ?? [])]) setLevel(part, far < 45 ? 0 : far < 160 ? 1 : 2);
       if (place instanceof Orbit) {
         model.position.copy(place.position);

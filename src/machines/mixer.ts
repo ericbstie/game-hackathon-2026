@@ -257,7 +257,7 @@ export class Mixer implements Tank, Source {
     if (missing.length) {
       const names = missing.map((r) => `${this.counts[r] ? "more " : ""}${nameOf(r).toLowerCase()}`).join(" or ");
       const isShut = missing.every((resource) => !passes(this.sieves.in, resource));
-      return isShut ? `Doesn't let in ${names.replace("more ", "")}` : `Waiting for ${names}`;
+      return isShut ? `Takes no ${names.replace("more ", "")} from pipes` : `Waiting for ${names}`;
     }
     return `${total} of ${MIXER_ROOM}`;
   }

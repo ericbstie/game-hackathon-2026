@@ -28,7 +28,7 @@ export class Inventory {
   onClose = () => {};
   private readonly element = document.createElement("div");
   private readonly board = document.createElement("div");
-  private tank: Tank | null = null;
+  tank: Tank | null = null;
   private coming = (): Resource[] => [];
   /** the schedule, when it is a ship, and whether that is what you look at */
   private timetable: Timetable | null = null;

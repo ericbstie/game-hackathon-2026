@@ -8,6 +8,7 @@ import { CARRIER } from "../machines/carrier";
 import { flatten, vec } from "../math";
 import { entriesOf, nameOf, shortOf } from "../resources";
 import { play } from "../sound";
+import type { World } from "../world/world";
 import { Beacon, type Lit } from "./beacon";
 import { type Line, LINES, type Thing } from "./lines";
 import { Pane } from "./pane";
@@ -50,15 +51,20 @@ function litOf(thing: Thing): Lit | null {
   if (structure.place === "orbit") return null;
   return { position: place.position, turn: place.turn, wide: structure.girth * structure.scale * 1.15, model };
 }
-/** The planet it stands on, when the ground of that is between you and it. */
-function planetBefore(thing: Thing, eye: THREE.Vector3) {
-  const place = "place" in thing ? thing.place : "up" in thing ? thing : null;
-  return place && vec().subVectors(eye, place.position).dot(place.up) < -HIGH ? place.planet : undefined;
+/** The planet it is at, when that is between you and it. */
+function planetBefore(thing: Thing, eye: THREE.Vector3, world: World) {
+  if ("centre" in thing) return undefined;
+  const planet = world.nearest(positionOf(thing));
+  const from = vec().subVectors(eye, planet.centre);
+  const to = vec().subVectors(positionOf(thing), planet.centre);
+  const ground = Math.min(planet.radius, from.length(), to.length());
+  const horizon = Math.acos(ground / from.length()) + Math.acos(ground / (to.length() + HIGH));
+  return from.angleTo(to) > horizon ? planet : undefined;
 }
 /** From your eye to it, or to where it would rise over the horizon. */
-function wayTo(thing: Thing, eye: THREE.Vector3) {
+function wayTo(thing: Thing, eye: THREE.Vector3, world: World) {
   const way = vec().subVectors(positionOf(thing), eye);
-  const planet = planetBefore(thing, eye);
+  const planet = planetBefore(thing, eye, world);
   if (!planet) return way;
   const up = vec().subVectors(eye, planet.centre);
   const edge = Math.min(1, planet.radius / up.length());
@@ -87,38 +93,40 @@ export class Guide {
     return LINES[this.step];
   }
   update(dt: number, game: Game, isStill: boolean) {
-    const { story, builder, inventory, overlay, camera } = game;
+    const { story, builder, inventory, overlay, camera, world } = game;
     const before = this.step;
     while (this.line?.follows && !LINES[this.step - 1]!.isDone(game)) this.step--;
     while (this.line?.isDone(game)) this.step++;
     if (this.step > before && before) play("valid");
     // the next thing can take a while to come
     const line = this.line?.takes && !story.offers.has(this.line.takes) ? undefined : this.line;
-    this.things = line?.about?.(game).flatMap((some) => this.nearest(some, camera.position) ?? []) ?? [];
-    overlay.lead = line?.puts ?? [];
+    this.things = line?.about?.(game).flatMap((some) => this.nearest(some, camera.position, world) ?? []) ?? [];
+    const isMeant = (thing: Thing) =>
+      thing === inventory.tank || ("machine" in thing && thing.machine === inventory.tank);
+    overlay.lead = (line?.about?.(game).flat().some(isMeant) && line.puts) || [];
     builder.circle.lead(line?.takes);
     builder.pipeTool.lead = this.things.filter((thing) => "place" in thing);
     builder.hud.glow("pipe", line?.tool === "pipe" && builder.tool !== "pipe");
     const isBusy = builder.circle.isOpen || inventory.isOpen;
-    const way = this.way(camera);
+    const way = this.way(camera, world);
     if (line && !isBusy) this.pane.say(line.words, this.noteOn(line, game));
     else this.pane.say("");
     this.pane.update(dt, way && this.turnTo(way, camera), this.isAimed, !!builder.tool, isStill);
     this.light(dt, camera.position);
   }
 
-  private nearest(things: Thing[], eye: THREE.Vector3) {
+  private nearest(things: Thing[], eye: THREE.Vector3, world: World) {
     const farTo = (thing: Thing) =>
       positionOf(thing).distanceTo(eye) *
       (this.things.includes(thing) ? RATHER : 1) *
-      (planetBefore(thing, eye) ? BEHIND : 1);
+      (planetBefore(thing, eye, world) ? BEHIND : 1);
     return things.reduce<Thing | null>((best, thing) => (best && farTo(best) <= farTo(thing) ? best : thing), null);
   }
   /** Where the first of them is, as seen by the eye. */
-  private way(camera: THREE.PerspectiveCamera) {
+  private way(camera: THREE.PerspectiveCamera, world: World) {
     const [thing] = this.things;
     if (!thing) return null;
-    const way = wayTo(thing, camera.position);
+    const way = wayTo(thing, camera.position, world);
     const far = way.length();
     way.applyQuaternion(camera.quaternion.clone().invert());
     const size = "centre" in thing ? thing.radius / far : 0;
@@ -147,7 +155,7 @@ export class Guide {
     if (!thing) return "";
     const { position } = game.camera;
     const far = positionOf(thing).distanceTo(position) - ("centre" in thing ? thing.radius : 0);
-    return far > FAR || planetBefore(thing, position) ? `${Math.round(far / 10) * 10} m` : "";
+    return far > FAR || planetBefore(thing, position, game.world) ? `${Math.round(far / 10) * 10} m` : "";
   }
   private light(dt: number, eye: THREE.Vector3) {
     for (const beacon of this.beacons) if (!this.things.includes(beacon.thing as Thing)) beacon.stop();

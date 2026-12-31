@@ -21,7 +21,7 @@ const PLANETS = [
 const REACH = 120;
 
 /** how brightly the place to go to next glows through the fog, and one where you have been */
-const GLOW = { next: 1, visited: 0.34 };
+const GLOW = { next: 1, visited: 0.2 };
 
 export class World {
   readonly sphere: DysonSphere;
@@ -48,7 +48,7 @@ export class World {
     this.glows = [
       ...planets.map(({ centre, radius, file }) => ({ at: centre, radius, colour: new THREE.Color(file.air) })),
       { at: SUN_AT, radius: SUN_RADIUS, colour: new THREE.Color("#ffb45e") },
-    ].map((glow) => ({ ...glow, strength: 0 }));
+    ].map((glow) => ({ ...glow, strength: 0, lead: 0 }));
     this.obstacles.add(this.sphere);
   }
 
@@ -173,7 +173,9 @@ export class World {
   guide(next: Planet | "sun" | null, visited: Set<Planet>, eye: THREE.Vector3, dt: number) {
     this.glows.forEach((glow, i) => {
       const planet = this.planets[i];
-      const wanted = next === (planet ?? "sun") ? GLOW.next : planet && visited.has(planet) ? GLOW.visited : 0;
+      const isNext = next === (planet ?? "sun");
+      const wanted = isNext ? GLOW.next : planet && visited.has(planet) ? GLOW.visited : 0;
+      glow.lead += (Number(isNext) - glow.lead) * ease(1, dt);
       // once you can see the place itself, it needs no glow
       const isNear = clearness(eye, vec().subVectors(eye, glow.at).setLength(glow.radius).add(glow.at), SUN_AT);
       glow.strength += (wanted * (1 - isNear) - glow.strength) * ease(isNear > 0.05 ? 3 : 0.5, dt);

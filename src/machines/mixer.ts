@@ -8,7 +8,7 @@ import { PEARL } from "../look/pearl";
 import { GLINT, wetMaterial } from "../look/wet";
 import { clamp, ease, lerp, TAU, vec } from "../math";
 import { enliven, type LivePipe } from "../pipes/paint";
-import { COLOURS, nameOf, noCounts, type Resource } from "../resources";
+import { COLOURS, nameOf, noCounts, passes, type Resource } from "../resources";
 import { hum, playAt } from "../sound";
 import { Layers } from "./layers";
 import { FULL, type Source, TAKES, type Tank } from "./machine";
@@ -254,8 +254,11 @@ export class Mixer implements Tank, Source {
     if (!total) return this.eaten ? "Empty" : "Connect ore";
     if (this.making) return `Making ${nameOf(this.making.makes).toLowerCase()}`;
     if (total >= MIXER_ROOM) return this.hasSent ? "Full. What is in it has nowhere to go" : "Full. Connect its output";
-    if (missing.length)
-      return `Waiting for ${missing.map((resource) => `${this.counts[resource] ? "more " : ""}${nameOf(resource).toLowerCase()}`).join(" or ")}`;
+    if (missing.length) {
+      const names = missing.map((r) => `${this.counts[r] ? "more " : ""}${nameOf(r).toLowerCase()}`).join(" or ");
+      const isShut = missing.every((resource) => !passes(this.sieves.in, resource));
+      return isShut ? `Doesn't let in ${names.replace("more ", "")}` : `Waiting for ${names}`;
+    }
     return `${total} of ${MIXER_ROOM}`;
   }
   shake(strength: number) {

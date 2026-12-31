@@ -263,7 +263,7 @@ export const LINES: Line[] = [
       joined(game, all(game, "harvester"), near(game, "bolt", "mixer")).length > 0 || game.story.met.has("cube"),
   ),
   {
-    words: "Press [E] at it and put in dense ore",
+    words: "Press [E] at it and click on your dense ore",
     follows: true,
     isDone: ({ story }) => story.met.has("cube"),
     about: (game) => [near(game, "bolt", "mixer")],

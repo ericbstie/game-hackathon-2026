@@ -8,7 +8,7 @@ import { clamp, flatten, ease, TAU, vec, Y } from "../math";
 import type { Change } from "../overlay";
 import { priceOf } from "../pictures";
 import type { Run } from "../pipes/network";
-import { exits } from "../pipes/route";
+import { exits, findWay } from "../pipes/route";
 import { PipeTool, TURN } from "../pipes/tool";
 import { entriesOf, minus, nameOf, noCounts, shortOf, type Some } from "../resources";
 import { play } from "../sound";
@@ -44,6 +44,11 @@ const FOOT = 0.4;
 const ASIDE = Math.PI / 2;
 /** the room that a pipe needs to come out of a machine and bend, in metres */
 const BEND = 4;
+/** how far off a chest turns towards a way out, in metres */
+const CLOSE_BY = 30;
+/** how many ways round it tries, and the seconds until it looks again */
+const WAYS = 8;
+const AGAIN = 0.4;
 /** how far from your feet it stands at least, as a part of how far off you can put it down */
 const AT_FEET = 0.75;
 /** why something can't stand somewhere, when it could a little further on */
@@ -124,6 +129,8 @@ export class Builder {
   /** how long it still says how to pick something */
   private lost = 0;
   private turns = 0;
+  /** how a chest was turned last towards what comes out of a machine */
+  private towards: { at: THREE.Vector3; since: number; turn: number } | null = null;
   private state: State = "";
   private time = 0;
 
@@ -500,7 +507,8 @@ export class Builder {
     };
   }
   /** Its front towards you, in steps, plus however far you turned it. A lightning bolt is never right in front of it. */
-  private seatOn(place: Place, { scale, lift, front, place: kind, isWired }: Structure, spot?: Spot): Seat {
+  private seatOn(place: Place, structure: Structure, spot?: Spot): Seat {
+    const { scale, lift, front, place: kind, isWired, ports } = structure;
     if (kind === "orbit") return { place, position: place.position.clone(), turn: place.turn.clone() };
     if (this.old) {
       const { position, quaternion } = this.old.model;
@@ -518,6 +526,7 @@ export class Builder {
       const beside = Math.atan2(Math.sin(faces - bolt), Math.cos(faces - bolt));
       if (Math.abs(beside) < ASIDE) faces = bolt + (beside < 0 ? -ASIDE : ASIDE);
     }
+    if (ports.length === 1 && ports[0]!.role === "in") faces += this.towardsPipe(structure, place, faces - front);
     const steps = Math.round((faces - front) / TURN) + this.turns;
     return {
       place,
@@ -525,6 +534,41 @@ export class Builder {
       position: place.position.clone().addScaledVector(place.up, lift * scale),
       turn: place.turn.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Y, steps * TURN)),
     };
+  }
+
+  /** How much further something with only one way in turns, for the shortest pipe from the closest way out. */
+  private towardsPipe({ ports, scale, lift }: Structure, place: Place, turn: number) {
+    const { planet, position, up } = place;
+    const last = this.towards;
+    if (last && this.time - last.since < AGAIN && last.at.distanceTo(position) < 2) return last.turn - turn;
+    const { network } = this.buildings.pipes;
+    const far = ({ at }: { at: THREE.Vector3 }) => at.distanceTo(position);
+    const from = exits(planet!, network)
+      .filter((node) => far(node) < CLOSE_BY)
+      .sort((a, b) => far(a) - far(b))[0];
+    let best = { turn, length: Infinity };
+    for (let i = 0; from && i < WAYS; i++) {
+      const angle = turn + (i * TAU) / WAYS;
+      const seat = place.turn.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Y, angle));
+      const [{ at, out }] = ports as [Structure["ports"][0]];
+      const end = {
+        kind: "port" as const,
+        planet: planet!,
+        up,
+        at: vec(...at)
+          .setY(at[1] + lift)
+          .multiplyScalar(scale)
+          .applyQuaternion(seat)
+          .add(position),
+        out: vec(...out).applyQuaternion(seat),
+      };
+      const { line, problem } = findWay(from, end, planet!, network);
+      // it would run through the thing itself
+      const isThrough = line.frames.some((frame) => frame.at.distanceTo(position) < end.at.distanceTo(position) - 0.5);
+      if (!problem && !isThrough && line.length < best.length) best = { turn: angle, length: line.length };
+    }
+    this.towards = { at: position.clone(), since: this.time, turn: best.turn };
+    return best.turn - turn;
   }
 
   // ---------- every frame ----------

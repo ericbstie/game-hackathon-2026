@@ -23,7 +23,6 @@ export class Spaceship {
   isIn = false;
   isLanded = true;
   private readonly craft: Craft;
-  private readonly cockpit: THREE.Object3D | undefined;
   /** how it stands on the ground, which it eases into after it touches down */
   private readonly rest = { position: vec(), turn: new THREE.Quaternion() };
   /** seconds since it left the ground */
@@ -37,7 +36,6 @@ export class Spaceship {
     private readonly harden: (building: Building) => void,
   ) {
     this.craft = new Craft(building.model, dust);
-    this.cockpit = building.model.getObjectByName("cockpit");
     this.stand(building.place, building.model.position, building.model.quaternion);
   }
 
@@ -126,7 +124,8 @@ export class Spaceship {
   /** Call it after moving the player. */
   update(dt: number) {
     const { player, model, craft } = this;
-    if (this.cockpit) this.cockpit.visible = this.isIn;
+    craft.isManned = this.isIn;
+    craft.tell(this.high, player.up);
     if (!this.isIn) return craft.fly(dt, 0, 1);
     if (player.grounded && !this.isLanded) this.settle();
     this.isLanded = player.grounded;

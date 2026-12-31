@@ -4,6 +4,9 @@ import { FITS, hologram, hologramMesh, REFUSED, SNAPPED } from "../look/hologram
 import { clamp, ease, lerp, vec } from "../math";
 import { play } from "../sound";
 import type { Building } from "../building/building";
+import type { Role } from "../building/structures";
+import { isTank } from "../machines/machine";
+import { sum } from "../resources";
 import type { Planet } from "../world/planet";
 import { along, type Line, lineThrough } from "./line";
 import { isFree, isNode, type Joint, joins, type Node } from "./network";
@@ -183,7 +186,9 @@ export class PipeTool {
       const ahead = away.subVectors(node.at, ray.origin).dot(ray.direction);
       if (ahead < 0 || away.length() > 46) continue;
       const near = ray.distanceToPoint(node.at) / (1.15 + ahead * 0.055) + (node.out.dot(away) > 0 ? 0.3 : 0);
-      const off = near * (this.isAside(node) ? 1.6 : 1);
+      const isEarly =
+        !from && node.role === "out" && node.building && isUnused(node.building, this.ringsOf(node.building));
+      const off = near * (this.isAside(node) ? 1.6 : 1) * (isEarly ? 2.5 : 1);
       if (off >= score) continue;
       score = off;
       best = node;
@@ -213,13 +218,15 @@ export class PipeTool {
     }
     return best;
   }
+  private ringsOf(building: Building) {
+    return [...this.pipes.network.nodes].filter((node) => node.building === building && node.kind === "port");
+  }
   /** The free rings of the machine that is pointed at, the best one first. */
   private ofMachine(ray: THREE.Ray, from: Joint | null) {
     let building: Building | undefined;
     let near = 34;
     const middle = vec();
-    const nodes = [...this.pipes.network.nodes];
-    for (const its of new Set(nodes.map((node) => node.building))) {
+    for (const its of new Set([...this.pipes.network.nodes].map((node) => node.building))) {
       if (!its) continue;
       const { heights, girth, scale } = its.structure;
       for (const height of heights) {
@@ -231,13 +238,12 @@ export class PipeTool {
         building = its;
       }
     }
-    const isIn = roleOf(from) === "in";
-    const goes = (role: Node["role"]) => (from && !isIn ? role !== "out" : role !== "in");
+    const its = building ? this.ringsOf(building) : [];
+    const isIn = from ? roleOf(from) === "in" : !(building && isUnused(building, its));
+    const goes = (role: Node["role"]) => (isIn ? role !== "in" : role !== "out");
     const at = from?.at ?? ray.origin;
-    return nodes
-      .filter(
-        (node) => building && node.building === building && node.kind === "port" && isFree(node) && goes(node.role),
-      )
+    return its
+      .filter((node) => isFree(node) && goes(node.role))
       .filter((node) => !from || (node.building !== (from as Node).building && !areOutputs(from, node)))
       .sort((a, b) => a.at.distanceTo(at) - b.at.distanceTo(at));
   }
@@ -248,9 +254,7 @@ export class PipeTool {
     if (best?.start === start && best.hit === hit && time - best.since < AGAIN) return best.pair;
     const { network } = this.pipes;
     const building = isNode(start) ? start.building : undefined;
-    const starts = building
-      ? [...network.nodes].filter((node) => node.building === building && node.kind === "port" && isFree(node))
-      : [start];
+    const starts = building ? this.ringsOf(building).filter(isFree) : [start];
     const pairs = starts.flatMap((from) =>
       this.ofMachine(ray, from).map((end) => ({ start: from, end, way: findWay(from, end, start.planet, network) })),
     );
@@ -374,7 +378,30 @@ export class PipeTool {
   }
 }
 
-const roleOf = (joint: Joint | null) => (joint && isNode(joint) ? joint.role : undefined);
+/** Of a ring, or of the only kind of rings that a loose pipe is joined to. */
+function roleOf(joint: Joint | null): Role | undefined {
+  if (!joint) return;
+  if (isNode(joint) && joint.role) return joint.role;
+  const runs = new Set(isNode(joint) ? joint.links : [joint.on?.run ?? []].flat());
+  const roles = new Set<Role>();
+  for (const run of runs)
+    for (const { node } of run.stops) {
+      if (node.role) roles.add(node.role);
+      for (const link of node.links) runs.add(link);
+    }
+  return roles.size === 1 ? [...roles][0] : undefined;
+}
+/** Whether it is a mixer or the like that nothing has gone into yet. */
+function isUnused({ machine, structure }: Building, nodes: Node[]) {
+  const ins = nodes.filter((node) => node.role === "in");
+  return (
+    isTank(machine) &&
+    ins.length > 0 &&
+    structure.ports.length > ins.length &&
+    !sum(machine.counts) &&
+    ins.every((node) => !node.links.length)
+  );
+}
 /** Whether nothing can go from one to the other: a drill passes on what other drills dig, but takes in nothing else. */
 const areOutputs = (a: Joint, b: Joint) => {
   const roles = [roleOf(a), roleOf(b)];

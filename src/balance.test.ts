@@ -31,11 +31,11 @@ const ENOUGH = Math.max(...Object.values(COSTS).map(({ coil = 0 }: Some) => coil
 const FILTERS = 3;
 /** Someone who builds out Prism and Cinder, brings a filter to every world with a bolt for each, and then goes to the sun. */
 const PLAY: Step[] = [
-  ...[near("mixer"), near("drill"), near("drill"), near("teleporter", DENSE)],
+  ...[near("mixer"), near("drill"), near("drill"), near("store", DENSE)],
   ...repeat(PRISM / 2 - 1, () => [far("drill"), far("drill"), near("mixer", DENSE)]),
   ...repeat(ofCinder("volcano"), (i) => [
     far("drill", i ? 1 : 2),
-    ...[near("extractor"), near("mixer"), near("teleporter", { obsidian: 1 / MIXING })],
+    ...[near("extractor"), near("mixer"), near("store", { obsidian: 1 / MIXING })],
   ]),
   ...[far("mixer", 2, COILS), near("mixer", COILS)],
   ...repeat(FILTERS, (i) => [
@@ -78,8 +78,8 @@ function longestIdle() {
 }
 
 test("what you start with gets dense ore going, and has two more drills in it", () => {
-  const { mixer, drill, teleporter } = COSTS;
-  expect(mixer.dense! + 4 * drill.dense! + teleporter.dense!).toBeLessThanOrEqual(START.dense!);
+  const { mixer, drill, store } = COSTS;
+  expect(mixer.dense! + 4 * drill.dense! + store.dense!).toBeLessThanOrEqual(START.dense!);
 });
 
 test("every volcano has a deposit, so that dense ore keeps coming from the first world", () => {

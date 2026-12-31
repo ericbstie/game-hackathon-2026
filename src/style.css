@@ -68,7 +68,7 @@ kbd {
 body:not(.playing) #hud {
   visibility: hidden;
 }
-/* a storage tank is open */
+/* a storage chest is open */
 .looking :is(.build, #tip) {
   visibility: hidden;
 }

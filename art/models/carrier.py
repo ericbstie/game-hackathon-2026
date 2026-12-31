@@ -1,5 +1,5 @@
 """The carrier, 1 unit = 2.9 m: a ship for cargo that stands on its legs with its nose towards +z. It is built from flat
-plates, with every corner cut off. The window of the storage tank fits in its hold, and on either side there is a way in that
+plates, with every corner cut off. The window of the storage chest fits in its hold, and on either side there is a way in that
 is as wide as a pipe."""
 
 from kit import *

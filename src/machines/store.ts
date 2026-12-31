@@ -1,23 +1,22 @@
-// The storage tank: keeps everything that is piped into it, in layers behind a window, until something else takes it.
+// The storage chest: keeps everything that is piped into it, in layers behind a window, until you take it out.
 import type * as THREE from "three";
 import { vec } from "../math";
-import { type Resource, RESOURCES } from "../resources";
+import type { Resource } from "../resources";
 import { playAt } from "../sound";
 import { Hold, holdWindow } from "./hold";
-import { FULL, type Source, TAKES, type Tank } from "./machine";
+import { FULL, TAKES, type Tank } from "./machine";
 
 /** lumps it holds */
-const SPACE = 240;
+const SPACE = 1000;
 
 export function fitStore(model: THREE.Object3D) {
   model.add(holdWindow());
 }
 
-export class Store implements Tank, Source {
+export class Store implements Tank {
   eaten = 0;
-  readonly sieves = { in: new Set<Resource>(), out: new Set<Resource>() };
+  readonly sieves = { in: new Set<Resource>() };
   readonly space = SPACE;
-  readonly every = 0.6;
   isOpen = false;
   private readonly hold;
   private lid = 0;
@@ -35,16 +34,10 @@ export class Store implements Tank, Source {
   wants(resource: Resource, coming: Resource[]) {
     return this.roomFor(resource, coming) ? TAKES : FULL;
   }
-  take(resource: Resource, input: number) {
+  take(resource: Resource) {
     this.eaten++;
-    this.hold.add(resource, input ? 0.9 : -0.9);
+    this.hold.add(resource, this.eaten % 2 ? 0.9 : -0.9);
     playAt("splash", this.model.getWorldPosition(vec()), 0.6);
-  }
-  offers() {
-    return RESOURCES.filter((resource) => this.counts[resource]);
-  }
-  draw(resource: Resource) {
-    this.hold.take(0.5, resource);
   }
   roomFor(_: Resource, coming: Resource[]) {
     return Math.max(0, SPACE - this.hold.count - coming.length);

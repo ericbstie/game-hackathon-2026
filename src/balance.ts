@@ -9,7 +9,6 @@ export const COSTS: Record<Structure["id"], Some> = {
   drill: { dense: 20 },
   fastdrill: { dense: 45, obsidian: 25 },
   mixer: { dense: 45 },
-  teleporter: { dense: 20 },
   store: { dense: 20 },
   extractor: { dense: 40 },
   harvester: { dense: 20, coil: 5 },

@@ -87,7 +87,7 @@ export class Player {
   private time = 0;
   private readonly held = vec();
   private wedged = 0;
-  /** how long the ship has lain against rock, just above the ground */
+  /** how long the ship has lain still on rock */
   private resting = 0;
 
   constructor(private readonly world: World) {}
@@ -350,8 +350,13 @@ export class Player {
     } else if (this.wedged > 1.5) this.position.copy(planet.surface(up, eye));
     this.floor = floor;
     this.high = at.length() - eye - floor;
-    this.resting = this.flying && !thrust && this.high < 2.5 && velocity.length() < 1 ? this.resting + dt : 0;
-    if (this.resting > 0.4) this.land(0, 0, elevation);
+    const isComingDown = this.flying && !go && !strafe && rise <= 0;
+    this.resting = isComingDown && this.high < 40 && this.position.distanceTo(from) < dt ? this.resting + dt : 0;
+    if (this.resting > 0.5) {
+      // on the edge of a rock it stays up there
+      if (this.high > 2.5) this.floor += this.high;
+      this.land(0, 0, elevation);
+    }
     this.feel(dt, strafe, thrust, fast);
   }
 

@@ -4,6 +4,7 @@
 @import "./building/hud.css";
 @import "./inventory.css";
 @import "./overlay.css";
+@import "./hud.css";
 
 :root {
   color-scheme: dark;
@@ -27,6 +28,7 @@
   --dab4: url("../assets/ui/dab4.webp");
   --swipe: url("../assets/ui/swipe.webp");
   --key: url("../assets/ui/key.webp");
+  --orbit: url("../assets/ui/orbit.webp");
   --patch: url("../assets/ui/patch.webp");
 }
 * {
@@ -71,26 +73,6 @@ body:not(.playing) #hud {
 /* something is open */
 .looking .build {
   visibility: hidden;
-}
-
-#planet {
-  position: fixed;
-  left: 0;
-  top: 0;
-  opacity: 0;
-  transition: opacity 0.25s;
-  pointer-events: none;
-  line-height: 1.15;
-  text-shadow:
-    0 1px 3px var(--night),
-    0 0 8px var(--night);
-}
-#planet.on {
-  opacity: 1;
-}
-#planet b {
-  display: block;
-  font: 900 24px/1 var(--title);
 }
 
 #loading,
@@ -179,6 +161,7 @@ dd {
 kbd,
 #play,
 .hint,
+#flight p,
 .bar li,
 .bag :is(button, em, i:not(:empty)),
 .inventory
@@ -219,6 +202,7 @@ kbd,
   kbd,
   #play,
   .hint,
+  #flight p,
   .bar li,
   .circle li,
   .bag :is(button, em, i:not(:empty)),

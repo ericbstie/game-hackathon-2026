@@ -23,6 +23,9 @@ const GOES = 0.18;
 /** where it hangs, from where the light starts */
 const PLACE = vec(0.02, 0.2, 0.02);
 
+/** how much larger it is there than above the tool */
+const IN_CRAFT = 1.4;
+
 /** into how many the light from the tool is divided */
 const RAYS = 12;
 
@@ -124,6 +127,13 @@ export class Pane {
     return new Pane(swipe, key);
   }
 
+  /** Where the light comes from: the tool, or the dashboard of your spaceship. */
+  standOn(foot: THREE.Object3D, isInCraft: boolean) {
+    foot.add(this.group);
+    // the nose of the ship is at +z, and there you see it through wider eyes than the tool
+    this.group.rotation.y = isInCraft ? Math.PI : 0;
+    this.group.scale.setScalar(isInCraft ? IN_CRAFT / foot.getWorldScale(vec()).x : 1);
+  }
   /** Shows this from now on, or nothing. The note stands small below it, and can change all the time. */
   say(words: string, note = "") {
     this.next = { words, note };

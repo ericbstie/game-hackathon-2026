@@ -1,30 +1,114 @@
-// The small words on screen: the name of a planet or the sun when you look at it from far away.
+// The small words on screen: the name of a planet or the sun when you look at it from far away, where your spaceship is, and
+// what you need to fly it.
 import type * as THREE from "three";
 import type { Game } from "./game";
+import type { Building } from "./building/building";
 import { vec } from "./math";
+import type { Spaceship } from "./ships/spaceship";
+import { ORBIT } from "./world/orbit";
 import type { Planet } from "./world/planet";
 import { SPHERE_RADIUS } from "./world/sphere";
 import { SUN_AT, SUN_RADIUS } from "./world/sun";
 
+/** how far off your spaceship is before you see where, in metres */
+const LOST = 45;
+/** how far from the edge of the screen that stays, in pixels */
+const EDGE = 64;
+/** how high up the ground still matters, in metres */
+const LOW = 400;
+/** the ring is this much wider than what it is around, and at least this wide on the screen, in pixels */
+const RING = { wider: 1.3, least: 46 };
+const paint = (keys: Record<string, string>) =>
+  Object.entries(keys)
+    .map(([some, word]) => `<dt>${some.replace(/\w+/g, "<kbd>$&</kbd>")}</dt><dd>${word}</dd>`)
+    .join("");
+/** What the keys do in the air, and on the ground. */
+const KEYS = {
+  air: paint({ "W S": "Forward, back", "A D": "Sideways", Space: "Up", C: "Down", Shift: "Faster" }),
+  ground: paint({ Space: "Lift off", E: "Get out" }),
+  sun: paint({ B: "Build menu" }),
+};
+
 export class Hud {
   private readonly label = document.querySelector<HTMLElement>("#planet")!;
+  private readonly marker = document.querySelector<HTMLElement>("#craft")!;
+  private readonly flight = document.querySelector<HTMLElement>("#flight")!;
+  private readonly gauges = this.flight.querySelectorAll("b");
+  private readonly keys = this.flight.querySelector("dl")!;
+  /** where you fly to: what you looked at last */
+  private goal: string | undefined;
+  private shown = "";
 
   update(game: Game) {
-    const seen = game.builder.isBusy || game.builder.note || game.inventory.isOpen ? undefined : lookedAt(game);
+    const { craft, inventory, builder } = game;
+    const isFlying = !!craft?.isIn;
+    const isFree = !builder.isBusy && !inventory.isOpen;
+    const seen = isFree && !(builder.note && !isFlying) ? this.find(game, isFlying) : undefined;
     this.label.classList.toggle("on", !!seen);
+    this.label.classList.toggle("goal", isFlying);
     if (seen) this.showLabel(seen, game);
+    const far = craft && !isFlying ? craft.position.distanceTo(game.camera.position) : 0;
+    this.marker.classList.toggle("on", isFree && far > LOST);
+    if (far > LOST) this.showMarker(craft!.position, far, game.camera);
+    document.body.classList.toggle("in-craft", isFlying);
+    if (isFlying) this.showFlight(game, craft!);
+  }
+  /** What you look at. In your spaceship that stays, until you look at something else. */
+  private find(game: Game, isFlying: boolean) {
+    const sights = sightsOf(game);
+    const aimed = sights.find((sight) => isAimed(sight, game));
+    if (!isFlying || aimed) this.goal = aimed?.name;
+    const ahead = ({ centre }: Sight) => vec().copy(centre).project(game.camera).z < 1;
+    return aimed ?? sights.find((sight) => sight.name === this.goal && ahead(sight));
   }
   private showLabel({ centre, radius, name, note }: Sight, { camera, player }: Game) {
-    const beside = vec()
-      .crossVectors(player.look, player.head)
-      .normalize()
-      .multiplyScalar(radius * 1.1);
-    const { x, y } = beside.add(centre).project(camera);
-    this.label.style.translate = `${((x + 1) / 2) * innerWidth + 10}px ${((1 - y) / 2) * innerHeight - 22}px`;
-    const [title, small] = this.label.children as unknown as [HTMLElement, HTMLElement];
-    title.textContent = name;
-    small.textContent = note ?? `${Math.round((centre.distanceTo(camera.position) - radius) / 10) * 10} m`;
+    const far = centre.distanceTo(camera.position);
+    const beside = vec().crossVectors(player.look, player.head).normalize().multiplyScalar(radius);
+    const middle = onScreen(centre, camera);
+    const half = Math.max(onScreen(beside.add(centre), camera).x - middle.x, 0);
+    const ring = Math.max(half * RING.wider, RING.least);
+    this.label.style.setProperty("--ring", `${ring * 2}px`);
+    this.label.style.translate = `${middle.x}px ${middle.y}px`;
+    // beside it, or in your spaceship where the ring is open, and always on the screen
+    const isGoal = this.label.classList.contains("goal");
+    const [x, y] = isGoal ? [ring * 0.5, Math.max(-ring - 14, 40 - middle.y)] : [half * 1.1 + 10, 0];
+    this.label.style.setProperty("--beside", `${x}px`);
+    this.label.style.setProperty("--over", `${y - 22}px`);
+    const [, title, small] = this.label.children as unknown as HTMLElement[];
+    title!.textContent = name;
+    small!.textContent = note ?? `${Math.round((far - radius) / 10) * 10} m`;
   }
+  /** Where it is, or at the edge of the screen on the side to turn to. */
+  private showMarker(position: THREE.Vector3, far: number, camera: THREE.PerspectiveCamera) {
+    const to = vec().copy(position).applyMatrix4(camera.matrixWorldInverse);
+    const { x, y } = onScreen(position, camera);
+    const half = { x: innerWidth / 2, y: innerHeight / 2 };
+    const way = to.z < 0 ? { x: x - half.x, y: y - half.y } : { x: to.x, y: -to.y };
+    const fits = Math.min((half.x - EDGE) / Math.abs(way.x), (half.y - EDGE) / Math.abs(way.y));
+    const isOut = to.z >= 0 || fits < 1;
+    const size = isOut ? fits : 1;
+    this.marker.style.translate = `${half.x + way.x * size}px ${half.y + way.y * size}px`;
+    this.marker.style.setProperty("--turn", `${isOut ? Math.atan2(way.y, way.x) : Math.PI / 2}rad`);
+    this.marker.lastElementChild!.textContent = `Spaceship ${Math.round(far / 10) * 10} m`;
+  }
+  private showFlight({ builder, story, camera, buildings }: Game, { speed, high, isLanded }: Spaceship) {
+    this.gauges[0]!.textContent = `${Math.round(speed)}`;
+    this.gauges[1]!.textContent = `${Math.round(high)}`;
+    this.gauges[1]!.parentElement!.hidden = high >= LOW;
+    // the solar station is all that you build from your seat
+    const isAtSun = camera.position.distanceTo(SUN_AT) < ORBIT.far * 2 && !buildings.all.some(isSolar);
+    const keys = isLanded ? KEYS.ground : KEYS.air + (isAtSun && story.offers.has("solar") ? KEYS.sun : "");
+    // then the mouse says what to do
+    this.keys.hidden = !!builder.tool;
+    if (keys !== this.shown) this.keys.innerHTML = this.shown = keys;
+  }
+}
+
+const isSolar = ({ structure }: Building) => structure.id === "solar";
+/** In pixels. */
+function onScreen(point: THREE.Vector3, camera: THREE.PerspectiveCamera) {
+  const { x, y } = vec().copy(point).project(camera);
+  return { x: ((x + 1) / 2) * innerWidth, y: ((1 - y) / 2) * innerHeight };
 }
 
 /** Something large and far away with a name. */
@@ -35,8 +119,8 @@ interface Sight {
   /** what to say about it, when that is not how far it is */
   note?: string;
 }
-/** The nearest of those that you look at, if the planet you are on isn't in front of it. */
-function lookedAt({ world, camera, player }: Game): Sight | undefined {
+/** Those that you could look at, the nearest first: far enough, and with neither fog nor the planet you are on before it. */
+function sightsOf({ world, camera, player }: Game): Sight[] {
   const sights: Sight[] = world.planets
     .filter((planet) => planet !== player.near || player.high > 90)
     .map(({ centre, radius, file }) => ({ centre, radius, name: file.label }));
@@ -48,17 +132,17 @@ function lookedAt({ world, camera, player }: Game): Sight | undefined {
       : { centre: SUN_AT, radius: SUN_RADIUS, name: "Sun" },
   );
   const farTo = ({ centre }: Sight) => centre.distanceTo(camera.position);
-  const isAimed = (sight: Sight) => {
-    const far = farTo(sight);
-    const to = vec().subVectors(sight.centre, camera.position);
-    return far - sight.radius > 90 && to.angleTo(player.look) - Math.asin(sight.radius / far) < 0.05;
-  };
   const isHidden = ({ centre }: Sight) =>
     centre !== player.near.centre && isBehind(centre, player.near, camera.position);
-  const isInFog = ({ centre }: Sight) => !world.isInSight(centre, camera.position);
   return sights
-    .filter((sight) => isAimed(sight) && !isHidden(sight) && !isInFog(sight))
-    .sort((a, b) => farTo(a) - farTo(b))[0];
+    .filter(
+      (sight) => farTo(sight) - sight.radius > 90 && !isHidden(sight) && world.isInSight(sight.centre, camera.position),
+    )
+    .sort((a, b) => farTo(a) - farTo(b));
+}
+function isAimed({ centre, radius }: Sight, { camera, player }: Game) {
+  const to = vec().subVectors(centre, camera.position);
+  return to.angleTo(player.look) - Math.asin(radius / to.length()) < 0.05;
 }
 function isBehind(point: THREE.Vector3, { centre, radius }: Planet, eye: THREE.Vector3) {
   const to = vec().subVectors(centre, eye);

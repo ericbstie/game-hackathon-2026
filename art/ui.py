@@ -474,7 +474,31 @@ def pearl():
     canvas.save("pearl", 80)
 
 
+def orbit():
+    """One sweep of a dry brush around the planet that you fly to, that doesn't quite close."""
+    size, middle, r = 640, 320, 284
+    canvas = Canvas(size, size, np.array((0.5, 0.5, 0.5)))
+    turns = np.radians(np.linspace(-62, 282, 58))
+    # the brush lifts at the end
+    press = np.interp(np.linspace(0, 1, len(turns)), (0, 0.05, 0.6, 1), (0.6, 1, 0.8, 0.25))
+    out = r + slow(len(turns), 21) * 5
+    for wide, paint, streaks in ((13, 1, 0.35), (8, 0.8, 0.2)):
+        canvas.lay(
+            middle + np.cos(turns) * out,
+            middle + np.sin(turns) * out,
+            turns + np.pi / 2,
+            34,
+            wide * press,
+            np.array((0.5, 0.5, 0.5)),
+            paint,
+            streaks,
+            0,
+            brush=3,
+        )
+    canvas.save("orbit")
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for paint in (panel, glass, pipe, dabs, patches, wheel, liquid, pearl):
+    for paint in (panel, glass, pipe, dabs, patches, wheel, liquid, pearl, orbit):
         paint()

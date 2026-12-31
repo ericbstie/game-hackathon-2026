@@ -1,0 +1,118 @@
+#planet,
+#craft {
+  position: fixed;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+  line-height: 1.15;
+  text-shadow:
+    0 1px 3px var(--night),
+    0 0 8px var(--night);
+}
+#planet.on,
+#craft.on {
+  opacity: 1;
+}
+#planet b {
+  display: block;
+  font: 900 24px/1 var(--title);
+}
+#planet :is(b, span) {
+  position: relative;
+  left: var(--beside);
+  top: var(--over);
+  white-space: nowrap;
+}
+/* in your spaceship: a ring around where you fly to */
+#planet i {
+  position: absolute;
+  left: calc(var(--ring) / -2);
+  top: calc(var(--ring) / -2);
+  width: var(--ring);
+  height: var(--ring);
+  background: #7ff3ec;
+  mask: var(--orbit) center / 100% 100%;
+  opacity: 0;
+  scale: 1.5;
+  rotate: -40deg;
+  transition: 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition-property: opacity, scale, rotate;
+}
+#planet.goal.on i {
+  opacity: 0.9;
+  scale: 1;
+  rotate: 0deg;
+}
+/* where it is, when you are on foot */
+#craft i {
+  position: absolute;
+  left: -11px;
+  top: -13px;
+  width: 22px;
+  height: 26px;
+  background: var(--glow);
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 26% 50%);
+  rotate: var(--turn);
+}
+#craft span {
+  position: absolute;
+  top: -40px;
+  left: 0;
+  translate: -50%;
+  white-space: nowrap;
+  font: 900 18px/1 var(--title);
+}
+
+#flight {
+  display: none;
+}
+.in-craft #flight {
+  display: block;
+}
+.in-craft .bar {
+  display: none;
+}
+#flight p {
+  --paint: var(--night);
+  --dab: var(--dab2);
+  position: absolute;
+  bottom: max(18px, 2.8vh);
+  right: calc(50% + 12px);
+  width: 128px;
+  margin: 0;
+  padding: 6px 0 8px;
+  text-align: center;
+  font: 900 17px/1 var(--title);
+}
+#flight p + p {
+  right: auto;
+  left: calc(50% + 12px);
+}
+#flight b {
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+}
+#flight span {
+  display: block;
+  opacity: 0.7;
+}
+#flight dl {
+  position: absolute;
+  left: max(18px, 2.8vh);
+  bottom: max(18px, 2.8vh);
+  margin: 0;
+  gap: 8px 10px;
+  font: 900 18px/1 var(--title);
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 1px 3px var(--night),
+    0 0 8px var(--night);
+}
+#flight dt {
+  white-space: nowrap;
+}
+#flight kbd {
+  margin-right: 0;
+}

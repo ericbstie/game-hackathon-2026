@@ -47,7 +47,10 @@ const FILTER = { cube: -1 / FILTERING };
 /** Until the solar station is there: someone who builds out Prism and Cinder first. */
 const PLAY: Step[] = [
   ...[near("mixer"), near("drill"), near("drill"), near("store", DENSE)],
-  ...repeat(PRISM / 2 - 1, () => [far("drill"), far("drill"), near("mixer", DENSE), near("store")]),
+  ...repeat(PRISM / 2 - 1, (i) => [
+    ...[far("drill"), far("drill"), near("mixer", DENSE), near("store")],
+    ...(i ? [] : [near("spaceship")]),
+  ]),
   ...repeat(ofCinder("volcano"), (i) => [
     far("drill", i ? 1 : 2),
     ...[near("extractor"), near("mixer"), near("store", { obsidian: 1 / MIXING })],
@@ -118,6 +121,13 @@ function play() {
 test("what you start with gets dense ore going, and has two more drills in it", () => {
   const { mixer, drill, store } = COSTS;
   expect(mixer.dense! + 4 * drill.dense! + store.dense!).toBeLessThanOrEqual(START.dense!);
+});
+
+test("the spaceship, which is the only way off the first world, takes less than a minute of what two drills give", () => {
+  const { mixer, drill, store, spaceship } = COSTS;
+  const left = START.dense! - mixer.dense! - 2 * drill.dense! - store.dense!;
+  expect(Object.keys(spaceship)).toEqual(["dense"]);
+  expect((spaceship.dense! - left) * MIXING).toBeLessThan(A_MINUTE);
 });
 
 test("every volcano has a deposit, so that dense ore keeps coming from the first world", () => {

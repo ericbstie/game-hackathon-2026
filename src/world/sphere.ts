@@ -187,7 +187,8 @@ export class DysonSphere implements Obstacle {
     this.tiles.shut(cell);
     this.onShut(this.shut.size / CELLS.length);
   }
-  /** The open cell that is nearest to the projector, so that the sphere is wound around the sun as the station goes around it. */
+  /** The open cell that is nearest to the projector, so that the sphere is wound around the sun as the station goes around it.
+   * Those behind the sun come last, but it doesn't wait for them, as that would take a minute or more. */
   private next(lens: THREE.Vector3, guest: THREE.Vector3) {
     // the last one stays open until you are out
     if (this.begun.size === CELLS.length - 1 && guest.distanceTo(SUN_AT) < SOLID.to + BODY) return null;
@@ -200,8 +201,8 @@ export class DysonSphere implements Obstacle {
     for (const cell of CELLS) {
       if (this.begun.has(cell)) continue;
       const angle = cell.middle.angleTo(facing);
-      const turn = angle + 0.3 * jitter(cell.middle);
-      if (angle > reach || turn >= least) continue;
+      const turn = angle + 0.3 * jitter(cell.middle) + (angle > reach ? Math.PI : 0);
+      if (turn >= least) continue;
       least = turn;
       best = cell;
     }

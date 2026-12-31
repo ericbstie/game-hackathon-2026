@@ -12,6 +12,7 @@ import type { World } from "../world/world";
 import { Beacon, type Lit } from "./beacon";
 import { type Line, LINES, type Thing } from "./lines";
 import { Pane } from "./pane";
+import { firstOf } from "./travel";
 
 /** something else has to be this much closer before that is lit up instead */
 const RATHER = 0.6;
@@ -35,8 +36,15 @@ const positionOf = (thing: Thing) =>
       : "schedule" in thing
         ? thing.model.position
         : thing.position;
+/** The planet it is on, or that it is. */
+function planetOf(thing: Thing, world: World) {
+  if ("file" in thing) return thing;
+  const isInSpace = "centre" in thing || ("structure" in thing && thing.structure.place === "orbit");
+  return isInSpace ? undefined : world.nearest(positionOf(thing));
+}
 function litOf(thing: Thing): Lit | null {
   if ("centre" in thing) return null;
+  if ("building" in thing) return litOf(thing.building);
   if ("schedule" in thing) {
     const { position, quaternion } = thing.model;
     return { position, turn: quaternion, wide: CARRIER * 1.1, model: thing.model };
@@ -80,13 +88,15 @@ export class Guide {
   private isAimed = false;
   private things: Thing[] = [];
   private readonly beacons: Beacon[] = [];
+  /** where the words come from in your spaceship */
+  private projector: THREE.Object3D | null = null;
 
   constructor(
     private readonly scene: THREE.Scene,
     private readonly pane: Pane,
     private readonly hand: Hand,
   ) {
-    hand.tip.add(pane.group);
+    pane.standOn(hand.tip, false);
   }
 
   private get line(): Line | undefined {
@@ -99,19 +109,26 @@ export class Guide {
     while (this.line?.isDone(game)) this.step++;
     if (this.step > before && before) play("valid");
     // the next thing can take a while to come
-    const line = this.line?.takes && !story.offers.has(this.line.takes) ? undefined : this.line;
-    this.things = line?.about?.(game).flatMap((some) => this.nearest(some, camera.position, world) ?? []) ?? [];
+    const next = this.line?.takes && !story.offers.has(this.line.takes) ? undefined : this.line;
+    this.things = next?.about?.(game).flatMap((some) => this.nearest(some, camera.position, world) ?? []) ?? [];
+    const [thing] = this.things;
+    const first = next && firstOf(next, thing, thing && planetOf(thing, world), game);
+    if (first) this.things = first.about ? [first.about] : [];
+    const line = first ?? next;
     const isMeant = (thing: Thing) =>
       thing === inventory.tank || ("machine" in thing && thing.machine === inventory.tank);
-    overlay.lead = (line?.about?.(game).flat().some(isMeant) && line.puts) || [];
+    overlay.lead = (next?.about?.(game).flat().some(isMeant) && next.puts) || [];
     builder.circle.lead(line?.takes);
-    builder.pipeTool.lead = this.things.filter((thing) => "place" in thing);
-    builder.hud.glow("pipe", line?.tool === "pipe" && builder.tool !== "pipe");
+    builder.pipeTool.lead = this.things.filter((thing) => "structure" in thing);
+    builder.hud.glow("pipe", !first && next?.tool === "pipe" && builder.tool !== "pipe");
+    const isSeated = !!game.craft?.isIn;
+    const projector = (isSeated && game.craft!.projector) || null;
+    if (projector !== this.projector) this.pane.standOn((this.projector = projector) ?? this.hand.tip, !!projector);
     const isBusy = builder.circle.isOpen || inventory.isOpen;
     const way = this.way(camera, world);
-    if (line && !isBusy) this.pane.say(line.words, this.noteOn(line, game));
+    if (line && !isBusy) this.pane.say(line.words, first ? this.farTo(first.about, game) : this.noteOn(next!, game));
     else this.pane.say("");
-    this.pane.update(dt, way && this.turnTo(way, camera), this.isAimed, !!builder.tool, isStill);
+    this.pane.update(dt, way && this.turnTo(way, camera), this.isAimed, isSeated || !!builder.tool, isStill);
     this.light(dt, camera.position);
   }
 
@@ -135,10 +152,12 @@ export class Guide {
     return way;
   }
   /** Which way the arrow points on the screen: at what is in front of you, and else to the side where you have to turn. */
-  private turnTo({ x, y, z }: THREE.Vector3, { fov, aspect }: THREE.PerspectiveCamera) {
+  private turnTo({ x, y, z }: THREE.Vector3, camera: THREE.PerspectiveCamera) {
     if (z > 0) return new THREE.Vector2(Math.hypot(x, z) * (Math.sign(x) || 1), y);
+    const { fov, aspect } = camera;
     const high = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-    const from = this.hand.onScreen(this.pane.sign);
+    const { sign } = this.pane;
+    const from = this.projector ? sign.getWorldPosition(vec()).project(camera) : this.hand.onScreen(sign);
     return new THREE.Vector2(x + z * from.x * high * aspect, y + z * from.y * high);
   }
   private noteOn({ needs: own, note, takes }: Line, game: Game) {
@@ -151,7 +170,9 @@ export class Guide {
       const count = `${counts[resource]} of ${needs[resource]}`;
       return own ? count : `${nameOf(resource)}: ${count}`;
     }
-    const [thing] = this.things;
+    return this.farTo(this.things[0], game);
+  }
+  private farTo(thing: Thing | undefined, game: Game) {
     if (!thing) return "";
     const { position } = game.camera;
     const far = positionOf(thing).distanceTo(position) - ("centre" in thing ? thing.radius : 0);

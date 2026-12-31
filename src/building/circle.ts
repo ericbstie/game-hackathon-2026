@@ -18,8 +18,8 @@ const GROUP: Record<Id, string> = {
   turbine: "Mining",
   harvester: "Mining",
   mixer: "Mixing",
-  spaceship: "Transport",
   store: "Transport",
+  spaceship: "Transport",
   station: "Transport",
   filter: "Universe",
   solar: "Universe",
@@ -61,6 +61,8 @@ const START = 28;
 const EDGE = 90;
 /** where it points when another circle opens, so that every other segment is close */
 const AIM = 40;
+/** what it says about the spaceship once you have one */
+const COMES = "Brings it to you";
 /** how a circle comes up: out of the segment, or from around it */
 const ENTRANCES = {
   open: { transform: "scale(0.7)", opacity: 0 },
@@ -134,7 +136,11 @@ export class Circle {
   /** Returns whether there is something else on it now. */
   private draw() {
     const parts = this.find();
-    const key = JSON.stringify(parts.map(({ inside }) => [inside.length, ...this.crowdOf(inside).map(({ id }) => id)]));
+    const shown = parts.map(({ inside }) => [
+      inside.length,
+      ...this.crowdOf(inside).map((one) => [one.id, this.costOf(one)]),
+    ]);
+    const key = JSON.stringify(shown);
     if (key === this.drawn) return false;
     this.drawn = key;
     this.parts = parts;
@@ -180,7 +186,7 @@ export class Circle {
       return `${ground}${crowd.reverse().join("")}<text class="name" x="${x + off}" y="${low}">${name}</text>`;
     }
     const structure = inside[0]!;
-    const entries = entriesOf(structure.cost);
+    const entries = entriesOf(this.costOf(structure));
     const wide = PRICE.coin + PRICE.digit * Math.max(...entries.map(([, count]) => String(count).length));
     const isBeside = Math.abs(Math.cos(this.wayTo(i))) > 0.7 && this.parts.length < TIGHT.from;
     const prices = entries.map(([resource, count], n) => {
@@ -314,7 +320,7 @@ export class Circle {
     this.name.textContent = pointed?.name ?? "Build";
     this.price.innerHTML = chosen ? priceOf(this.costOf(chosen), this.bag) : "";
     this.note.textContent = chosen
-      ? (this.refusal(chosen) ?? `Goes on ${chosen.where}`)
+      ? (this.refusal(chosen) ?? (this.isFree(chosen) ? COMES : `Goes on ${chosen.where}`))
       : (names ?? `Point at ${pointed ? "it" : "something"}`);
     this.element.classList.toggle("group", !!names);
     this.list.innerHTML = names && pointed ? pointed.inside.map((one) => this.drawRow(one, isSpent(one))).join("") : "";
@@ -322,6 +328,10 @@ export class Circle {
   private drawRow(structure: Structure, isSpent: boolean) {
     const { id, name } = structure;
     const kind = [isSpent && "spent", this.story.fresh.has(id) && "fresh"].filter(Boolean).join(" ");
-    return `<li class="${kind}"><img src="${this.pictures[id]}" alt=""><b>${name}</b><span>${priceOf(this.costOf(structure), this.bag)}</span></li>`;
+    const price = this.isFree(structure) ? COMES : priceOf(this.costOf(structure), this.bag);
+    return `<li class="${kind}"><img src="${this.pictures[id]}" alt=""><b>${name}</b><span>${price}</span></li>`;
+  }
+  private isFree(structure: Structure) {
+    return !entriesOf(this.costOf(structure)).length;
   }
 }

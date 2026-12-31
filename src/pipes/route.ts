@@ -8,7 +8,7 @@ import { type Joint, joins, type Network } from "./network";
 import { CLEAR, RADIUS } from "./shape";
 
 /** metres of pipe in one go */
-const LONGEST = 40;
+export const LONGEST = 40;
 /** the smallest radius a pipe may bend with */
 const TIGHT = 0.95;
 /** how many other ways round to try when something is in the way */

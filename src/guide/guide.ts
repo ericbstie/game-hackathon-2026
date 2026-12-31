@@ -10,7 +10,7 @@ import { entriesOf, nameOf, shortOf } from "../resources";
 import { play } from "../sound";
 import type { World } from "../world/world";
 import { Beacon, type Lit } from "./beacon";
-import { type Line, LINES, type Thing } from "./lines";
+import { type Line, LINES, payFor, type Thing } from "./lines";
 import { Pane } from "./pane";
 import { firstOf, positionOf } from "./travel";
 
@@ -25,8 +25,8 @@ const CLOSE = 45;
 const ASIDE = { close: 0.5, far: 0.2, more: 1.25 };
 /** how wide the light around a piece of a bolt is, in metres */
 const AROUND_ROD = 1.7;
-/** from here on, or behind the horizon, it says how far away it is, in metres */
-const FAR = 90;
+/** from here on it says how far away it is, in metres */
+const FAR = 15;
 
 /** The planet it is on, or that it is, and for a cargo ship the one that it belongs to. */
 function planetOf(thing: Thing, world: World) {
@@ -103,7 +103,9 @@ export class Guide {
     while (this.line?.isDone(game)) this.step++;
     if (this.step > before && before) play("valid");
     // the next thing can take a while to come
-    const next = this.line?.takes && !story.offers.has(this.line.takes) ? undefined : this.line;
+    const wanted = this.line?.takes && !story.offers.has(this.line.takes) ? undefined : this.line;
+    const paying = wanted && payFor(wanted, game);
+    const next = paying ?? wanted;
     this.things = next?.about?.(game).flatMap((some) => this.nearest(some, camera.position, world) ?? []) ?? [];
     const [thing] = this.things;
     const first = next && firstOf(next, thing, thing && planetOf(thing, world), game);
@@ -120,7 +122,9 @@ export class Guide {
     if (projector !== this.projector) this.pane.standOn((this.projector = projector) ?? this.hand.tip, !!projector);
     const isBusy = builder.circle.isOpen || inventory.isOpen;
     const way = this.way(camera, world);
-    if (line && !isBusy) this.pane.say(line.words, first ? this.farTo(first.about, game) : this.noteOn(next!, game));
+    const about = first ? paying && wanted : next;
+    if (line && !isBusy)
+      this.pane.say(line.words, about ? this.noteOn(about, game) : "", this.farTo(this.things[0], game));
     else this.pane.say("");
     this.pane.update(dt, way && this.turnTo(way, camera), this.isAimed, isSeated || !!builder.tool, isStill);
     this.light(dt, camera.position);
@@ -164,13 +168,13 @@ export class Guide {
       const count = `${counts[resource]} of ${needs[resource]}`;
       return own ? count : `${nameOf(resource)}: ${count}`;
     }
-    return this.farTo(this.things[0], game);
+    return "";
   }
   private farTo(thing: Thing | undefined, game: Game) {
     if (!thing) return "";
-    const { position } = game.camera;
-    const far = positionOf(thing).distanceTo(position) - ("centre" in thing ? thing.radius : 0);
-    return far > FAR || planetBefore(thing, position, game.world) ? `${Math.round(far / 10) * 10} m` : "";
+    const far = positionOf(thing).distanceTo(game.camera.position) - ("centre" in thing ? thing.radius : 0);
+    const step = far < 100 ? 5 : 10;
+    return far > FAR ? `${Math.round(far / step) * step} m` : "";
   }
   private light(dt: number, eye: THREE.Vector3) {
     for (const beacon of this.beacons) if (!this.things.includes(beacon.thing as Thing)) beacon.stop();

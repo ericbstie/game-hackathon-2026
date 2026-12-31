@@ -8,11 +8,13 @@ import { clamp, ease, TAU, vec } from "../math";
 /** what everything that the guide lights up is made of */
 export const LIGHT = "#7ff3ec";
 /** the size of the picture in pixels, and how much of it a line of text is */
-const CANVAS = { wide: 1024, high: 320 };
+const CANVAS = { wide: 1024, high: 500 };
 const FONT = 62;
 const LEADING = 74;
 /** the same for the small line under the words, and how often that can change, in seconds */
 const SMALL = { font: 46, leading: 60, every: 0.2 };
+/** how far the arrow is above the words, and how far beside it stands how far you have to go, in pixels */
+const ARROW = { above: 67, beside: 84 };
 /** a line that is longer than this goes in two, in pixels */
 const LONGEST = 560;
 /** how large a pixel of it is in the scene of the tool */
@@ -60,7 +62,8 @@ export class Pane {
   readonly sign = new THREE.Group();
   private words = "";
   private note = "";
-  private next = { words: "", note: "" };
+  private far = "";
+  private next = { words: "", note: "", far: "" };
   private sinceNote = 0;
   private open = 0;
   private pointing = 0;
@@ -100,7 +103,7 @@ export class Pane {
     // it is uncovered from below, with a bright line where it is being drawn
     this.pane = new THREE.Mesh(
       new THREE.PlaneGeometry(CANVAS.wide * PIXEL, CANVAS.high * PIXEL),
-      light(`vec4 c=texture2D(map,u); float s=n3(vec3(u.x*7.,u.y*34.-time*1.1,time*.3)), at=mix(.1,.95,open);
+      light(`vec4 c=texture2D(map,u); float s=n3(vec3(u.x*7.,u.y*34.-time*1.1,time*.3)), at=mix(.1,1.05,open);
         float line=smoothstep(.07,0.,abs(u.y-at))*(1.-open);
         gl_FragColor=vec4(c.rgb*(.9+.25*s+.35*aimed)+color*(line+.1*aimed), c.a*smoothstep(at+.02,at-.05,u.y)*(.88+.12*s)+line*c.a*.6);`),
     );
@@ -135,9 +138,10 @@ export class Pane {
     this.group.rotation.y = isInCraft ? Math.PI : 0;
     this.group.scale.setScalar(isInCraft ? IN_CRAFT / foot.getWorldScale(vec()).x : 1);
   }
-  /** Shows this from now on, or nothing. The note stands small below it, and can change all the time. */
-  say(words: string, note = "") {
-    this.next = { words, note };
+  /** Shows this from now on, or nothing. The note stands small below it, and how far it is beside the arrow. Both can change all
+   * the time. */
+  say(words: string, note = "", far = "") {
+    this.next = { words, note, far };
   }
   /** `way` is where the arrow points on the screen, when there is something to point at. `isAimed`: you look at it. `isOut`: the
    * tool is. */
@@ -147,10 +151,11 @@ export class Pane {
     const isLeaving = this.words !== this.next.words;
     const passed = isStill ? 1 : dt / (isLeaving ? GOES : COMES);
     this.open = clamp(this.open + (isLeaving ? -passed : passed), 0, 1);
-    if (isLeaving ? !this.open : this.note !== this.next.note && this.sinceNote > SMALL.every) {
-      ({ words: this.words, note: this.note } = this.next);
+    const isNew = this.note !== this.next.note || this.far !== this.next.far;
+    if (isLeaving ? !this.open : isNew && this.sinceNote > SMALL.every) {
+      ({ words: this.words, note: this.note, far: this.far } = this.next);
       this.sinceNote = 0;
-      this.draw(this.words, this.note);
+      this.draw(this.words, this.note, this.far);
     }
     this.aimed += (Number(!!way && isAimed && !isLeaving) - this.aimed) * ease(8, dt);
     this.group.visible = !!this.words;
@@ -173,7 +178,7 @@ export class Pane {
   }
 
   /** Paints a stroke, and the words on it. */
-  private draw(words: string, note: string) {
+  private draw(words: string, note: string, far: string) {
     const { context } = this;
     const { wide, high } = CANVAS;
     context.clearRect(0, 0, wide, high);
@@ -181,7 +186,11 @@ export class Pane {
     context.font = `900 ${FONT}px "Londrina Solid"`;
     context.textBaseline = "middle";
     const lines = this.split(words);
-    const widest = Math.max(...lines.map((line) => this.measure(line)));
+    const small = `900 ${SMALL.font}px "Londrina Solid"`;
+    let widest = Math.max(...lines.map((line) => this.measure(line)));
+    context.font = small;
+    widest = Math.max(widest, context.measureText(note).width);
+    context.font = `900 ${FONT}px "Londrina Solid"`;
     const below = note ? SMALL.leading : 0;
     const stroke = { wide: widest + 150, high: lines.length * LEADING + below + 56 };
     context.globalAlpha = 0.85;
@@ -190,8 +199,9 @@ export class Pane {
     lines.forEach((line, i) =>
       this.write(line, (wide - this.measure(line)) / 2, (high - below) / 2 + (i - (lines.length - 1) / 2) * LEADING),
     );
+    context.font = small;
+    if (far) this.write(far, wide / 2 + ARROW.beside, (high - stroke.high) / 2 - ARROW.above);
     if (note) {
-      context.font = `900 ${SMALL.font}px "Londrina Solid"`;
       context.globalAlpha = 0.8;
       const y = (high - below + lines.length * LEADING) / 2 + SMALL.font / 2 + 2;
       this.write(note, (wide - context.measureText(note).width) / 2, y);
@@ -243,7 +253,7 @@ export class Pane {
       position!.setXYZ(RAYS + 1 + i, x * 0.012, 0, 0);
     }
     position!.needsUpdate = true;
-    this.sign.position.copy(PLACE).add(vec(0, high / 2 + 0.035, 0));
+    this.sign.position.copy(PLACE).add(vec(0, high / 2 + ARROW.above * PIXEL, 0));
   }
 }
 

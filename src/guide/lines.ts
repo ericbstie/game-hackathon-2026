@@ -2,11 +2,13 @@
 // [B] is drawn as a key.
 import { COSTS } from "../balance";
 import type { Building } from "../building/building";
-import type { Structure } from "../building/structures";
+import { type Structure, STRUCTURES } from "../building/structures";
 import type { Game } from "../game";
-import { entriesOf, type Resource, shortOf, type Some, sum } from "../resources";
+import { isTank } from "../machines/machine";
 import { SolarStation } from "../machines/solar";
 import { isFree } from "../pipes/network";
+import { LONGEST } from "../pipes/route";
+import { entriesOf, type Resource, shortOf, type Some, sum } from "../resources";
 import type { Ship } from "../ships/ship";
 import type { Spaceship } from "../ships/spaceship";
 import type { Planet, Rod, Spot } from "../world/planet";
@@ -48,6 +50,13 @@ const joined = (game: Game, from: Building[], to: Building[]) =>
 /** Whether a pipe can still start at one of them. */
 const isOpen = (game: Game, from: Building[]) =>
   from.some((building) => hubOf(game, building)?.ports.some((port) => port.role !== "in" && isFree(port)));
+/** The drills whose ore goes to no mixing chamber yet, and the mixing chambers that one pipe can reach from there. */
+const unjoined = (game: Game) =>
+  all(game, ...DRILLS).filter((drill) => !joined(game, [drill], all(game, "mixer")).length);
+const within = (game: Game, drills: Building[]) =>
+  all(game, "mixer").filter(({ place }) =>
+    drills.some((drill) => drill.place.position.distanceTo(place.position) < LONGEST),
+  );
 const isUsed = ({ machine }: Building) => !!machine?.eaten;
 const free = ({ world, buildings }: Game, kind: Spot["kind"]) =>
   world.planets.flatMap(({ spots }) => spots.filter((spot) => spot.kind === kind && !buildings.on(spot)));
@@ -78,6 +87,8 @@ const isMixing = (game: Game) =>
 const withOre = (game: Game) =>
   near(game, "volcano", "mixer").filter((mixer) => joined(game, near(game, "volcano", ...DRILLS), [mixer]).length);
 const priceOf = (...ids: Structure["id"][]) => ids.reduce((sum, id) => sum + (COSTS[id].dense ?? 0), 0);
+/** and a drill for where you fly to */
+const WITH_SPACESHIP = priceOf("spaceship", "drill");
 /** and some for the first coils */
 const ON_CINDER = priceOf("extractor", "drill", "mixer") + 20;
 /** from here on you don't wait long for that */
@@ -88,7 +99,40 @@ const BESIDE = 40;
 const ON_TEMPEST = { dense: 200, coil: 40 };
 const holds = ({ keys }: Game, ...codes: string[]) => codes.some((code) => keys.has(code));
 const isUp = ({ craft }: Game) => !!craft?.isIn && !craft.isLanded;
+/** The storage chests to get this much dense ore from: those that have it, else those with some, else where it is made. */
+const chests = (game: Game, count: number) => {
+  const stores = all(game, "store");
+  const holding = (least: number) => stores.filter(({ machine }) => isTank(machine) && machine.counts.dense >= least);
+  const ways = [holding(count), holding(1), stores.filter(({ place }) => place.planet === game.world.planets[0])];
+  return ways.find(({ length }) => length) ?? stores;
+};
+const chestsFor = (game: Game, count: number) => chests(game, Math.max(1, count - game.bag.counts.dense));
 const has = ({ bag }: Game, resource: Resource, count: number) => bag.counts[resource] >= count;
+
+/** Says where to get dense ore when you can't pay for what this line has you build. */
+export function payFor({ takes }: Line, game: Game): Line | null {
+  const need = (takes && COSTS[takes].dense) || 0;
+  if (!takes || has(game, "dense", need) || !all(game, "store").length) return null;
+  return {
+    words: "Take dense ore from a storage chest",
+    note: () =>
+      `${game.bag.counts.dense} of ${need} for the ${STRUCTURES.find(({ id }) => id === takes)!.name.toLowerCase()}`,
+    isDone: () => false,
+    about: () => [chestsFor(game, need)],
+  };
+}
+
+/** For a drill that is too far from every mixing chamber. */
+const mixerFor = (drills: number): Line => ({
+  words: "Place a mixing chamber next to the new drill",
+  follows: true,
+  isDone: (game) =>
+    joined(game, all(game, ...DRILLS), all(game, "mixer")).length >= drills ||
+    within(game, unjoined(game)).length > 0 ||
+    isFound(game, "volcano"),
+  about: (game) => [unjoined(game)],
+  takes: "mixer",
+});
 
 /** The three lines for a pipe: take it out, click on what it comes from, and click on where it goes. */
 const pipe = (
@@ -162,18 +206,19 @@ export const LINES: Line[] = [
     about: (game) => [free(game, "outcrop")],
     takes: "drill",
   },
+  mixerFor(2),
   ...pipe(
-    ["Press [2] to pipe its ore to a mixing chamber", "Click on the new drill", "Now click on a mixing chamber"],
-    (game) => all(game, ...DRILLS).filter((drill) => !joined(game, [drill], all(game, "mixer")).length),
-    (game) => all(game, "mixer"),
+    ["Press [2] to pipe the new drill to a mixing chamber", "Click on the new drill", "Now click on a mixing chamber"],
+    unjoined,
+    (game) => within(game, unjoined(game)),
     (game) => joined(game, all(game, ...DRILLS), all(game, "mixer")).length > 1 || isFound(game, "volcano"),
   ),
   // the spaceship
   {
-    words: `Press [E] at a storage chest and take ${COSTS.spaceship.dense} dense ore`,
-    needs: COSTS.spaceship,
-    isDone: (game) => !!game.craft || !entriesOf(shortOf(game.bag.counts, COSTS.spaceship)).length,
-    about: (game) => [all(game, "store")],
+    words: `Press [E] at a storage chest and take ${WITH_SPACESHIP} dense ore`,
+    note: ({ bag }) => `${bag.counts.dense} of ${WITH_SPACESHIP} for a spaceship and a drill`,
+    isDone: (game) => !!game.craft || has(game, "dense", WITH_SPACESHIP),
+    about: (game) => [chestsFor(game, WITH_SPACESHIP)],
   },
   {
     words: "Build yourself a spaceship",
@@ -207,13 +252,12 @@ export const LINES: Line[] = [
     about: (game) => [atHome(game)],
     takes: "drill",
   },
+  mixerFor(3),
   {
-    words: "Pipe its ore to a mixing chamber",
+    words: "Pipe the new drill to a mixing chamber",
+    follows: true,
     isDone: (game) => joined(game, all(game, ...DRILLS), all(game, "mixer")).length > 2 || isFound(game, "volcano"),
-    about: (game) => [
-      all(game, ...DRILLS).filter((drill) => !joined(game, [drill], all(game, "mixer")).length),
-      all(game, "mixer"),
-    ],
+    about: (game) => [unjoined(game), within(game, unjoined(game))],
     tool: "pipe",
   },
   {
@@ -221,7 +265,7 @@ export const LINES: Line[] = [
     note: (game) =>
       `${game.bag.counts.dense} of ${ON_CINDER}${all(game, ...DRILLS).length < MANY ? ", faster with more drills" : ""}`,
     isDone: (game) => has(game, "dense", ON_CINDER) || isFound(game, "volcano"),
-    about: (game) => [all(game, "store")],
+    about: (game) => [chestsFor(game, ON_CINDER)],
   },
   // Cinder
   {
@@ -282,7 +326,7 @@ export const LINES: Line[] = [
     words: `Press [E] at a storage chest and take ${ON_TEMPEST.dense} dense ore`,
     needs: { dense: ON_TEMPEST.dense },
     isDone: (game) => has(game, "dense", ON_TEMPEST.dense) || isFound(game, "bolt"),
-    about: (game) => [all(game, "store")],
+    about: (game) => [chestsFor(game, ON_TEMPEST.dense)],
   },
   // Tempest
   {

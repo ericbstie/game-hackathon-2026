@@ -9,6 +9,8 @@ const LOST = 130;
 /** this high above the ground you leave the planet, and this high you are away from it, in metres */
 const LEAVING = 60;
 const HIGH = 120;
+/** you walk to what is closer than this to where you landed, in metres */
+const WALK = 60;
 /** this far beside what you fly to you can come down, in metres */
 const OVER = 16;
 /** you head for something when it is within this angle of where you look */
@@ -24,6 +26,10 @@ export const positionOf = (thing: Thing) =>
         : "schedule" in thing
           ? thing.model.position
           : thing.position;
+
+const NAMES = { outcrop: "the ore deposit", volcano: "the volcano", geyser: "the geyser", bolt: "the lightning bolt" };
+const nameOf = (thing: Thing) =>
+  "structure" in thing ? `the ${thing.structure.name.toLowerCase()}` : "kind" in thing ? NAMES[thing.kind] : "it";
 
 /** `thing` is what the line is about, and `at` the planet that this is on. */
 export function firstOf(
@@ -53,6 +59,9 @@ export function firstOf(
     return at.upAt(to).angleTo(up) * at.radius < OVER ? { words: "Hold [C] to land", about: thing } : null;
   }
   if (isElsewhere) return { words: `Fly to ${at.file.label}`, about: thing };
-  if (craft.isLanded) return { words: "Press [E] to get out" };
+  if (craft.isLanded) {
+    const isClose = !thing || positionOf(thing).distanceTo(position) < WALK;
+    return isClose ? { words: "Press [E] to get out" } : { words: `Fly to ${nameOf(thing)}`, about: thing };
+  }
   return at ? { words: "Land close to it with [C]", about: thing } : null;
 }

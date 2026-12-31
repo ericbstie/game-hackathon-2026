@@ -232,7 +232,7 @@ export class Game {
     this.stardust.update(camera.position, player.velocity, player.high, isStill);
     this.dust.update(dt);
     if (this.isPlaying) {
-      this.hud.update(this);
+      this.hud.update(dt, this);
       this.guide.update(dt, this, isStill);
     }
     updateAmbience(dt, player, this.world.sphere, this.isPlaying);

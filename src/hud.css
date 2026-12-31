@@ -65,43 +65,12 @@
   font: 900 18px/1 var(--title);
 }
 
+/* what the keys do in your spaceship, on the window beside the dashboard */
 #flight {
   display: none;
-}
-.in-craft:not(.looking) #flight {
-  display: block;
-}
-.in-craft .bar {
-  display: none;
-}
-#flight p {
-  --paint: var(--night);
-  --dab: var(--dab2);
-  position: absolute;
-  bottom: max(18px, 2.8vh);
-  right: calc(50% + 12px);
-  width: 128px;
-  margin: 0;
-  padding: 6px 0 8px;
-  text-align: center;
-  font: 900 17px/1 var(--title);
-}
-#flight p + p {
-  right: auto;
-  left: calc(50% + 12px);
-}
-#flight b {
-  font-size: 32px;
-  font-variant-numeric: tabular-nums;
-}
-#flight span {
-  display: block;
-  opacity: 0.7;
-}
-#flight dl {
   position: absolute;
   left: max(18px, 2.8vh);
-  bottom: max(18px, 2.8vh);
+  bottom: 33vh;
   margin: 0;
   gap: 8px 10px;
   font: 900 18px/1 var(--title);
@@ -110,9 +79,16 @@
     0 1px 3px var(--night),
     0 0 8px var(--night);
 }
+.at-the-wheel:not(.looking) #flight {
+  display: grid;
+}
 #flight dt {
   white-space: nowrap;
 }
 #flight kbd {
   margin-right: 0;
+}
+.in-craft .bar,
+.at-the-wheel:not(.looking) .bag {
+  display: none;
 }

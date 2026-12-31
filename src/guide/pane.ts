@@ -116,8 +116,9 @@ export class Pane {
     this.glow.side = THREE.DoubleSide;
     // its shape changes with the words
     this.cone.frustumCulled = false;
-    this.pane.renderOrder = 2;
-    this.arrow.renderOrder = this.ring.renderOrder = 3;
+    // in front of the window of your spaceship
+    this.cone.renderOrder = this.pane.renderOrder = 13;
+    this.arrow.renderOrder = this.ring.renderOrder = 14;
     this.group.visible = false;
     this.group.add(this.cone, this.pane, this.sign);
   }

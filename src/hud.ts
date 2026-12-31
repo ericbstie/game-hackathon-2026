@@ -4,6 +4,7 @@ import type * as THREE from "three";
 import type { Game } from "./game";
 import type { Building } from "./building/building";
 import { flatten, vec } from "./math";
+import { Readout } from "./ships/readout";
 import type { Spaceship } from "./ships/spaceship";
 import { ORBIT } from "./world/orbit";
 import type { Planet } from "./world/planet";
@@ -14,8 +15,8 @@ import { SUN_AT, SUN_RADIUS } from "./world/sun";
 const LOST = 45;
 /** how far from the edge of the screen that stays, in pixels: at the bottom it stands above the tools */
 const EDGE = { side: 64, bottom: 170 };
-/** how high up the ground still matters, in metres */
-const LOW = 400;
+/** for how long it says what the keys do in the air, in seconds */
+const LEARNT = 90;
 /** the ring is this much wider than what it is around, and at least this wide on the screen, in pixels. When it would reach
  * further than this part of its height, it goes. */
 const RING = { wider: 1.3, least: 46, most: 0.42 };
@@ -33,14 +34,15 @@ const KEYS = {
 export class Hud {
   private readonly label = document.querySelector<HTMLElement>("#planet")!;
   private readonly marker = document.querySelector<HTMLElement>("#craft")!;
-  private readonly flight = document.querySelector<HTMLElement>("#flight")!;
-  private readonly gauges = this.flight.querySelectorAll("b");
-  private readonly keys = this.flight.querySelector("dl")!;
+  private readonly keys = document.querySelector<HTMLElement>("#flight")!;
+  private dials: { speed: Readout; height: Readout } | undefined;
+  /** for how long you have flown */
+  private flown = 0;
   /** where you fly to: what you looked at last */
   private goal: string | undefined;
   private shown = "";
 
-  update(game: Game) {
+  update(dt: number, game: Game) {
     const { craft, inventory, builder } = game;
     const isFlying = !!craft?.isIn;
     const isFree = !builder.isBusy && !inventory.isOpen;
@@ -51,7 +53,9 @@ export class Hud {
     this.marker.classList.toggle("on", isFree && far > LOST);
     if (far > LOST) this.showMarker(craft!.position, far, game);
     document.body.classList.toggle("in-craft", isFlying);
-    if (isFlying) this.showFlight(game, craft!);
+    // with the tool out, the mouse says what to do
+    document.body.classList.toggle("at-the-wheel", isFlying && !builder.tool);
+    if (isFlying) this.showFlight(dt, game, craft!);
   }
   /** What you look at. In your spaceship that stays, until you look at something else. */
   private find(game: Game, isFlying: boolean) {
@@ -93,15 +97,16 @@ export class Hud {
     this.marker.style.setProperty("--turn", `${isOut ? Math.atan2(way.y, way.x) : Math.PI / 2}rad`);
     this.marker.lastElementChild!.textContent = `Spaceship ${Math.round(far / 10) * 10} m`;
   }
-  private showFlight({ builder, story, camera, buildings }: Game, { speed, high, isLanded }: Spaceship) {
-    this.gauges[0]!.textContent = `${Math.round(speed)}`;
-    this.gauges[1]!.textContent = `${Math.round(high)}`;
-    this.gauges[1]!.parentElement!.hidden = high >= LOW;
+  private showFlight(dt: number, { story, camera, buildings }: Game, { model, speed, high, isLanded }: Spaceship) {
+    const dial = (name: string, unit: string) => new Readout(model.getObjectByName(name)!.parent!, unit);
+    this.dials ??= { speed: dial("speed", "m/s"), height: dial("height", "m") };
+    this.dials.speed.show(dt, speed);
+    this.dials.height.show(dt, high);
+    if (!isLanded) this.flown += dt;
     // the solar station is all that you build from your seat
     const isAtSun = camera.position.distanceTo(SUN_AT) < ORBIT.far * 2 && !buildings.all.some(isSolar);
-    const keys = isLanded ? KEYS.ground : KEYS.air + (isAtSun && story.offers.has("solar") ? KEYS.sun : "");
-    // then the mouse says what to do
-    this.keys.hidden = !!builder.tool;
+    const air = (this.flown < LEARNT ? KEYS.air : "") + (isAtSun && story.offers.has("solar") ? KEYS.sun : "");
+    const keys = isLanded ? KEYS.ground : air;
     if (keys !== this.shown) this.keys.innerHTML = this.shown = keys;
   }
 }

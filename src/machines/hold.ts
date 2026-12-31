@@ -1,4 +1,4 @@
-// Keeps lumps of resources, and shows them in layers that slosh behind a window. The storage tank has one, and so does the carrier.
+// Keeps lumps of resources, and shows them in layers that slosh behind a window. The storage chest has one, and so does the carrier.
 import * as THREE from "three";
 import { asExtra } from "../look/paint";
 import { wetMaterial } from "../look/wet";
@@ -53,7 +53,7 @@ function paneGeometry(flat?: number) {
   return geometry;
 }
 
-/** The window, with something behind it for its picture on the build circle. It is as round as the storage tank, unless you say
+/** The window, with something behind it for its picture on the build circle. It is as round as the storage chest, unless you say
  * how far out it lies flat. */
 export function holdWindow(flat?: number) {
   const layers = new Layers();

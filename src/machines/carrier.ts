@@ -75,7 +75,7 @@ export class Engines {
   }
 }
 
-/** The window of a storage tank, on either side. */
+/** The window of a storage chest, on either side. */
 export function addWindows(carrier: THREE.Object3D) {
   for (const side of [1, -1]) {
     const pane = holdWindow(0.72);

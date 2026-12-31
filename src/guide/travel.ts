@@ -6,8 +6,8 @@ import type { Line, Thing } from "./lines";
 
 /** from here on it is easier to let your spaceship come to you, in metres */
 const LOST = 130;
-/** this high above the ground you can already land, and this high you are on your way to somewhere, in metres */
-const LOW = 60;
+/** this high above the ground you leave the planet, and this high you are away from it, in metres */
+const LEAVING = 60;
 const HIGH = 120;
 /** this far beside what you fly to you can come down, in metres */
 const OVER = 16;
@@ -44,10 +44,10 @@ export function firstOf(
     if (craft.isLanded || !thing || !at) return null;
     const to = positionOf(thing);
     if (at !== near) {
-      const isOnWay = high > LOW && to.clone().sub(position).angleTo(look) < AHEAD;
+      const isOnWay = high > LEAVING && to.clone().sub(position).angleTo(look) < AHEAD;
       return isOnWay && !did.rush ? { words: "Hold [Shift] to fly faster", about: thing } : null;
     }
-    if (thing === near) return high < LOW ? { words: "Hold [C] to land" } : null;
+    if (thing === near) return high < HIGH ? { words: "Hold [C] to land" } : null;
     return at.upAt(to).angleTo(up) * at.radius < OVER ? { words: "Hold [C] to land", about: thing } : null;
   }
   if (isElsewhere) return { words: `Fly to ${at.file.label}`, about: thing };

@@ -96,16 +96,16 @@ void main(){
   vec3 leaves=refract(d,-there,1.22); if(dot(leaves,leaves)<.5) leaves=reflect(d,there);
   vec4 q=projectionMatrix*modelViewMatrix*vec4(exit+leaves*5.,1.); vec2 seen=clamp(q.xy/max(q.w,.1)*.5+.5,.002,.998);
   vec3 through=pow(textureLod(behind,seen,0.).rgb,vec3(2.2));
-  // the sides have flat colours: violet away from the sun, and pale lemon towards it
+  // the sides have flat colours: violet away from the sun, and pale towards it
   vec3 toSun=normalize(sun*mat3(modelMatrix)); float facing=clamp(-dot(m,v),0.,1.), rim=pow(1.-facing,2.);
   float light=.5+.5*dot(n,toSun)+.34*(stroke-.5)+.16*(grain-.5), deep=.5-.5*dot(there,toSun)+.40*(n3(exit*vec3(3.,1.2,3.)+3.)-.5);
-  vec3 tint=mix(vec3(.56,.50,.98),vec3(.92,.86,1.),smoothstep(.34,.40,deep)); tint=mix(tint,vec3(1.,.93,.56),smoothstep(.62,.68,deep));
-  vec3 film=mix(vec3(.10,.05,.24),vec3(.36,.24,.52),smoothstep(.36,.42,light)); film=mix(film,vec3(1.,.72,.26),smoothstep(.64,.70,light)); film=mix(film,vec3(1.,.95,.66),smoothstep(.88,.92,light));
+  vec3 tint=mix(vec3(.56,.50,.98),vec3(.92,.86,1.),smoothstep(.34,.40,deep)); tint=mix(tint,vec3(1.,.90,.86),smoothstep(.62,.68,deep));
+  vec3 film=mix(vec3(.10,.05,.24),vec3(.36,.24,.52),smoothstep(.36,.42,light)); film=mix(film,vec3(.62,.42,.70),smoothstep(.64,.70,light)); film=mix(film,vec3(1.,.90,.80),smoothstep(.88,.92,light));
   vec3 glass=through*tint*.80+film*(.16+.62*rim)+tint*vec3(.07,.055,.075)*day;
-  glass=mix(glass,vec3(1.,.88,.52),(1.-smoothstep(.02*r,.05*r+pixel,seam))*.40*mix(.2,1.,day));
+  glass=mix(glass,vec3(.80,.70,.98),(1.-smoothstep(.02*r,.05*r+pixel,seam))*.40*mix(.2,1.,day));
   // its edges are bright
   float edge=min(min(vEdges.x,vEdges.y),min(vEdges.z,vEdges.w)), wide=max(.022*(.5+1.2*grain)*(.4+.6*min(r,1.)),pixel);
-  float line=1.-smoothstep(wide*.6,wide*1.2,edge); glass=mix(glass,vec3(1.,.97,.74),line*.9*mix(.3,1.,day));
+  float line=1.-smoothstep(wide*.6,wide*1.2,edge); glass=mix(glass,mix(vec3(.86,.78,1.),lemon(.62),clamp(lit*2.,0.,1.)),line*.85*mix(.3,1.,day));
   glass=mix(glass,vec3(1.3,1.25,1.1),smoothstep(.93,.97,dot(reflect(v,m),toSun))*day);
 
   // the light of the charge fills the glass around it

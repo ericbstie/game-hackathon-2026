@@ -48,16 +48,24 @@ export class Readout {
       strokeStyle: EDGE,
       lineWidth: 16,
       lineJoin: "round",
-      textAlign: "center",
     });
-    for (const [text, size, y] of [
-      [words, 92, 84],
-      [this.unit, 46, 132],
-    ] as const) {
-      context.font = `900 ${size}px "Londrina Solid"`;
-      context.strokeText(text, wide / 2, y);
-      context.fillText(text, wide / 2, y);
-    }
+    // the unit stands beside it: below it, the edge of the screen cuts it off
+    const parts = [
+      [words, 92],
+      [` ${this.unit}`, 46],
+    ] as const;
+    const font = (size: number) => `900 ${size}px "Londrina Solid"`;
+    const widths = parts.map(([text, size]) => {
+      context.font = font(size);
+      return context.measureText(text).width;
+    });
+    let x = (wide - widths[0] - widths[1]) / 2;
+    parts.forEach(([text, size], i) => {
+      context.font = font(size);
+      context.strokeText(text, x, 84);
+      context.fillText(text, x, 84);
+      x += widths[i];
+    });
     map.needsUpdate = true;
   }
 }

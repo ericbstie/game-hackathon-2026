@@ -106,7 +106,10 @@ export class Game {
       structures.some(({ gives }) => gives === resource) ||
       RECIPES.some(({ from, makes }) => makes === resource && entriesOf(from).every(([other]) => canGet(other)));
     const bag = new Bag();
-    const story = new Story(structures.map(({ id }) => id));
+    const story = new Story(
+      structures.map(({ id }) => id),
+      world.planets,
+    );
     const inventory = new Inventory(parent, RESOURCES.filter(canGet), story.met, bag);
     return new Game(screen, scene, world, inventory, bag, story, hand, models, await pictureTools(), parent);
   }
@@ -234,7 +237,10 @@ export class Game {
   }
   /** What a building that you look at is doing. */
   private describe(tank: Building | null) {
-    if (tank) return `<b>${tank.structure.name}</b><kbd>E</kbd> Open, ${tank.machine!.words!.toLowerCase()}`;
+    if (tank) {
+      const words = tank.machine!.words!;
+      return `<b>${tank.structure.name}</b><kbd>E</kbd> Open, ${words[0]!.toLowerCase()}${words.slice(1)}`;
+    }
     if (this.builder.isBusy) return "";
     if (this.world.sun.isTooHotAt(this.player.position)) return "<b>Sun</b>Too hot to go any closer";
     const building = this.nearestAimed(60, ({ machine, structure: { heights, scale, girth }, place }) => {

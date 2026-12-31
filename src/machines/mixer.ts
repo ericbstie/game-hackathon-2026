@@ -10,8 +10,8 @@ import { enliven, type LivePipe } from "../pipes/paint";
 import { COLOURS, nameOf, noCounts, type Resource } from "../resources";
 import { playAt } from "../sound";
 import { Layers } from "./layers";
-import type { Tank } from "./machine";
-import { isIngredient, Vat } from "./vat";
+import { FULL, type Source, TAKES, type Tank } from "./machine";
+import { Vat } from "./vat";
 
 /** The sides that its input pipes come up on. */
 export const MIXER_INLETS = [100, 180, 260].map((degrees) => (degrees / 360) * TAU);
@@ -161,7 +161,7 @@ interface Drop {
   landed?: boolean;
 }
 
-export class Mixer implements Tank {
+export class Mixer implements Tank, Source {
   eaten = 0;
   readonly sieves = { in: new Set<Resource>(), out: new Set<Resource>() };
   readonly space = MIXER_ROOM;
@@ -232,11 +232,10 @@ export class Mixer implements Tank {
     this.chop = Math.min(1, this.chop + 0.06);
   }
   wants(resource: Resource, coming: Resource[]) {
-    return this.vat.wants(resource, [...this.arriving, ...coming]);
+    return this.roomFor(resource, coming) ? TAKES : FULL;
   }
-  /** Only what it can mix, because anything else would fill it up with one click. */
   roomFor(resource: Resource, coming: Resource[]) {
-    return isIngredient(resource) ? this.vat.roomFor(resource, [...this.arriving, ...coming]) : 0;
+    return this.vat.roomFor(resource, [...this.arriving, ...coming]);
   }
   handle(resource: Resource, by: number) {
     this.counts[resource] += by;
@@ -253,7 +252,8 @@ export class Mixer implements Tank {
     if (!total) return this.eaten ? "Empty" : "Connect ore";
     if (this.making) return `Making ${nameOf(this.making.makes).toLowerCase()}`;
     if (total >= MIXER_ROOM) return this.hasSent ? "Full. What is in it has nowhere to go" : "Full. Connect its output";
-    if (missing) return `Waiting for ${this.counts[missing] ? "more " : ""}${nameOf(missing).toLowerCase()}`;
+    if (missing.length)
+      return `Waiting for ${missing.map((resource) => `${this.counts[resource] ? "more " : ""}${nameOf(resource).toLowerCase()}`).join(" or ")}`;
     return `${total} of ${MIXER_ROOM}`;
   }
   shake(strength: number) {

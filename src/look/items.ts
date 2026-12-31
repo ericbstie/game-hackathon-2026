@@ -34,6 +34,8 @@ export async function loadItem(resource: Resource): Promise<THREE.Object3D> {
       return loadLump(resource);
     case "charge":
       return makeCharge();
+    case "coil":
+      return loadSpool();
     case "cube": {
       const cube = (await loadLump("cube")).add(core());
       cube.rotation.y = 0.98;
@@ -44,9 +46,10 @@ export async function loadItem(resource: Resource): Promise<THREE.Object3D> {
   }
 }
 /** An obsidian coil. */
-export async function loadSpool() {
+async function loadSpool() {
   const [rod, { model }] = await Promise.all([loadLump("spool"), loadModel("winding")]);
   const spool = new THREE.Group().add(rod, model);
   spool.rotation.set(0.25, 0, -0.5);
+  spool.scale.setScalar(1.3);
   return new THREE.Group().add(spool);
 }

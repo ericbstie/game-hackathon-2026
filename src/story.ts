@@ -1,4 +1,5 @@
-// What you have met so far, and what can be built because of that. The game starts small and grows with what you find.
+// What you have met so far, what can be built because of that, and where to go next. The game starts small and grows with what
+// you find.
 import type { Bag } from "./bag";
 import type { Buildings } from "./building/buildings";
 import type { Structure } from "./building/structures";
@@ -22,13 +23,19 @@ const WAITS: Partial<Record<Id, (now: Now) => boolean>> = {
   extractor: ({ ground, buildings: { all } }) =>
     has(ground, "volcano") || all.filter(({ structure }) => structure.gives).length > 1,
   turbine: ({ ground }) => has(ground, "geyser"),
-  store: ({ ground }) => has(ground, "volcano"),
   fastdrill: ({ met }) => met.has("obsidian"),
   station: ({ ground }) => has(ground, "bolt"),
   harvester: ({ ground }) => has(ground, "bolt"),
   filter: ({ met }) => met.has("cube"),
-  solar: ({ buildings: { all } }) => all.some(({ structure, machine }) => structure.id === "filter" && machine?.eaten),
+  solar: (now) => runs(now, "filter"),
 };
+/** Where the game takes you: the planet with this on it, once you can do something there. */
+const JOURNEY: [found: SpotKind, isReady: (now: Now) => boolean][] = [
+  ["volcano", (now) => runs(now, "mixer")],
+  ["bolt", ({ met }) => met.has("coil")],
+];
+const runs = ({ buildings: { all } }: Now, id: Id) =>
+  all.some(({ structure, machine }) => structure.id === id && machine?.eaten);
 const has = (planet: Planet | undefined, wanted: SpotKind) => !!planet?.spots.some(({ kind }) => kind === wanted);
 
 export class Story {
@@ -38,9 +45,16 @@ export class Story {
   readonly offers: Set<Id>;
   /** those you haven't looked at yet */
   readonly fresh = new Set<Id>();
+  /** the planets that you have stood on */
+  readonly visited = new Set<Planet>();
+  /** where to go next, or null when there is still enough to do where you have been */
+  next: Planet | "sun" | null = null;
   onOffer = () => {};
 
-  constructor(private readonly ids: Id[]) {
+  constructor(
+    private readonly ids: Id[],
+    private readonly planets: Planet[],
+  ) {
     this.offers = new Set(ids.filter((id) => !WAITS[id]));
   }
 
@@ -51,7 +65,18 @@ export class Story {
       if (structure.gives) this.met.add(structure.gives);
       if (isTank(machine)) this.meet(machine.counts);
     }
-    this.offer(this.ids.filter((id) => !this.offers.has(id) && WAITS[id]!({ met: this.met, bag, buildings, ground })));
+    if (ground) this.visited.add(ground);
+    const now = { met: this.met, bag, buildings, ground };
+    this.offer(this.ids.filter((id) => !this.offers.has(id) && WAITS[id]!(now)));
+    this.next = this.findNext(now);
+  }
+  private findNext(now: Now) {
+    for (const [found, isReady] of JOURNEY) {
+      const planet = this.planets.find((one) => has(one, found));
+      if (planet && !this.visited.has(planet)) return isReady(now) ? planet : null;
+    }
+    const isThere = now.buildings.all.some(({ structure }) => structure.id === "solar");
+    return this.offers.has("solar") && !isThere ? "sun" : null;
   }
   /** For trying out the end without playing up to it. */
   skip() {

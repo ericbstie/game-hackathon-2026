@@ -1,6 +1,7 @@
 // The mixing chamber: what its three pipes pour in lies in layers behind glass. Where two of them meet they turn into something
 // new, one lump at a time, and that sinks.
 import * as THREE from "three";
+import { FOG, fog } from "../look/fog";
 import { MIXER_ROOM } from "../balance";
 import { asExtra, NOISE } from "../look/paint";
 import { PEARL } from "../look/pearl";
@@ -85,15 +86,16 @@ const liquid = (layers: Layers) => {
 };
 
 const glass = new THREE.ShaderMaterial({
+  uniforms: fog,
   transparent: true,
   depthWrite: false,
   vertexShader:
     "varying vec3 n,v,p; void main(){ p=position; vec4 q=modelViewMatrix*vec4(position,1.); v=-q.xyz; n=normalMatrix*normal; gl_Position=projectionMatrix*q; }",
-  fragmentShader: `varying vec3 n,v,p; ${NOISE}
+  fragmentShader: `varying vec3 n,v,p; ${NOISE} ${FOG}
     float stroke(float x,float a,float b,float y,float lo,float hi){ float w=.03*(n3(vec3(x*9.,y*22.,1.))-.5), z=.10*(n3(vec3(x*40.,y*2.,5.))-.5); return smoothstep(a-.01,a+.01,x+w)*smoothstep(b+.01,b-.01,x+w)*smoothstep(lo-.02,lo+.02,y+z)*smoothstep(hi+.02,hi-.02,y+z); }
     void main(){ vec3 N=normalize(n), E=normalize(v), side=normalize(cross(vec3(0.,1.,0.),E)); float f=1.-abs(dot(N,E)), x=dot(N,side);
       float s=stroke(x,-.66,-.46,p.y,1.12,2.0)+.8*stroke(x,-.38,-.32,p.y,1.45,2.04)+.45*stroke(x,.68,.77,p.y,1.05,1.7);
-      vec3 c=mix(vec3(.45,.78,.88),vec3(1.,.98,.93),clamp(s*2.,0.,1.)); float a=.05+.42*smoothstep(.45,.85,f)+.50*s, ink=smoothstep(.80,.90,f+.05*n3(p*9.)); gl_FragColor=vec4(mix(c,vec3(.02,.03,.07),ink*.85),mix(min(a,.8),.85,ink));
+      vec3 c=mix(vec3(.45,.78,.88),vec3(1.,.98,.93),clamp(s*2.,0.,1.)); float a=.05+.42*smoothstep(.45,.85,f)+.50*s, ink=smoothstep(.80,.90,f+.05*n3(p*9.)); gl_FragColor=vec4(mix(c,vec3(.02,.03,.07),ink*.85),mix(min(a,.8),.85,ink)*clearTo(-v));
       #include <colorspace_fragment>
     }`,
 });

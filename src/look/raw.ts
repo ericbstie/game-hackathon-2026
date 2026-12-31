@@ -5,6 +5,7 @@ import { loadCube } from "../assets";
 import { TAU, vec } from "../math";
 import { SUN } from "../world/sun";
 import { daylight, DAYLIGHT, NIGHT_SKY } from "./daylight";
+import { FOG, fog } from "./fog";
 import { RAINBOW } from "./glass";
 import { LEMON } from "./lemon";
 import { asExtra, inkMaterial, NOISE } from "./paint";
@@ -14,13 +15,13 @@ const SIDES = 6;
 const BEADS = 8;
 
 const VERTEX = /* glsl */ `
-attribute vec3 core, way; attribute vec4 run; varying vec3 at, eye, vCore, vWay, out_; varying vec4 vRun; varying float day; ${DAYLIGHT}
+attribute vec3 core, way; attribute vec4 run; varying vec3 at, eye, vCore, vWay, out_, seenAt; varying vec4 vRun; varying float day; ${DAYLIGHT}
 void main(){ at=position; out_=normal; vCore=core; vWay=way; vRun=run; day=dayAt(modelViewMatrix[3].xyz);
-  eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.)); }`;
+  eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz; vec4 seen=modelViewMatrix*vec4(position,1.); seenAt=seen.xyz; gl_Position=projectionMatrix*seen; }`;
 
 const FRAGMENT = /* glsl */ `
 uniform samplerCube sky; uniform vec3 sun, up; uniform vec2 beads[${BEADS}]; uniform mat4 modelMatrix; uniform float time, bare;
-varying vec3 at, eye, vCore, vWay, out_; varying vec4 vRun; varying float day; ${NOISE} ${RAINBOW} ${LEMON} ${DAYLIGHT}
+varying vec3 at, eye, vCore, vWay, out_, seenAt; varying vec4 vRun; varying float day; ${NOISE} ${RAINBOW} ${LEMON} ${DAYLIGHT} ${FOG}
 float ring(float s, float at_, float wide){ return smoothstep(wide,wide*.45,abs(s-at_)); }
 vec3 around(vec3 d){ vec3 w=normalize(mat3(modelMatrix)*d); vec3 c=textureLod(sky,w,0.).rgb*1.15*mix(${NIGHT_SKY},1.,day);
   c=mix(c,vec3(.50,.49,.60)*mix(.05,1.,day),smoothstep(.02,-.10,dot(d,up))*.8); float s=dot(w,sun);
@@ -44,7 +45,7 @@ void main(){ if(vRun.x<bare) discard;
   float charge=0.; for(int i=0;i<${BEADS};i++){ float d=run-beads[i].x; charge+=beads[i].y*exp(-abs(d)*(d>0.?7.:1.7)); }
   float full=1.-exp(-charge*1.7), thread=smoothstep(.36,.16,abs(dot(cross(v,way),o)/r/max(length(cross(v,way)),.1)-.35*(n3(vec3(run*7.,floor(time*18.),2.))*2.-1.)));
   light=mix(light,lemon(.18+.62*full+.3*stroke)*1.15,full*.85); light=mix(light,vec3(1.3,1.26,.98),thread*smoothstep(.12,.5,charge));
-  gl_FragColor=vec4(light,1.);
+  gl_FragColor=vec4(fogged(light,light*(.35+.65*full),.15,seenAt),1.);
   #include <colorspace_fragment>
 }`;
 
@@ -62,6 +63,7 @@ export async function loadRaw() {
     fragmentShader: FRAGMENT,
     uniforms: {
       ...daylight,
+      ...fog,
       sky: { value: sky },
       sun: { value: SUN },
       up: { value: vec(0, 1, 0) },

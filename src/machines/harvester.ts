@@ -1,6 +1,7 @@
 // The energy harvester. A coil pulls the charge out of a bolt, and it runs down a wire of raw ore into the compressor.
 // There a press squeezes it in three strokes, until it is a ball that shoots out through the pipe.
 import * as THREE from "three";
+import { FOG, fog } from "../look/fog";
 import { CHARGING } from "../balance";
 import type { Dust } from "../effects";
 import { Arcs } from "../look/arcs";
@@ -47,7 +48,7 @@ const JAWS = [-0.8, 0.8].flatMap((y) => [0.5, 2.6, 4.7].map((a) => ({ y, a: a + 
 const BACK = 0.16;
 
 const wired = () => {
-  const uniforms = { heat: { value: 0 }, time: { value: 0 }, press: { value: REST }, ...daylight };
+  const uniforms = { heat: { value: 0 }, time: { value: 0 }, press: { value: REST }, ...daylight, ...fog };
   const side = (side: THREE.Side) =>
     new THREE.ShaderMaterial({
       transparent: true,
@@ -56,14 +57,14 @@ const wired = () => {
       uniforms,
       vertexShader: `varying vec3 n,v,p; varying float day; ${DAYLIGHT} void main(){ day=dayAt(modelViewMatrix[3].xyz); p=position; vec4 q=modelViewMatrix*vec4(position,1.); v=-q.xyz; n=normalMatrix*normal; gl_Position=projectionMatrix*q; }`,
       // thick panes with a net of wire inside
-      fragmentShader: `uniform float heat, time, press; varying vec3 n,v,p; varying float day; ${NOISE} ${LEMON} ${DAYLIGHT}
+      fragmentShader: `uniform float heat, time, press; varying vec3 n,v,p; varying float day; ${NOISE} ${LEMON} ${DAYLIGHT} ${FOG}
         void main(){ float f=1.-abs(dot(normalize(n),normalize(v))), a=atan(p.x,p.z)*${GLASS.r.toFixed(2)}, rough=n3(p*vec3(6.,2.,6.));
           vec2 g=vec2(a+p.y,a-p.y)/.155+.05*(rough-.5), k=abs(fract(g)-.5), w=fwidth(g); float far=smoothstep(.55,.2,max(w.x,w.y)), net=1.-min(smoothstep(.035,.035+w.x*1.2,.5-k.x),smoothstep(.035,.035+w.y*1.2,.5-k.y));
           float streak=smoothstep(.62,.66,n3(vec3(a*3.4+p.y*1.1,p.y*.35,2.)))*.5, rim=smoothstep(.55,.92,f+.06*(rough-.5));
-          vec3 c=mix(vec3(.42,.66,.76),vec3(.93,.98,1.),clamp(rim*.7+streak,0.,1.)); float alpha=.07+.50*rim+.20*streak; c=dim(c,vec3(0.),day);
+          vec3 c=mix(vec3(.42,.66,.76),vec3(.93,.98,1.),clamp(rim*.7+streak,0.,1.)); float alpha=.07+.50*rim+.20*streak; c=gloomy(dim(c,vec3(0.),day),vec3(0.),.3,-v);
           // wire is dark against the light, and light where it catches it
           c=mix(c,mix(vec3(.10,.13,.24),vec3(.95,.78,.36),clamp(heat*.9*smoothstep(.0,.6,1.-abs(p.y-.66)),0.,1.)),net*far*.8); alpha=mix(alpha,.62,net*far);
-          float warm=heat*(.10+.55*rim+.18*streak)*smoothstep(press+.35,press-.1,p.y); gl_FragColor=vec4(c*alpha+lemon(.30+.4*rim)*warm,min(1.,alpha+warm*.5));
+          float warm=heat*(.10+.55*rim+.18*streak)*smoothstep(press+.35,press-.1,p.y); gl_FragColor=vec4(c*alpha+lemon(.30+.4*rim)*warm,min(1.,alpha+warm*.5))*clearTo(-v);
           #include <colorspace_fragment>
         }`,
       blending: THREE.CustomBlending,

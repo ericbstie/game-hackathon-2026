@@ -42,7 +42,6 @@ export interface Structure {
     | "filter"
     | "mixer"
     | "store"
-    | "teleporter"
     | "station"
     | "solar";
   name: string;
@@ -352,7 +351,7 @@ export const STRUCTURES = [
   }),
   structure({
     id: "store",
-    name: "Storage tank",
+    name: "Storage chest",
     place: "open",
     where: "open, level ground",
     scale: 2,
@@ -369,19 +368,8 @@ export const STRUCTURES = [
       r: [0.62, 0.62, 0.62, 0.6, 0.6, 0.66, 0.72, 0.74, 0.74, 0.74, 0.74, 0.74, 0.72, 0.7, 0.66, 0.6, 0.5, 0.36],
       top: 1.72,
     })),
-    // a way in at either end, and one way out at the back
+    // one way in at the back
     spouts: [
-      ...[1, -1].map((k) => ({
-        path: (
-          [
-            [2.15, 1.7, 0.5],
-            [2.75, 1.6, 0.55],
-            [3.3, 1.27, 0.6],
-            [4, 1.2, 0.6],
-          ] as XYZ[]
-        ).map(([x, y, r]): Spout["path"][number] => [x * k, y, 0, r]),
-        out: [k, 0, 0] as XYZ,
-      })),
       {
         path: [
           [0, 1.7, -1.55, 0.5],
@@ -390,34 +378,8 @@ export const STRUCTURES = [
           [0, 1.2, -3.4, 0.6],
         ],
         out: [0, 0, -1],
-        role: "out",
       },
     ],
-  }),
-  structure({
-    id: "teleporter",
-    name: "Teleporter",
-    place: "open",
-    where: "open, level ground",
-    scale: 1.25,
-    front: Math.PI / 6,
-    wide: 1.6,
-    near: 5,
-    heights: [0.5, 1.4],
-    girth: 0.85,
-    heave: 0.04,
-    spouts: [1, -1].map((k) => ({
-      path: (
-        [
-          [-0.86, 0.85, 0.4],
-          [-1.1, 0.93, 0.47],
-          [-1.55, 1.18, 0.595],
-          [-1.95, 1.2, 0.6],
-          [-2.4, 1.2, 0.6],
-        ] as XYZ[]
-      ).map(([x, y, r]): Spout["path"][number] => [x * k, y, 0, r]),
-      out: [-k, 0, 0] as XYZ,
-    })),
   }),
   structure({
     id: "station",

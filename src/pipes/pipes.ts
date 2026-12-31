@@ -8,7 +8,7 @@ import type { Resource } from "../resources";
 import { play } from "../sound";
 import type { Planet, Solid } from "../world/planet";
 import { along, type Frame, type Line } from "./line";
-import { isNode, type Joint, Network, type Node, type Run, SPILL } from "./network";
+import { isNode, type Joint, Network, type Node, type Run } from "./network";
 import { GROWN, LivePipe, stillMesh } from "./paint";
 import { CLEAR, RADIUS, Shape } from "./shape";
 import { Traffic } from "./traffic";
@@ -359,7 +359,7 @@ export class Pipes {
   }
   /** Whether a machine sends things through this pipe to a place that takes them. */
   private isFed(run: Run) {
-    if (![...run.a.goals.keys()].some((goal) => goal !== SPILL)) return false;
+    if (![...run.a.goals.keys()].some((goal) => goal.building)) return false;
     const seen = new Set<Node>();
     const look = (node: Node): boolean => {
       if (seen.has(node)) return false;

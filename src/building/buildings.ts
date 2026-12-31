@@ -10,11 +10,9 @@ import { Mixer } from "../machines/mixer";
 import { SolarStation } from "../machines/solar";
 import { Station } from "../machines/station";
 import { Store } from "../machines/store";
-import { Teleporter } from "../machines/teleporter";
 import { vec } from "../math";
 import { Fleet } from "../ships/fleet";
 import { Pipes } from "../pipes/pipes";
-import type { Resource } from "../resources";
 import { playAt } from "../sound";
 import { Hull } from "../world/hitbox";
 import { Orbit } from "../world/orbit";
@@ -47,8 +45,6 @@ export class Buildings {
   readonly all: Building[] = [];
   readonly pipes: Pipes;
   readonly fleet: Fleet;
-  /** something was sent to you */
-  onTeleport = (_: Resource) => {};
   private readonly effects: BuildEffects;
   private time = 0;
 
@@ -174,8 +170,6 @@ export class Buildings {
         return new Mixer(model);
       case "store":
         return new Store(model);
-      case "teleporter":
-        return new Teleporter(model, (resource) => this.onTeleport(resource));
       case "station":
         return this.open(building);
       case "solar": {
@@ -244,8 +238,7 @@ export class Buildings {
 }
 
 function sourceOf(building: Building): Source | undefined {
-  if (building.machine instanceof Mixer || building.machine instanceof Store || building.machine instanceof Station)
-    return building.machine;
+  if (building.machine instanceof Mixer || building.machine instanceof Station) return building.machine;
   const { gives, every, isWired } = building.structure;
   const draw = () => {
     const { machine } = building;

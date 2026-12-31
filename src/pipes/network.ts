@@ -60,13 +60,18 @@ export interface Run {
   solids: Solid[];
 }
 
-/** What runs out of an open end. */
-export const SPILL = "spill";
-export type Goal = Building | typeof SPILL;
+/** Where something can go: an entry of a machine, or an open end that it runs out of. */
+export type Goal = Node;
 /** Along a pipe to the next node, or into or out of a machine. */
 export type Step = { run: Run; from: number; to: number; node: Node } | { run?: undefined; node: Node | Hub };
 /** From here, the next step towards every place that something can go; null when this is it. */
 type Goals = Map<Goal, Step | null>;
+/** All of the stops on the way to a place, from where it starts. */
+export interface Way {
+  goal: Goal;
+  stops: (Node | Hub)[];
+  metres: number;
+}
 
 /** metres it counts as to go through a machine */
 const INSIDE = 1.5;
@@ -74,6 +79,16 @@ const INSIDE = 1.5;
 export const isNode = (joint: Joint): joint is Node => "links" in joint;
 /** Whether another pipe can be joined to it. */
 export const isFree = (node: Node) => node.links.length < (node.kind === "port" ? 1 : 2);
+/** The way to something that can be reached from here. */
+export function wayTo(from: Node | Hub, goal: Goal): Way {
+  const stops = [from];
+  let metres = 0;
+  for (let step = from.goals.get(goal); step; step = step.node.goals.get(goal)) {
+    stops.push(step.node);
+    metres += step.run ? Math.abs(step.to - step.from) : INSIDE;
+  }
+  return { goal, stops, metres };
+}
 /** Whether a pipe touches it. */
 export const joins = (joint: Joint, run: Run) => joint.on?.run === run || (isNode(joint) && joint.links.includes(run));
 
@@ -82,21 +97,13 @@ export class Network {
   readonly runs = new Set<Run>();
   readonly hubs = new Map<Building, Hub>();
 
-  /** Finds the shortest way from everywhere to every place that takes resources, and to the nearest open end. */
+  /** Finds the shortest way from everywhere to every entry that takes resources, and to every open end. */
   reroute() {
     for (const stop of [...this.nodes, ...this.hubs.values()]) stop.goals = new Map();
-    const inputs = [...this.nodes].filter((node) => node.role === "in" && node.links.length);
-    for (const building of new Set(inputs.map((node) => node.building!)))
-      this.spread(
-        inputs.filter((node) => node.building === building),
-        building,
-      );
-    this.spread(
-      [...this.nodes].filter((node) => node.kind === "end" && node.links.length === 1),
-      SPILL,
-    );
+    for (const node of this.nodes)
+      if (node.links.length === 1 && (node.role === "in" || node.kind === "end")) this.spread(node);
   }
-  private spread(ends: Node[], goal: Goal) {
+  private spread(goal: Goal) {
     const far = new Map<Node | Hub, number>();
     const todo: (Node | Hub)[] = [];
     const reach = (stop: Node | Hub, metres: number, step: Step | null) => {
@@ -105,7 +112,7 @@ export class Network {
       stop.goals.set(goal, step);
       if (!todo.includes(stop)) todo.push(stop);
     };
-    for (const node of ends) reach(node, 0, null);
+    reach(goal, 0, null);
     while (todo.length) {
       todo.sort((a, b) => far.get(a)! - far.get(b)!);
       const stop = todo.shift()!;

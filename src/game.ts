@@ -41,7 +41,7 @@ const REACH_SOLAR = 18;
 const LEVER = 1.2;
 /** how high above a planet you still stand on it */
 const GROUNDED = 3;
-/** while a mixer or a storage tank is open */
+/** while a mixer or a storage chest is open */
 const NO_KEYS = new Set<string>();
 const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -76,7 +76,6 @@ export class Game {
     this.overlay = new Overlay(parent, bag, screen.camera, isStill);
     this.overlay.onPick = (resource) => inventory.put(resource);
     inventory.onSieve = () => this.buildings.pipes.reconsider();
-    this.buildings.onTeleport = (resource) => bag.add({ [resource]: 1 }, null);
     this.player = new Player(world);
     this.player.onLand = (strength) => {
       const { position, up } = this.player;
@@ -220,7 +219,7 @@ export class Game {
     const { story, bag, buildings, player, world } = this;
     story.update(bag, buildings, player.high < GROUNDED ? world.nearest(player.position) : undefined);
   }
-  /** Pulls the lever in front of you, or opens the mixing chamber or the storage tank there. */
+  /** Pulls the lever in front of you, or opens the mixing chamber or the storage chest there. */
   interact() {
     const lever = this.leverInReach();
     if (lever) return lever.pull();

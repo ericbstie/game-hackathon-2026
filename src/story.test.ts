@@ -15,7 +15,7 @@ const setUp = () =>
 test("starts with what the first world needs", () => {
   const story = setUp();
   story.update(new Bag(), having("drill", "mixer"), prism);
-  expect([...story.offers].sort()).toEqual(["drill", "mixer", "store", "teleporter"]);
+  expect([...story.offers].sort()).toEqual(["drill", "mixer", "store"]);
 });
 
 test("offers the magma extractor after the second drill, or as soon as you stand on a planet with a volcano", () => {

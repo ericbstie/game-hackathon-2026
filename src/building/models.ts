@@ -7,7 +7,6 @@ import { fitMixer } from "../machines/mixer";
 import { fitSolar } from "../machines/solar";
 import { fitStation } from "../machines/station";
 import { fitStore } from "../machines/store";
-import { fitTeleporter } from "../machines/teleporter";
 import { along, lineThrough } from "../pipes/line";
 import { spoutGeometry, stillMesh } from "../pipes/paint";
 import { Shape } from "../pipes/shape";
@@ -37,8 +36,7 @@ export async function loadStructure({ id, moving, spouts, scale }: Structure): P
     part.model.userData.spin = moving.spin;
     model.add(part.model);
   }
-  if (id === "filter" || id === "teleporter" || id === "station" || id === "solar" || id === "harvester")
-    calmStrokes(model);
+  if (id === "filter" || id === "station" || id === "solar" || id === "harvester") calmStrokes(model);
   for (const spout of spouts) {
     const { geometry, length } = spoutGeometry(spout);
     const mesh = stillMesh(geometry);
@@ -49,7 +47,6 @@ export async function loadStructure({ id, moving, spouts, scale }: Structure): P
   if (id === "fastdrill" || id === "electricdrill") fitEngine(model, (await loadModel("cap")).model);
   if (id === "mixer") fitMixer(model);
   if (id === "store") fitStore(model);
-  if (id === "teleporter") fitTeleporter(model, (await loadModel("halo")).model);
   if (id === "station") fitStation(model, (await loadModel("carrier")).model);
   if (id === "solar") {
     fitSolar(model, (await loadModel("lever")).model);

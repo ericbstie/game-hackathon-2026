@@ -96,7 +96,7 @@ export class Ship implements Tank, Load {
     this.engines = new Engines(model);
     this.hold = new Hold(model, ROOM);
     // it comes out of the sky
-    const way = home.way();
+    const way = home.way(-1);
     const high = way.at(-1)!.clone().sub(way[0]!).setLength(150).add(way[0]!);
     model.position.copy(high);
     model.quaternion.copy(home.place(home.berth.at).turn);
@@ -207,7 +207,7 @@ export class Ship implements Tank, Load {
     dock.berth.harden(false);
     dock.forget(this);
     this.dock = null;
-    this.fly(goal, goal.isAside ? dock.way().slice(0, 2) : dock.way(), dock);
+    this.fly(goal, goal.isAside ? dock.way(1).slice(0, 2) : dock.way(1), dock);
     playAt("ignite", this.model.position, 1.4);
   }
   /** Somewhere else than where it was going. */
@@ -226,7 +226,7 @@ export class Ship implements Tank, Load {
   private fly({ to, isAside }: Ship["goal"], out: THREE.Vector3[], dock?: Dock) {
     const { frame, ahead } = to.berth;
     const plan = (end: Frame) => {
-      const inwards = isAside ? [to.place(to.berth.aside, end).position] : to.way(end).reverse();
+      const inwards = isAside ? [to.place(to.berth.aside, end).position] : to.way(-1, end).reverse();
       const isNear = out.at(-1)!.distanceTo(inwards[0]!) < 60;
       return new Route(out, inwards, isNear ? [new THREE.Sphere(end.position, 1)] : this.obstacles());
     };

@@ -12,7 +12,9 @@ import { PipeTool, TURN } from "../pipes/tool";
 import { entriesOf, minus, nameOf, noCounts, shortOf, type Some } from "../resources";
 import { play } from "../sound";
 import type { Story } from "../story";
+import { ORBIT } from "../world/orbit";
 import type { Place, Planet, Spot } from "../world/planet";
+import { SUN_AT } from "../world/sun";
 import type { World } from "../world/world";
 import type { Building } from "./building";
 import type { Buildings, Seat } from "./buildings";
@@ -159,6 +161,11 @@ export class Builder {
   private get half() {
     return this.coil?.building;
   }
+  /** Where that can go. */
+  get rods() {
+    const place = this.half?.place;
+    return place ? this.coil!.around(place.planet!, place.position, place.up) : [];
+  }
   /** What the mouse would do now. */
   private get clicks(): Clicks {
     if (this.circle.isOpen) {
@@ -284,6 +291,7 @@ export class Builder {
     }
     const building = this.buildings.add(structure, this.seat);
     if (structure.isWired) this.coil!.building = building;
+    if (structure.one) this.pick = null;
     this.seat = null;
     this.hand.kick = 1;
     play("place");
@@ -453,9 +461,13 @@ export class Builder {
           return true;
     return false;
   }
-  private inOrbit(structure: Structure): { place: Place; problem?: string } | null {
-    const place = this.world.orbitAt(this.caster.ray, structure.near);
-    if (!place) return null;
+  private inOrbit(structure: Structure): { place?: Place; problem?: string } {
+    const { ray } = this.caster;
+    const toSun = vec().subVectors(SUN_AT, ray.origin);
+    const far = toSun.length();
+    if (toSun.dot(ray.direction) < 0 && far > ORBIT.far) return { problem: "Aim at the sun" };
+    const place = this.world.orbitAt(ray, structure.near);
+    if (!place) return { problem: far < ORBIT.far ? "Too close to the sun, move back" : "Fly closer to the sun" };
     const isClose = place.position.distanceTo(this.camera.position) < structure.near * 0.8;
     return {
       place,
@@ -554,7 +566,7 @@ export class Builder {
     this.shown = null;
     const fits = this.coil!.aim(this.caster.ray, this.camera, dt, this.time);
     this.state = fits ? "ok" : "no";
-    return `<b>${structure.name}</b>${fits ? "Click to put it on a bolt" : `Needs ${structure.where}`}`;
+    return `<b>${structure.name}</b>${fits ? "Click to put the coil on it" : "Aim at a lightning bolt close by"}`;
   }
   /** Shows where it would stand, and returns what to say about it. */
   private aimBuild(structure: Structure, dt: number) {
@@ -571,7 +583,7 @@ export class Builder {
       if (open?.problem && this.buildings.all.some((building) => this.isNew(building, structure))) return "";
       place = open?.place;
       if (open?.problem) refusal = open.problem;
-      else if (open) this.seat = this.seatOn(open.place, structure);
+      else if (place) this.seat = this.seatOn(place, structure);
     } else {
       const spots = this.world.planets.flatMap((planet) => planet.spots).filter((s) => isMeantFor(structure, s));
       spot =

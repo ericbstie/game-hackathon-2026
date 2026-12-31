@@ -1,7 +1,7 @@
 // The build circle: groups of structures in the segments of a ring around the middle of the screen. Taking a group opens a
 // second circle with what is in it.
 import type { Bag } from "../bag";
-import { TAU } from "../math";
+import { clamp, TAU } from "../math";
 import { priceOf, urlOf } from "../pictures";
 import { entriesOf, SHINE, shortOf, sum } from "../resources";
 import { play } from "../sound";
@@ -53,6 +53,8 @@ const CROWDS: Record<number, { x: number; y: number; size: number }[]> = {
 };
 /** how wide the picture of a resource and a digit are, and how tall a line is */
 const PRICE = { coin: 25, digit: 10.5, line: 25 };
+/** how wide a letter of a group's name is, and how far the name stays inside the circle */
+const NAME = { letter: 10, inside: 174 };
 /** how far the mouse moves before it points at a segment, in pixels, and the furthest it can go */
 const START = 28;
 const EDGE = 90;
@@ -166,11 +168,14 @@ export class Circle {
       `<image class="thing" href="${this.pictures[id]}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"/>`;
     if (inside.length > 1) {
       const [x, y] = on(LAYOUT.far, undefined, -LAYOUT.up);
+      const low = y + LAYOUT.up + LAYOUT.down + 7;
+      const most = Math.sqrt(NAME.inside ** 2 - low ** 2) - (NAME.letter * name.length) / 2;
+      const off = clamp(x, -most, most) - x;
       const crowd = this.crowdOf(inside).map((structure, n, { length }) => {
         const place = CROWDS[length]![n]!;
-        return picture(structure, [x + place.x, y + place.y], place.size);
+        return picture(structure, [x + off / 2 + place.x, y + place.y], place.size);
       });
-      return `${ground}${crowd.reverse().join("")}<text class="name" x="${x}" y="${y + LAYOUT.up + LAYOUT.down + 7}">${name}</text>`;
+      return `${ground}${crowd.reverse().join("")}<text class="name" x="${x + off}" y="${low}">${name}</text>`;
     }
     const structure = inside[0]!;
     const entries = entriesOf(structure.cost);

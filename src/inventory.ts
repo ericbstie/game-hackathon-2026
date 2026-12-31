@@ -1,14 +1,16 @@
 // What you see when you open a mixing chamber, a storage tank, a universe filter or a ship: its layers, how much there is of
 // everything, and what may come in and go out. A click on a layer takes it with you, and a click on something in your bag puts it
 // in. A ship has its schedule on a second tab.
+import { HEXAGON } from "./balance";
 import type { Bag } from "./bag";
 import { Filter } from "./machines/filter";
 import type { Tank } from "./machines/machine";
 import { Mixer } from "./machines/mixer";
+import { SolarStation } from "./machines/solar";
 import { Store } from "./machines/store";
 import type { Change } from "./overlay";
 import { pictureOf } from "./pictures";
-import { CSS, entriesOf, nameOf, RECIPES, type Resource, SHINE, sum } from "./resources";
+import { CSS, entriesOf, nameOf, RECIPES, type Resource, SHINE, type Some, sum } from "./resources";
 import type { Port } from "./ships/schedule";
 import { type Ship, Timetable } from "./ships/timetable";
 import { play } from "./sound";
@@ -155,7 +157,8 @@ export class Inventory {
     const tabs = this.timetable
       ? `<div role="tablist">${tab("Storage", !this.isOnTime)}${tab("Schedule", this.isOnTime)}</div>`
       : "";
-    const pipes = this.timetable ? "" : tank instanceof Filter ? "<i></i>" : "<i></i><i></i>";
+    const pipes =
+      this.timetable || tank instanceof SolarStation ? "" : tank instanceof Filter ? "<i></i>" : "<i></i><i></i>";
     return `<header><b>${name}</b>${tabs}<span></span></header>
       <section>${into ?? ""}<div class="tank">${pipes}<div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div></div>${out ?? ""}</section>
       <footer>${this.buildFoot(tank)}<button type="button" data-close><kbd>Esc</kbd> Close</button></footer>`;
@@ -166,12 +169,20 @@ export class Inventory {
     const bar = (resource: Resource) => `<s style="--stuff:${SHINE[resource]}"><u></u></s>`;
     if (tank instanceof Filter)
       return `<div class="recipes"><div data-burns><span>${pictureOf("cube")}</span>${bar("cube")}<em></em></div></div>`;
-    const rows = this.recipes.map(({ from, makes }) => {
-      const parts = entriesOf(from);
-      const said = parts.map(([resource, count]) => `${count} ${nameOf(resource).toLowerCase()}`).join(" and ");
-      const shown = parts.map(([resource, count]) => `${count > 1 ? `<b>${count}</b>` : ""}${pictureOf(resource)}`);
-      return `<div data-makes="${makes}" role="img" aria-label="${said} make ${nameOf(makes)}"><span>${shown.join("<i>+</i>")}</span>${bar(makes)}${pictureOf(makes)}</div>`;
-    });
+    const said = (from: Some) =>
+      entriesOf(from)
+        .map(([resource, count]) => `${count} ${nameOf(resource).toLowerCase()}`)
+        .join(" and ");
+    const shown = (from: Some) =>
+      entriesOf(from)
+        .map(([resource, count]) => `${count > 1 ? `<b>${count}</b>` : ""}${pictureOf(resource)}`)
+        .join("<i>+</i>");
+    if (tank instanceof SolarStation)
+      return `<div class="recipes"><div data-sphere role="img" aria-label="${said(HEXAGON)} make a hexagon"><span>${shown(HEXAGON)}</span>${bar("cube")}<em></em></div></div>`;
+    const rows = this.recipes.map(
+      ({ from, makes }) =>
+        `<div data-makes="${makes}" role="img" aria-label="${said(from)} make ${nameOf(makes)}"><span>${shown(from)}</span>${bar(makes)}${pictureOf(makes)}</div>`,
+    );
     return `<div class="recipes">${rows.join("")}</div>`;
   }
 
@@ -224,6 +235,11 @@ export class Inventory {
       row.style.setProperty("--done", String(tank.counts.cube && 1 - tank.burned));
       row.querySelector("em")!.textContent = tank.words;
     }
+    if (tank instanceof SolarStation) {
+      const row = element.querySelector<HTMLElement>("[data-sphere]")!;
+      row.style.setProperty("--done", String(tank.share));
+      row.querySelector("em")!.textContent = `${Math.floor(tank.share * 100)}% of the Dyson sphere`;
+    }
     if (this.isOnTime) {
       this.timetable!.update();
       element.querySelector("small")!.textContent = this.timetable!.hint;
@@ -234,7 +250,8 @@ export class Inventory {
     const isFirst = !this.shown;
     this.shown = now;
     const total = sum(counts);
-    element.querySelector("header span")!.textContent = `${total} of ${space}`;
+    element.querySelector("header span")!.textContent =
+      tank instanceof SolarStation ? `${total} of the ${space} it still needs` : `${total} of ${space}`;
     if (this.isOnTime) return;
     element.querySelector("p")!.hidden = total > 0;
     for (const resource of this.resources) {

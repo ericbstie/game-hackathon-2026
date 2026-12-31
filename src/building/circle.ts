@@ -140,7 +140,7 @@ export class Circle {
     });
     const spokes = parts.map(
       (_, i) =>
-        `<image href="${PAINT}spoke.webp" x="-9" y="-186.500" width="18" height="109" transform="rotate(${(this.wayTo(i + 0.5) / TAU) * 360})"/>`,
+        `<image href="${PAINT}spoke.webp" x="-9" y="-186.500" width="18" height="109" clip-path="inset(0 1px)" transform="rotate(${(this.wayTo(i + 0.5) / TAU) * 360})"/>`,
     );
     const glow = `<radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="${OUTER}"><stop offset="0.5"/><stop offset="1"/></radialGradient>`;
     this.svg.innerHTML = `${glow}<image href="${PAINT}wheel.webp" x="-200" y="-200" width="400" height="400"/><g></g>${spokes.join("")}`;

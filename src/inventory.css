@@ -441,7 +441,20 @@
   display: block;
   height: 16px;
   background: var(--ink);
-  clip-path: polygon(0 18%, 18% 0, 50% 33%, 82% 0, 100% 18%, 67% 50%, 100% 82%, 82% 100%, 50% 67%, 18% 100%, 0 82%, 33% 50%);
+  clip-path: polygon(
+    0 18%,
+    18% 0,
+    50% 33%,
+    82% 0,
+    100% 18%,
+    67% 50%,
+    100% 82%,
+    82% 100%,
+    50% 67%,
+    18% 100%,
+    0 82%,
+    33% 50%
+  );
 }
 /* how far it is with a wait */
 .inventory .wait u {

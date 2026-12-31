@@ -187,7 +187,7 @@ export const LINES: Line[] = [
     takes: "extractor",
   },
   {
-    words: "Place an ore drill close by",
+    words: "Place an ore drill on the glass crystals close by",
     isDone: (game) => near(game, "volcano", ...DRILLS).length > 0,
     about: (game) => [free(game, "outcrop").filter(({ planet }) => withSpot(game, "volcano").includes(planet))],
     takes: "drill",
@@ -217,9 +217,9 @@ export const LINES: Line[] = [
     about: (game) => [withOre(game)],
   },
   {
-    words: "Press [E] at a mixing chamber and put in dense ore and obsidian",
+    words: "Press [E] at the same chamber and put in dense ore and obsidian",
     isDone: ({ story }) => story.met.has("coil"),
-    about: (game) => [all(game, "mixer")],
+    about: (game) => [withOre(game).length ? withOre(game) : near(game, "volcano", "mixer")],
     puts: ["dense", "obsidian"],
   },
   {

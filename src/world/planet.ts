@@ -128,6 +128,8 @@ export class Planet {
   readonly solids: Solid[] = [];
   readonly spots: Spot[] = [];
   readonly rods: Rod[] = [];
+  /** what ships fly around */
+  readonly clouds: THREE.Sphere[] = [];
   private readonly models: { model: THREE.Object3D; near: number; tall: number }[] = [];
   /** where someone starts, from its middle */
   readonly start: THREE.Vector3;
@@ -186,7 +188,10 @@ export class Planet {
     }
     if (storm) {
       for (const { rock, model } of storm.bolts) planet.show(model, rock.position, rock.turn, 60, rock.reach);
-      for (const { rock, model } of storm.clouds) planet.show(model, rock.position, rock.turn, 130, rock.reach);
+      for (const { rock, model } of storm.clouds) {
+        planet.show(model, rock.position, rock.turn, 130, rock.reach);
+        planet.clouds.push(new THREE.Sphere(rock.middle.clone().add(centre), rock.reach + 6));
+      }
       planet.moving.push({ update: updateBolts });
       const paint = await fogMaterial();
       for (const { geometry, levels } of await ground.fog(storm.warmAt)) {

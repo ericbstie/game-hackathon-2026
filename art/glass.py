@@ -194,10 +194,10 @@ def dense():
 def cube():
     """The corners of an energy cube: the four dense ores that went into it, cut to size. The game draws what is inside."""
     for x, z in ((1, 1), (1, -1), (-1, -1), (-1, 1)):
-        middle = np.array([x * 0.44, 0, z * 0.44])
-        planes = [[1, 0, 0, 0.19], [-1, 0, 0, 0.19], [0, 0, 1, 0.19], [0, 0, -1, 0.19], [0, 1, 0, 0.66], [0, -1, 0, 0.66]]
+        middle = np.array([x * 0.42, 0, z * 0.42])
+        planes = [[1, 0, 0, 0.15], [-1, 0, 0, 0.15], [0, 0, 1, 0.15], [0, 0, -1, 0.15], [0, 1, 0, 0.535], [0, -1, 0, 0.535]]
         out = unit((x, 0, z))
-        planes += [[*out, 0.19], [*unit(out + (0, 0.62, 0)), 0.62], [*unit(out - (0, 0.62, 0)), 0.62]]
+        planes += [[*out, 0.15], [*unit(out + (0, 0.62, 0)), 0.38], [*unit(out - (0, 0.62, 0)), 0.38]]
         planes = np.array(planes, float)
         yield np.column_stack([planes[:, :3], planes[:, 3] + planes[:, :3] @ middle]), middle
 

@@ -18,12 +18,12 @@ function core() {
         for(int i=0;i<3;i++){ float who=float(i)*7.+2., open=sqrt(max(0.,1.-s*s*2.2)), far=abs(off-.30*open*dot(.8*corners(s+3.,.23,1.,who)+.35*corners(s+5.,.08,1.,who+4.),across));
           near=min(near,far); hot=max(hot,smoothstep(.034,.018,far)); }
         float t=.16+.62*exp(-near*5.5)+.30*(n3(at*3.4+2.)-.5)+.16*n.y; vec3 c=green(t); c=mix(c,vec3(1.3,1.28,.85),hot);
-        vec3 q=abs(at); float rim=max(min(max(q.x,q.y),max(q.y,q.z)),min(max(q.x,q.y),max(q.x,q.z))); c=mix(c,vec3(.75,1.,.62),smoothstep(.505,.52,rim)*.6);
+        vec3 q=abs(at); float rim=max(min(q.x,q.y),min(max(q.x,q.y),q.z)); c=mix(c,vec3(.75,1.,.62),smoothstep(.455,.47,rim)*.6);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`,
   });
-  return asExtra(new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.06, 1.06), material), "lamp");
+  return asExtra(new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.98, 0.98), material), "lamp");
 }
 
 /** One lump of something. */
@@ -34,10 +34,13 @@ export async function loadItem(resource: Resource): Promise<THREE.Object3D> {
       return loadLump(resource);
     case "charge":
       return makeCharge();
-    case "cube":
-      return (await loadLump("cube")).add(core());
     case "coil":
       return loadSpool();
+    case "cube": {
+      const cube = (await loadLump("cube")).add(core());
+      cube.rotation.y = 0.98;
+      return new THREE.Group().add(cube);
+    }
     default:
       return (await loadModel(resource)).model;
   }
@@ -47,5 +50,6 @@ async function loadSpool() {
   const [rod, { model }] = await Promise.all([loadLump("spool"), loadModel("winding")]);
   const spool = new THREE.Group().add(rod, model);
   spool.rotation.set(0.25, 0, -0.5);
+  spool.scale.setScalar(1.3);
   return new THREE.Group().add(spool);
 }

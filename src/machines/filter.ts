@@ -8,7 +8,7 @@ import { FOG, fog } from "../look/fog";
 import { asExtra } from "../look/paint";
 import { ease, smoothstep, vec } from "../math";
 import { LIGHTS, noCounts, type Resource } from "../resources";
-import { playAt } from "../sound";
+import { hum, playAt } from "../sound";
 import { FULL, type Tank, TAKES } from "./machine";
 
 // the string of holes along the cutting edge of each blade, as modelled in art/models/filter.py
@@ -162,6 +162,7 @@ export class Filter implements Tank {
     for (const pulse of this.pulses) pulse.up += (dt / 1.25) * (1 + this.drive);
     if (this.pulses[0] && this.pulses[0].up > 1.25) this.breathe(1, this.pulses.shift()!.colour);
     this.breath += dt * this.level;
+    hum("filter", this.model.position, this.level, 60);
     if (this.breath > 0.9) {
       this.breath = 0;
       this.breathe(0.6);

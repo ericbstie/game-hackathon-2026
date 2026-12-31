@@ -1,4 +1,4 @@
-"""The lid of the storage tank, in the same units and measured from its hinge at the back."""
+"""The lid of the storage chest, in the same units and measured from its hinge at the back."""
 
 from kit import *
 

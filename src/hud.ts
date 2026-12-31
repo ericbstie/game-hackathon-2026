@@ -7,7 +7,7 @@ import { Filter } from "./machines/filter";
 import { Mixer } from "./machines/mixer";
 import { SolarStation } from "./machines/solar";
 import { Station } from "./machines/station";
-import { Teleporter } from "./machines/teleporter";
+import { Store } from "./machines/store";
 import type { Planet } from "./world/planet";
 import { SPHERE_RADIUS } from "./world/sphere";
 import { SUN_AT, SUN_RADIUS } from "./world/sun";
@@ -26,10 +26,13 @@ const TIPS: [words: string, isDone: (game: Game) => boolean, about?: Structure["
     (game) => machines(game, Mixer).some(({ eaten }) => eaten),
   ],
   [
-    "Two ore make one dense ore. Pipe it into a teleporter",
-    (game) => machines(game, Teleporter).some(({ eaten }) => eaten),
+    "Two ore make one dense ore. Pipe it into a storage chest",
+    (game) => machines(game, Store).some(({ eaten }) => eaten),
   ],
-  ["Everything it gets is yours to build with. Put a drill on another deposit", (game) => drills(game) > 1],
+  [
+    "<kbd>E</kbd> opens the chest. Take the dense ore out, and put a drill on another deposit",
+    (game) => drills(game) > 1,
+  ],
   ["<kbd>Space</kbd> hold to lift off", ({ player }) => player.did.fly],
   [
     "<kbd>W</kbd> flies where you look, <kbd>Shift</kbd> goes faster, let go to land",
@@ -39,7 +42,7 @@ const TIPS: [words: string, isDone: (game: Game) => boolean, about?: Structure["
     "Save up for a magma extractor. It goes on a volcano",
     ({ buildings }) => buildings.all.some(({ structure }) => structure.id === "extractor"),
   ],
-  ["Ore and magma make obsidian. Pipe it into a teleporter", ({ bag }) => bag.counts.obsidian > 0],
+  ["Ore and magma make obsidian. Pipe it into a storage chest", ({ bag }) => bag.counts.obsidian > 0],
   [
     "Put down a space station and pipe something into its dock",
     (game) => machines(game, Station).some(({ eaten }) => eaten),

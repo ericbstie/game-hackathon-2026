@@ -23,7 +23,7 @@ export interface Machine {
   /** what it is doing, in a few words */
   words?: string;
   /** what may come in and what may go out, when you can choose that */
-  sieves?: { in: Sieve; out: Sieve };
+  sieves?: { in: Sieve; out?: Sieve };
 }
 /** One that keeps things, which you can open to see what is in it. */
 export interface Tank extends Machine {

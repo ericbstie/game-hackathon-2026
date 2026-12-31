@@ -10,7 +10,7 @@ const FEEL = 0.35;
 
 export abstract class Mass implements Rock {
   /** the middle of what is around it from the middle of the planet, and how far it reaches from there */
-  protected abstract readonly middle: THREE.Vector3;
+  abstract readonly middle: THREE.Vector3;
   abstract readonly reach: number;
   /** the smallest cosine of the angle to its middle that can still meet it */
   protected abstract readonly spread: number;

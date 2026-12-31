@@ -15,7 +15,7 @@ vec3 along(float t){ float tick=floor(time*19.+to.w*7.), open=sqrt(max(4.*t*(1.-
 void main(){ float t=place.x; u=place; power=from.w;
   vec4 a=modelViewMatrix*vec4(along(t),1.), b=modelViewMatrix*vec4(along(t+.012),1.), c=modelViewMatrix*vec4(along(t-.012),1.);
   vec2 way=b.xy/b.z-c.xy/c.z; way/=max(length(way),1e-6);
-  float wide=thick*length(modelMatrix[0].xyz)*(.35+.65*power)*(1.-.45*t); wide=max(wide,-a.z*.0034);
+  float wide=thick*length(modelMatrix[0].xyz)*(.35+.65*power)*(1.-.75*t*t); wide=max(wide,-a.z*.0026);
   a.xy+=vec2(-way.y,way.x)*place.y*wide; gl_Position=projectionMatrix*a; if(power<=0.) gl_Position=vec4(2.,2.,2.,1.); }`;
 
 const FRAGMENT = /* glsl */ `

@@ -34,6 +34,13 @@ const MENU = "Build menu";
 /** how uneven the ground under something in the open may be, in metres, and how much a slab may lean */
 const LEVEL = { open: 1.25, slab: 0.6 };
 const STEEPEST = 0.5;
+/** why something can't stand somewhere, when it could a little further on */
+const [STEEP, LOW, CLOSE] = ["Too steep here", "Not enough room above", "Too close to something"];
+const CAN_MOVE = new Set([STEEP, LOW, CLOSE]);
+/** when it can't stand where you aim, it looks for a good place this far around that, in metres, and the nearest one wins */
+const NEARBY = [1.5, 3, 4.5, 6].flatMap((far) =>
+  Array.from({ length: 6 + far * 2 }, (_, i) => ({ far, turn: (i / (6 + far * 2)) * TAU })),
+);
 /** what faces up less than this is a wall or a roof, and aiming at it means the ground this far in front of it, in metres */
 const WALL = 0.25;
 const BESIDE_WALL = 0.7;
@@ -91,6 +98,8 @@ export class Builder {
   private seat: Seat | null = null;
   /** what you point at that would make room for it */
   private old: Building | undefined;
+  /** where it goes when it can't stand where you aim */
+  private nearby: THREE.Vector3 | null = null;
   /** what you would remove */
   private target: Target | null = null;
   private unmark = () => {};
@@ -340,11 +349,39 @@ export class Builder {
     const planet = structure.place === "orbit" ? undefined : this.world.nearest(this.camera.position);
     return !!structure.one && this.buildings.has(structure, planet);
   }
-  /** A place in the open, and why the structure can't stand there. */
+  private isNew(building: Building, structure: Structure) {
+    return building.structure === structure && this.buildings.ageOf(building) < structure.fresh;
+  }
+  /** A place in the open where you aim or else close by, and why the structure can't stand there. */
   private inTheOpen(structure: Structure): { place: Place; problem?: string } | null {
-    const { wide, near } = structure;
-    const at = this.footing(this.caster.ray, near, 26);
+    const at = this.footing(this.caster.ray, structure.near, 26);
     if (!at) return null;
+    const here = this.standAt(structure, at);
+    if (!here.problem) this.nearby = null;
+    if (!here.problem || !(CAN_MOVE.has(here.problem) || structure.isWired)) return here;
+    if (here.problem === CLOSE && this.buildings.all.some((building) => this.isNew(building, structure))) return here;
+    // it stays where it was for as long as that is close enough, or it would jump about
+    if (this.nearby && this.nearby.distanceTo(at) < NEARBY.at(-1)!.far + 1) {
+      const same = this.standAt(structure, this.nearby);
+      if (!same.problem) return same;
+    }
+    this.nearby = null;
+    const planet = this.world.nearest(at);
+    const up = planet.upAt(at);
+    const side = vec(1, 0, 0).cross(up).normalize();
+    for (const { far, turn } of NEARBY) {
+      const beside = side.clone().applyAxisAngle(up, turn).multiplyScalar(far).add(at);
+      const point = planet.surface(planet.upAt(beside), 0, at.distanceTo(planet.centre) + OVERHANG + far);
+      if (point.distanceTo(this.camera.position) < structure.near) continue;
+      const there = this.standAt(structure, point);
+      if (there.problem) continue;
+      this.nearby = point;
+      return there;
+    }
+    return here;
+  }
+  private standAt(structure: Structure, at: THREE.Vector3): { place: Place; problem?: string } {
+    const { wide } = structure;
     const planet = this.world.nearest(at);
     const straight = planet.upAt(at);
     const ground = (from: THREE.Vector3) => planet.surface(from, 0, from.length() + OVERHANG);
@@ -374,10 +411,10 @@ export class Builder {
     if (structure.isWired && !this.coil!.around(planet, place.position, up).length)
       return { place, problem: `Needs ${structure.where}` };
     const isLevel = Math.max(...heights) - lowest < (slab ? LEVEL.slab : LEVEL.open);
-    if (!isLevel || up.angleTo(straight) > STEEPEST) return { place, problem: "Too steep here" };
-    if (this.isUnderRock(structure, place, planet)) return { place, problem: "Not enough room above" };
+    if (!isLevel || up.angleTo(straight) > STEEPEST) return { place, problem: STEEP };
+    if (this.isUnderRock(structure, place, planet)) return { place, problem: LOW };
     const isClose = planet.solids.some((solid) => solid.at.distanceTo(local) < wide + solid.r[0]! * solid.scale + 0.6);
-    return { place, problem: isClose ? "Too close to something" : undefined };
+    return { place, problem: isClose ? CLOSE : undefined };
   }
   /** Whether rock is in the way of it above the ground. */
   private isUnderRock(structure: Structure, { position, turn }: Place, planet: Planet) {
@@ -502,8 +539,6 @@ export class Builder {
   /** Shows where it would stand, and returns what to say about it. */
   private aimBuild(structure: Structure, dt: number) {
     const say = (words: string) => `<b>${structure.name}${priceOf(this.costOf(structure), this.bag)}</b>${words}`;
-    const isNew = (building: Building) =>
-      building.structure === structure && this.buildings.ageOf(building) < structure.fresh;
     const before = this.seat;
     const wasShown = this.shown;
     this.seat = null;
@@ -513,7 +548,7 @@ export class Builder {
     let spot: Spot | undefined;
     if (structure.place === "open" || structure.place === "orbit") {
       const open = structure.place === "open" ? this.inTheOpen(structure) : this.inOrbit(structure);
-      if (open?.problem && this.buildings.all.some(isNew)) return "";
+      if (open?.problem && this.buildings.all.some((building) => this.isNew(building, structure))) return "";
       place = open?.place;
       if (open?.problem) refusal = open.problem;
       else if (open) this.seat = this.seatOn(open.place, structure);
@@ -526,7 +561,7 @@ export class Builder {
           () => structure,
         ) ?? undefined;
       const building = spot && this.buildings.on(spot);
-      if (spot && !this.fits(structure, spot)) return isNew(building!) ? "" : "Already built";
+      if (spot && !this.fits(structure, spot)) return this.isNew(building!, structure) ? "" : "Already built";
       this.old = building;
       place = spot;
       if (spot) this.seat = this.seatOn(spot, structure, spot);

@@ -443,13 +443,14 @@ export const STRUCTURES = [
         top: 3,
       },
     ],
-    // a way in on every side of the dock but the one with the deck
+    // two ways in to the dock, and one out for what a ship brings
     spouts: [
       { out: [-1, 0, 0] as XYZ, from: 1.7 },
-      { out: [0, 0, 1] as XYZ, from: 1.5 },
+      { out: [0, 0, 1] as XYZ, from: 1.5, role: "out" as const },
       { out: [0, 0, -1] as XYZ, from: 1.5 },
-    ].map(({ out, from }) => ({
+    ].map(({ out, from, role = "in" }: { out: XYZ; from: number; role?: Role }) => ({
       out,
+      role,
       path: (
         [
           [from, 0.5],

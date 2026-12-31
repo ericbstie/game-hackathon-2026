@@ -44,6 +44,16 @@ export class World {
     return new World(scene, planets, sun);
   }
 
+  /** What ships fly around. */
+  get inTheWay() {
+    return [
+      new THREE.Sphere(SUN_AT, SPHERE_RADIUS + 32),
+      ...this.planets.flatMap(({ centre, radius, file, clouds }) => [
+        new THREE.Sphere(centre, radius + file.heightMax + 42),
+        ...clouds,
+      ]),
+    ];
+  }
   nearest(position: THREE.Vector3) {
     const far = (planet: Planet) => position.distanceTo(planet.centre) - planet.radius;
     return this.planets.reduce((a, b) => (far(a) < far(b) ? a : b));

@@ -29,6 +29,7 @@ import { entriesOf, RECIPES, type Resource, RESOURCES } from "./resources";
 import type { Screen } from "./screen";
 import { listenFrom, play, setAir } from "./sound";
 import { Story } from "./story";
+import { Orbit } from "./world/orbit";
 import { SUN_AT } from "./world/sun";
 import { World } from "./world/world";
 
@@ -134,8 +135,16 @@ export class Game {
         filter.update(0, at);
       }
       if (id === "mixer") new Mixer(copy);
-      if (id === "station") new Station(copy, this.dust, () => {});
-      if (id === "solar") new SolarStation(copy, this.world.sphere, () => {});
+      if (id === "station") new Station(copy, () => {}, "");
+      if (id === "solar")
+        new SolarStation(
+          copy,
+          this.world.sphere,
+          () => {},
+          () => {},
+          new Orbit(vec(0, 1, 0)),
+          "",
+        );
       copy.position.copy(at);
       copy.scale.setScalar(0.2);
       samples.add(copy);

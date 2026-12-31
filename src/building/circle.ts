@@ -169,7 +169,7 @@ export class Circle {
     if (inside.length > 1) {
       const [x, y] = on(LAYOUT.far, undefined, -LAYOUT.up);
       const low = y + LAYOUT.up + LAYOUT.down + 7;
-      const most = Math.sqrt(NAME.inside ** 2 - low ** 2) - (NAME.letter * name.length) / 2;
+      const most = Math.max(0, Math.sqrt(NAME.inside ** 2 - low ** 2) - (NAME.letter * name.length) / 2);
       const off = clamp(x, -most, most) - x;
       const crowd = this.crowdOf(inside).map((structure, n, { length }) => {
         const place = CROWDS[length]![n]!;

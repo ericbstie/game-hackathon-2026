@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { HEXAGON, PACE } from "../balance";
 import { clamp, ease, TAU, vec, type XYZ, Y } from "../math";
-import { COLOURS, entriesOf, nameOf, type Resource, type Sieve, sum } from "../resources";
+import { COLOURS, entriesOf, nameOf, noCounts, type Resource, sum } from "../resources";
 import { play, playAt } from "../sound";
 import type { Frame, Hitbox } from "../world/hitbox";
 import { CELLS, type DysonSphere } from "../world/sphere";
@@ -176,11 +176,6 @@ function lampOf(part: THREE.Object3D) {
 export class SolarStation implements Tank {
   eaten = 0;
   isOpen = false;
-  readonly note = `One hexagon takes ${entriesOf(HEXAGON)
-    .map(([part, count]) => `${count} ${nameOf(part).toLowerCase()}`)
-    .join(" and ")}. Click what you carry to put it in`;
-  readonly sieves: { in: Sieve; out: Sieve } = { in: new Set(), out: new Set() };
-  readonly every = Infinity;
   /** where the grip of the lever is */
   readonly lever = vec();
   private readonly switch_: THREE.Object3D;
@@ -241,7 +236,7 @@ export class SolarStation implements Tank {
   }
   /** all that the rest of the sphere takes */
   get space() {
-    return (CELLS.length - this.pumped) * sum(HEXAGON);
+    return (CELLS.length - this.pumped) * sum({ ...noCounts(), ...HEXAGON });
   }
   roomFor(resource: Resource, coming: Resource[]) {
     const wanted = (CELLS.length - this.pumped) * (HEXAGON[resource] ?? 0);
@@ -260,10 +255,6 @@ export class SolarStation implements Tank {
     this.hold.shake(1);
     playAt("splash", this.lens, 0.6);
   }
-  offers() {
-    return [];
-  }
-  draw() {}
   get words() {
     if (!this.isDocked) return "The carrier is coming in";
     if (this.woken < Infinity && !this.isAimed) return "Turning to the sun";
@@ -275,7 +266,7 @@ export class SolarStation implements Tank {
     const done = `${Math.floor(this.sphere.share * 100)}%`;
     return isBusy || !missing.length
       ? `Projecting the Dyson sphere, ${done}`
-      : `Needs ${missing.map(([part]) => nameOf(part).toLowerCase()).join(" and ")} for the Dyson sphere, ${done}`;
+      : `Needs ${missing.map(([part]) => nameOf(part).toLowerCase() + (part === "coil" ? "s" : "")).join(" and ")} for the Dyson sphere, ${done}`;
   }
 
   /** Whether the lever does something: only once, when the sphere is complete. */

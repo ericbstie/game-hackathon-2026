@@ -1,6 +1,19 @@
 import { expect, test } from "bun:test";
 import cinder from "../assets/planets/cinder.json";
-import { CHARGING, COILING, COSTS, CUBING, DIGGING, FAST_DIGGING, FILTERING, HEXAGON, MIXING, START } from "./balance";
+import tempest from "../assets/planets/tempest.json";
+import {
+  CHARGING,
+  COILING,
+  COSTS,
+  CUBING,
+  DIGGING,
+  ELECTRIC_DIGGING,
+  FAST_DIGGING,
+  FILTERING,
+  HEXAGON,
+  MIXING,
+  START,
+} from "./balance";
 import type { Building } from "./building/building";
 import type { Structure } from "./building/structures";
 import type { Dust } from "./effects";
@@ -12,9 +25,9 @@ import { Traffic } from "./pipes/traffic";
 import { entriesOf, noCounts, RECIPES, type Resource, type Some } from "./resources";
 
 const A_MINUTE = 60;
-/** the ore deposits of the first world, and those of Tempest */
+/** the ore deposits of the first world */
 const PRISM = 12;
-const TEMPEST = 6;
+const TEMPEST = tempest.spots.filter(({ kind }) => kind === "outcrop").length;
 const ofCinder = (kind: string) => cinder.spots.filter((spot) => spot.kind === kind).length;
 /** the hexagons of the Dyson sphere */
 const CELLS = 362;
@@ -71,7 +84,10 @@ function play() {
         bag[makes] += made;
         for (const [part, count] of parts) bag[part] -= made * count;
       }
-      const hexagons = Math.max(0, Math.min(left, ...entriesOf(HEXAGON).map(([part, count]) => (bag[part] - (saved[part] ?? 0)) / count)));
+      const hexagons = Math.max(
+        0,
+        Math.min(left, ...entriesOf(HEXAGON).map(([part, count]) => (bag[part] - (saved[part] ?? 0)) / count)),
+      );
       left -= hexagons;
       for (const [part, count] of entriesOf(HEXAGON)) bag[part] -= hexagons * count;
     }
@@ -85,7 +101,6 @@ function play() {
       if (idle > 60 * A_MINUTE) throw new Error(`never enough for the ${id}`);
       pass(1);
     }
-    if (process.env.SHOW) console.log(Math.round(time), id, idle, JSON.stringify(bag));
     longest = Math.max(longest, idle);
     for (const [resource, count] of cost) bag[resource] -= count;
     pass(BUILDING);
@@ -110,9 +125,14 @@ test("every volcano has a deposit, so that dense ore keeps coming from the first
 });
 
 test("someone who builds out every world never waits for a minute", () => {
-  const result = play();
-  console.log(result);
-  expect(result.longest).toBeLessThan(A_MINUTE);
+  expect(play().longest).toBeLessThan(A_MINUTE);
+});
+
+test("someone quick is at the sun in under half an hour, and has a finished sphere some minutes later", () => {
+  const { solar, sphere } = play();
+  expect(solar).toBeLessThan(30 * A_MINUTE);
+  expect(sphere).toBeGreaterThan(5 * A_MINUTE);
+  expect(sphere).toBeLessThan(10 * A_MINUTE);
 });
 
 test("one bolt keeps a universe filter running", () => {
@@ -190,6 +210,7 @@ test("what keeps one mixing chamber busy, also over long pipes", () => {
     isAbout(makes("dense", metres, DRILL, DRILL), full);
     isAbout(makes("dense", metres, DRILL, DRILL, DRILL), full);
     isAbout(makes("dense", metres, ["ore", FAST_DIGGING]), full);
+    isAbout(makes("dense", metres, ["ore", ELECTRIC_DIGGING]), full);
     isAbout(makes("obsidian", metres, DRILL, ["magma", DIGGING]), full);
   }
 });

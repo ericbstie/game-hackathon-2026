@@ -1,8 +1,9 @@
 // A ship: it flies from station to station by its schedule. What it brings to a station goes out there, and what it takes in
 // there stays on board until the next one.
 import * as THREE from "three";
+import { SHIP_ROOM } from "../balance";
 import type { Dust } from "../effects";
-import { CARRIER, Carrier, HOVER, ROOM } from "../machines/carrier";
+import { CARRIER, Carrier, HOVER } from "../machines/carrier";
 import { Hold } from "../machines/hold";
 import { FULL, TAKES, type Tank } from "../machines/machine";
 import { clamp, ease, flatten, smoothstep, vec } from "../math";
@@ -71,7 +72,7 @@ const along = (point: THREE.Vector3, then: Frame, now: Frame) =>
 
 export class Ship implements Tank, Load {
   readonly schedule = new Schedule();
-  readonly space = ROOM;
+  readonly space = SHIP_ROOM;
   eaten = 0;
   isOpen = false;
   /** where it lies, and how long ago something moved */
@@ -98,7 +99,7 @@ export class Ship implements Tank, Load {
   ) {
     model.scale.setScalar(CARRIER);
     this.look = new Carrier(model, dust);
-    this.hold = new Hold(model, ROOM);
+    this.hold = new Hold(model, SHIP_ROOM);
     // it comes out of the sky
     const way = home.way(-1);
     const high = way.at(-1)!.clone().sub(way[0]!).setLength(150).add(way[0]!);
@@ -115,10 +116,10 @@ export class Ship implements Tank, Load {
     return this.hold.counts;
   }
   get room() {
-    return ROOM - this.hold.count;
+    return SHIP_ROOM - this.hold.count;
   }
   get full() {
-    return this.hold.count / ROOM;
+    return this.hold.count / SHIP_ROOM;
   }
   get out() {
     const left = entriesOf(this.brought).reduce((all, [, count]) => all + count, 0);

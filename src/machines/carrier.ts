@@ -9,9 +9,8 @@ import { enliven, type LivePipe, spoutGeometry, stillMesh } from "../pipes/paint
 import type { Hitbox } from "../world/hitbox";
 import { holdWindow } from "./hold";
 
-/** its size in metres to a unit, and how many lumps fit in it */
+/** its size in metres to a unit */
 export const CARRIER = 2.9;
-export const ROOM = 60;
 /** the height of its middle, half its width and height, and how much of its corners is cut off */
 export const HOLD = { middle: 1.1, wide: 0.76, high: 0.66, corner: 0.27 };
 /** where the way in on its right is; there is another on its left */

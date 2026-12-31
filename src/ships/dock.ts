@@ -11,7 +11,7 @@ import type { Ship } from "./ship";
 /** seconds for the arm to go out or in, metres a second through it, and seconds between two lumps */
 const REACH = 0.7;
 const SPEED = 6.5;
-export const APART = 0.38;
+export const APART = 0.15;
 /** how far to the side of the way out ships leave and come in, in metres */
 const LANE = 16;
 

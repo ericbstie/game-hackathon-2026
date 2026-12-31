@@ -29,11 +29,8 @@ export class Lab {
       const node = [...this.network.nodes].find((one) => one.at === at);
       if (node) this.spilled.push(node);
     };
-    this.traffic = new Traffic(
-      this.network,
-      { puff } as unknown as Dust,
-      (building, resource) => this.rigs.get(building)!.got.push(resource),
-      () => {},
+    this.traffic = new Traffic(this.network, { puff } as unknown as Dust, (building, resource) =>
+      this.rigs.get(building)!.got.push(resource),
     );
   }
 

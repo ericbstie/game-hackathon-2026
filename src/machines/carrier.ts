@@ -48,7 +48,7 @@ const TUCKED = 0.32;
 /** how far up, in metres, it begins to feel the ground */
 export const HOVER = 20;
 
-/** The ship with the windows of a storage tank in its sides, standing on its legs. */
+/** The ship with the windows of a storage chest in its sides, standing on its legs. */
 export async function loadCarrier() {
   const [{ model: hull }, { model: leg }] = await Promise.all([loadModel("carrier"), loadModel("leg")]);
   hull.name = "hull";
@@ -88,8 +88,8 @@ export class Carrier {
 
   constructor(
     readonly model: THREE.Object3D,
-    /** Leave it out where there is no ground. */
-    private readonly dust?: Dust,
+    /** none where there is no ground */
+    public dust?: Dust,
   ) {
     this.hull = model.getObjectByName("hull")!;
     this.legs = model.children.filter((child) => child.name === "leg");

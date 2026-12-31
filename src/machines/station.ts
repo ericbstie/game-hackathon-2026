@@ -1,15 +1,14 @@
-// The space station: a carrier comes down onto its deck, the dock reaches out to it, and whatever is piped into the dock is
-// pumped on board.
+// The space station: a ship lies on its deck, and the dock holds on to it. Whatever is piped into the dock is pumped on board, and
+// what the ship brought goes out through the pipe at the side.
 import * as THREE from "three";
 import type { Body } from "../building/structures";
-import type { Dust } from "../effects";
-import { clamp, TAU, vec } from "../math";
+import { vec } from "../math";
 import { enliven, type LivePipe, spoutGeometry, stillMesh } from "../pipes/paint";
-import { COLOURS, type Resource } from "../resources";
-import { playAt } from "../sound";
-import { addArm, Arm, CARRIER, Carrier, HOLD, HOVER, PORT, type Reach, ROOM } from "./carrier";
-import { Hold } from "./hold";
-import { FULL, type Machine, TAKES } from "./machine";
+import { COLOURS, entriesOf, type Resource } from "../resources";
+import { APART, Dock } from "../ships/dock";
+import type { Ship } from "../ships/ship";
+import { addArm, Arm, CARRIER, HOLD, PORT, type Reach } from "./carrier";
+import { FULL, type Machine, type Source, TAKES } from "./machine";
 
 // all in model units (4 m), as in art/models/station.py
 export const DECK = { x: 0.33, z: 0 };
@@ -20,7 +19,7 @@ const SCALE = 4;
 /** The carrier, in the units of the station. */
 const SIZE = CARRIER / SCALE;
 const MIDDLE = HOLD.middle * SIZE;
-/** where it parks, so that the way in on its left is right in front of the arm */
+/** where it lies, so that the way in on its left is right in front of the arm */
 const PARKED = vec(DECK.x, DECK_TOP, DOCK.z - PORT[2] * SIZE);
 
 const ARM: Reach = {
@@ -41,20 +40,12 @@ const RISER = {
   ] as [number, number, number, number][],
 };
 
-/** how many lumps wait at the dock while the carrier isn't there */
+/** how many lumps wait at the dock while no ship is there, and how many of what a ship brought */
 const QUEUE = 6;
-/** metres a second, and seconds between two lumps */
+/** metres a second */
 const SPEED = 6.5;
-const APART = 0.38;
-/** seconds before the carrier comes, how long it takes to come down, and how long until the arm goes out and holds on */
-const WAIT = 0.9;
-const DOWN = 4.2;
-const REST = 0.5;
-const REACH = 0.7;
-/** how high up it starts, in metres */
-const HIGH = 90;
 
-/** What you bump into when the carrier is there: its hull, in slices along its length. */
+/** What you bump into when a ship is there: its hull, in slices along its length. */
 const HULL: Body[] = [-1, -0.55, 0, 0.55, 1.05].map((z) => {
   const top = HOLD.middle + HOLD.high;
   const ground = DECK_TOP / SIZE;
@@ -80,117 +71,99 @@ export function fitStation(model: THREE.Object3D, carrier: THREE.Object3D) {
   addArm(model, ARM, SCALE);
 }
 
-export class Station implements Machine {
+export class Station implements Machine, Source {
   eaten = 0;
-  private readonly carrier: THREE.Object3D;
-  private readonly ship: Carrier;
-  private readonly hold: Hold;
+  readonly every = APART;
+  readonly dock: Dock;
+  /** the ship that comes with it, as a model */
+  readonly ship: THREE.Object3D;
+  own: Ship | null = null;
   private readonly riser: { live: LivePipe; length: number };
-  private readonly arm: Arm;
-  /** what waits at the dock, and what is on its way up the back and through the arm: how far, in metres */
+  /** what waits at the dock, what is on its way up the back, how far, in metres, and what came out of a ship */
   private waiting: Resource[] = [];
   private climbing: { resource: Resource; s: number }[] = [];
+  private brought: Resource[] = [];
   private since = 0;
-  private time = 0;
-  private isLanded = false;
-  private isDocked = false;
 
   constructor(
-    private readonly model: THREE.Object3D,
-    dust: Dust,
-    /** Makes what has just come down solid. */
-    private readonly harden: (bodies: Body[]) => void,
+    model: THREE.Object3D,
+    /** Makes a ship solid that lies on its deck, or nothing. */
+    harden: (bodies: Body[]) => void,
+    name: string,
   ) {
-    this.carrier = model.getObjectByName("carrier")!;
-    this.carrier.visible = false;
-    this.ship = new Carrier(this.carrier, dust);
-    this.hold = new Hold(this.carrier, ROOM);
+    this.ship = model.getObjectByName("carrier")!;
+    this.ship.removeFromParent();
     this.riser = enliven(model.getObjectByName("riser") as THREE.Mesh);
-    this.arm = new Arm(model, ARM, SCALE);
+    const at = PARKED.clone().multiplyScalar(SCALE);
+    this.dock = new Dock(name, {
+      frame: { position: model.position, turn: model.quaternion },
+      at,
+      turn: new THREE.Quaternion(),
+      out: [vec(0, 28, 0), vec(0, 52, 14)].map((way) => way.add(at)),
+      aside: vec(20, 21, 4).add(at),
+      arm: new Arm(model, ARM, SCALE),
+      accepts: (_, coming) => this.brought.length + coming.length < QUEUE,
+      take: (resource) => this.brought.push(resource),
+      harden: (isThere) => harden(isThere ? HULL : []),
+    });
   }
 
   wants(_: Resource, { length: coming }: Resource[]) {
-    return coming < (this.isDocked ? ROOM - this.eaten : QUEUE - this.waiting.length) ? TAKES : FULL;
+    const room = QUEUE + Math.max(0, this.dock.room - this.climbing.length);
+    return coming + this.waiting.length < room ? TAKES : FULL;
   }
   take(resource: Resource) {
     this.eaten++;
     this.waiting.push(resource);
   }
+  offers() {
+    return [...new Set(this.brought)];
+  }
+  draw(resource: Resource) {
+    this.brought.splice(this.brought.indexOf(resource), 1);
+  }
+  /** Everything in it and in its own ship. */
+  get inside() {
+    const load = this.own ? entriesOf(this.own.counts) : [];
+    return [
+      ...load.flatMap(([resource, count]) => Array.from({ length: count }, () => resource)),
+      ...this.waiting,
+      ...this.climbing.map(({ resource }) => resource),
+      ...this.brought,
+      ...this.dock.lumpsInside,
+    ];
+  }
   shake(strength: number) {
-    if (this.isLanded) this.hold.shake(strength);
+    if (this.dock.isHolding) this.dock.ship!.shake(strength);
   }
   get words() {
-    if (!this.isDocked) return "The carrier is coming in";
-    if (this.eaten >= ROOM) return "The carrier is full";
-    return this.eaten ? `Loading the carrier, ${this.eaten} of ${ROOM}` : "Connect a pipe to its dock";
-  }
-
-  update(dt: number, eye: THREE.Vector3) {
-    this.time += dt;
-    this.comeDown(dt);
-    const reached = clamp((this.time - WAIT - DOWN - REST) / REACH, 0, 1);
-    if (!this.isDocked) this.arm.slide(reached);
-    if (reached === 1 && !this.isDocked) {
-      this.isDocked = true;
-      playAt("join", this.at(ARM.to));
-      this.hold.shake(0.5);
-    }
-    this.load(dt);
-    this.hold.update(dt, this.model.getWorldPosition(vec()).distanceTo(eye) < 260);
-  }
-
-  /** Somewhere along the arm, in the world. */
-  private at(x: number) {
-    return this.model.localToWorld(vec(x, ARM.y, ARM.z).divideScalar(SCALE));
-  }
-
-  private comeDown(dt: number) {
-    const k = (this.time - WAIT) / DOWN;
-    const { carrier } = this;
-    if (k < 0) return;
-    if (!carrier.visible) {
-      carrier.visible = true;
-      playAt("descend", this.model.localToWorld(PARKED.clone()), 1.4);
-    }
-    if (k < 1) {
-      // fast at first, and the last bit slowly, with its nose up
-      const left = 1 - k;
-      const high = (HIGH * left ** 2.6) / SCALE;
-      carrier.position.copy(PARKED).add(vec(0, high, -0.7 * high * left));
-      carrier.rotation.set(-0.35 * left, 0.5 * left ** 2, 0.04 * Math.sin(this.time * 2.3) * left);
-      this.ship.fly(dt, 0.25 + 0.75 * left ** 0.6, clamp(1 - (high * SCALE) / HOVER, 0, 1));
-      return;
-    }
-    if (!this.isLanded) {
-      this.isLanded = true;
-      this.harden(HULL);
-      carrier.position.copy(PARKED);
-      carrier.rotation.set(0, 0, 0);
-      playAt("land", this.model.localToWorld(PARKED.clone()), 1.5);
-    }
-    this.ship.fly(dt, 0, 1);
+    const { ship, isHolding } = this.dock;
+    if (!ship) return "No ship at the dock";
+    if (!isHolding) return "A ship is coming in";
+    if (ship.out < 1)
+      return this.brought.length < QUEUE ? "Unloading the ship" : "Connect a pipe to take out what the ship brought";
+    if (!ship.room) return "The ship is full";
+    return ship.room < ship.space
+      ? `Loading the ship, ${ship.space - ship.room} of ${ship.space}`
+      : "Connect a pipe to its dock";
   }
 
   /** From the dock up its back, through the arm and on board. */
-  private load(dt: number) {
+  update(dt: number) {
     this.since += dt;
-    if (this.isDocked && this.waiting.length && this.since > APART) {
+    if (this.waiting.length && this.since > APART && this.dock.room > this.climbing.length) {
       this.since = 0;
       this.climbing.push({ resource: this.waiting.shift()!, s: 0 });
     }
-    const { riser, arm } = this;
-    riser.live.clear();
-    arm.live.clear();
+    const { live, length } = this.riser;
+    live.clear();
     this.climbing = this.climbing.filter((lump) => {
       lump.s += SPEED * dt;
-      const { s, resource } = lump;
-      const colour = COLOURS[resource];
-      riser.live.show(riser.length - s, Math.min(1, s * 2), colour);
-      arm.live.show(s - riser.length, 1, colour);
-      if (s < riser.length + arm.length) return true;
-      this.hold.add(resource, 0.7);
-      playAt("splash", this.at(ARM.to), 0.6);
+      live.show(length - lump.s, Math.min(1, lump.s * 2), COLOURS[lump.resource]);
+      if (lump.s < length) return true;
+      this.dock.load(lump.resource);
       return false;
     });
+    this.dock.update(dt);
   }
 }

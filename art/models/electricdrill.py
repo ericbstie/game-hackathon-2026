@@ -7,17 +7,19 @@ model = Model((-1.25, -0.3, -1.25), (1.25, 2.75, 1.25), levels=(6500, 2000, 500)
 
 """The side that turns to the player, between the two pipes."""
 FRONT = unit(vec(0.866, 0, -0.5))
+SIDE = vec(0.5, 0, 0.866)
 LEGS = np.radians((90, 210, 330))
 PRONGS = np.radians((60, 180, 300))
 LOW, HIGH = 1.16, 1.66
 
 
-def out(p):
-    return np.hypot(p[:, X], p[:, Z])
+def at(side, y, front):
+    """A place seen from the front: to the right, up, and towards you."""
+    return tuple(float(v) for v in SIDE * side + FRONT * front + vec(0, y, 0))
 
 
 def body(p):
-    """Eight sides, cut off at the top and the bottom like every white machine."""
+    """Eight sides, cut off at the top and the bottom."""
     q = bend(p, 0.005, 2.2, 5)
     x, z = np.abs(q[:, X]), np.abs(q[:, Z])
     side = np.maximum(np.maximum(x, z), (x + z) / np.sqrt(2)) - 0.46
@@ -51,21 +53,25 @@ def all_around(shape, angles):
     return union(*[facing_out(shape, a) for a in angles])
 
 
-model.part("legs", wobble(all_around(leg, LEGS), 0.004, 5, 1), "porcelain", 1900, 0.010, calm=True)
-model.part("feet", wobble(all_around(sole, LEGS), 0.004, 5, 2), "slate", 900, 0.010)
+model.part("legs", wobble(all_around(leg, LEGS), 0.006, 5, 1), "iron", 1900, 0.010)
+model.part("feet", wobble(all_around(sole, LEGS), 0.006, 5, 2), "iron", 900, 0.010)
 knees = all_around(cylinder((0, 0.98, 0.76), 0.105, 0.105, 0.02, X), LEGS)
 model.part("knees", wobble(knees, 0.002, 6, 3), "brass", 740, 0.008)
-model.part("body", body, "porcelain", 2300, 0.011, calm=True)
+model.part("body", wobble(body, 0.006, 4, 2), "ochre", 2300, 0.011)
 girdle = lambda p: smooth_max(body(p) - 0.022, np.abs(p[:, Y] - 1.41) - 0.036, 0.01)
 model.part("girdle", wobble(girdle, 0.002, 6, 4), "brass", 1000, 0.008, along="around y")
 collar = union(cylinder((0, 1.13, 0), 0.36, 0.055, 0.015), cylinder((0, 1.69, 0), 0.43, 0.040, 0.012))
-model.part("collar", wobble(collar, 0.003, 6), "slate", 900, 0.009, along="around y")
-model.part("prongs", wobble(all_around(prong, PRONGS), 0.003, 6, 5), "porcelain", 1300, 0.009, calm=True)
+model.part("collar", wobble(collar, 0.004, 6), "copper", 900, 0.009, along="around y")
+model.part("prongs", wobble(all_around(prong, PRONGS), 0.005, 6, 5), "steel", 1300, 0.009)
 hinges = all_around(cylinder((0, 2.02, 0.615), 0.075, 0.075, 0.012, X), PRONGS)
 model.part("hinges", hinges, "brass", 400, 0.007)
-model.part("cups", all_around(cup, PRONGS), "brass", 700, 0.007)
+model.part("cups", all_around(cup, PRONGS), "copper", 700, 0.007)
 bolts = [(np.sin(a) * 0.535, 1.60, np.cos(a) * 0.535) for a in PRONGS]
-model.part("bolts", balls(bolts, 0.036), "brass", 200, 0.006)
+bolts += [at(x, y, 0.47) for x in (-0.22, 0.22) for y in (1.32, 1.50)]
+model.part("bolts", balls(bolts, 0.032), "brass", 300, 0.006)
+# a hose that someone added later
+hose = [at(0.30, 1.30, 0.40), at(0.40, 1.24, 0.56), at(0.44, 1.52, 0.62), at(0.36, 1.74, 0.46), at(0.24, 1.72, 0.34)]
+model.part("hose", tube([(*p, 0.042) for p in hose], 10), "rubber", 500, 0.006)
 
 # the coil, around a post that carries the light up to the cube
 turns, climb = 3.0, 0.155
@@ -77,8 +83,6 @@ model.part("winding", lambda p: winding(p) + chipped(p, 0.16, 0.030, 9), "obsidi
 post = union(cylinder((0, 1.95, 0), 0.17, 0.25, 0.02), cylinder((0, 2.21, 0), 0.235, 0.030, 0.012))
 model.part("post", post, "brass", 700, 0.008, along="around y")
 
-model.part("dial rim", ring(tuple(FRONT * 0.47 + vec(0, 1.41, 0)), 0.135, 0.036, Z, turn=facing(FRONT)), "brass", 560, 0.006)
-model.part("dial", ellipsoid(tuple(FRONT * 0.465 + vec(0, 1.41, 0)), (0.125, 0.125, 0.03), facing(FRONT)), "dial", 310, 0.006, sharp=2)
-SIDE = vec(0.5, 0, 0.866)
-face = lambda side, y: tuple(SIDE * side + FRONT * 0.8 + vec(0, y, 0))
-model.line("dial", [face(-0.02, 1.37), face(0.075, 1.47)], tuple(-FRONT), 0.013, "#c4302e")
+model.part("dial rim", ring(at(0, 1.41, 0.47), 0.135, 0.036, Z, turn=facing(FRONT)), "brass", 560, 0.006)
+model.part("dial", ellipsoid(at(0, 1.41, 0.465), (0.125, 0.125, 0.03), facing(FRONT)), "dial", 310, 0.006, sharp=2)
+model.line("dial", [at(-0.02, 1.37, 0.8), at(0.075, 1.47, 0.8)], tuple(-FRONT), 0.013, "#c4302e")

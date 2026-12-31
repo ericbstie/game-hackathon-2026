@@ -42,7 +42,6 @@ export interface Structure {
     | "filter"
     | "mixer"
     | "store"
-    | "teleporter"
     | "station"
     | "solar";
   name: string;
@@ -76,8 +75,6 @@ export interface Structure {
   bodies?: Body[];
   /** the same for what is in orbit */
   hitboxes?: Hitbox[];
-  /** how much it heaves when something goes in or out */
-  heave: number;
   /** only for what doesn't fit just one spot: how much level ground it needs, and how close by it can be put down, in metres */
   wide: number;
   near: number;
@@ -91,9 +88,9 @@ export interface Structure {
 
 type Options = Omit<
   Structure,
-  "cost" | "ports" | "spouts" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift" | "every"
+  "cost" | "ports" | "spouts" | "heights" | "girth" | "wide" | "near" | "fresh" | "lift" | "every"
 > &
-  Partial<Pick<Structure, "ports" | "heights" | "girth" | "heave" | "wide" | "near" | "fresh" | "lift" | "every">> & {
+  Partial<Pick<Structure, "ports" | "heights" | "girth" | "wide" | "near" | "fresh" | "lift" | "every">> & {
     spouts?: (Omit<Spout, "role"> & { role?: Role })[];
   };
 function structure({ spouts = [], ...options }: Options): Structure {
@@ -108,7 +105,6 @@ function structure({ spouts = [], ...options }: Options): Structure {
     ports,
     heights: [0.4, lift + 0.6],
     girth: 1.15,
-    heave: 0.055,
     wide: 0,
     near: 10,
     fresh: 2.5,
@@ -250,7 +246,6 @@ export const STRUCTURES = [
     near: 6,
     girth: 1,
     heights: [0.4, 1.1, 1.8, 2.4],
-    heave: 0.012,
     bodies: [
       {
         x: 0,
@@ -283,7 +278,6 @@ export const STRUCTURES = [
     wide: 3.3,
     girth: 0.6,
     heights: [0.3, 1, 1.8, 2.6],
-    heave: 0.012,
     ports: quarters.map((a) => ({
       at: [Math.sin(a) * 0.7, 0.27, Math.cos(a) * 0.7],
       out: [Math.sin(a), 0, Math.cos(a)],
@@ -301,7 +295,6 @@ export const STRUCTURES = [
     near: 7.5,
     girth: 0.95,
     heights: [0.5, 1.2, 1.9, 2.5],
-    heave: 0.016,
     moving: { model: "stirrer", at: [0, 2.86, 0], spin: 0.3 },
     bodies: [
       {
@@ -352,7 +345,7 @@ export const STRUCTURES = [
   }),
   structure({
     id: "store",
-    name: "Storage tank",
+    name: "Storage chest",
     place: "open",
     where: "open, level ground",
     scale: 2,
@@ -361,7 +354,6 @@ export const STRUCTURES = [
     near: 6,
     girth: 0.9,
     heights: [0.5, 1.1],
-    heave: 0.022,
     moving: { model: "hatch", at: [0, 1.745, -0.33], spin: 0 },
     bodies: [-0.42, 0, 0.42].map((x) => ({
       x,
@@ -369,19 +361,8 @@ export const STRUCTURES = [
       r: [0.62, 0.62, 0.62, 0.6, 0.6, 0.66, 0.72, 0.74, 0.74, 0.74, 0.74, 0.74, 0.72, 0.7, 0.66, 0.6, 0.5, 0.36],
       top: 1.72,
     })),
-    // a way in at either end, and one way out at the back
+    // one way in at the back
     spouts: [
-      ...[1, -1].map((k) => ({
-        path: (
-          [
-            [2.15, 1.7, 0.5],
-            [2.75, 1.6, 0.55],
-            [3.3, 1.27, 0.6],
-            [4, 1.2, 0.6],
-          ] as XYZ[]
-        ).map(([x, y, r]): Spout["path"][number] => [x * k, y, 0, r]),
-        out: [k, 0, 0] as XYZ,
-      })),
       {
         path: [
           [0, 1.7, -1.55, 0.5],
@@ -390,34 +371,8 @@ export const STRUCTURES = [
           [0, 1.2, -3.4, 0.6],
         ],
         out: [0, 0, -1],
-        role: "out",
       },
     ],
-  }),
-  structure({
-    id: "teleporter",
-    name: "Teleporter",
-    place: "open",
-    where: "open, level ground",
-    scale: 1.25,
-    front: Math.PI / 6,
-    wide: 1.6,
-    near: 5,
-    heights: [0.5, 1.4],
-    girth: 0.85,
-    heave: 0.04,
-    spouts: [1, -1].map((k) => ({
-      path: (
-        [
-          [-0.86, 0.85, 0.4],
-          [-1.1, 0.93, 0.47],
-          [-1.55, 1.18, 0.595],
-          [-1.95, 1.2, 0.6],
-          [-2.4, 1.2, 0.6],
-        ] as XYZ[]
-      ).map(([x, y, r]): Spout["path"][number] => [x * k, y, 0, r]),
-      out: [-k, 0, 0] as XYZ,
-    })),
   }),
   structure({
     id: "station",
@@ -430,7 +385,6 @@ export const STRUCTURES = [
     near: 17,
     fresh: 7,
     heights: [0.2, 0.8, 1.4],
-    heave: 0.006,
     bodies: [
       // steps that are deep enough to walk up
       { ...DECK, r: [1.6], top: 0.002 },
@@ -443,13 +397,14 @@ export const STRUCTURES = [
         top: 3,
       },
     ],
-    // a way in on every side of the dock but the one with the deck
+    // two ways in to the dock, and one out for what a ship brings
     spouts: [
       { out: [-1, 0, 0] as XYZ, from: 1.7 },
-      { out: [0, 0, 1] as XYZ, from: 1.5 },
+      { out: [0, 0, 1] as XYZ, from: 1.5, role: "out" as const },
       { out: [0, 0, -1] as XYZ, from: 1.5 },
-    ].map(({ out, from }) => ({
+    ].map(({ out, from, role = "in" }: { out: XYZ; from: number; role?: Role }) => ({
       out,
+      role,
       path: (
         [
           [from, 0.5],
@@ -471,7 +426,6 @@ export const STRUCTURES = [
     fresh: 6,
     girth: 2.5,
     heights: [-2, 0, 2],
-    heave: 0,
     moving: { model: "projector", at: PROJECTOR, spin: 0 },
     hitboxes: SOLAR_HITBOXES,
   }),

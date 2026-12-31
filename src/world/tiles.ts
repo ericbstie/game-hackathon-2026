@@ -2,6 +2,7 @@
 // and once those snap shut it is solid. When the sphere is turned on, dark petals fall shut behind the glass in the same way.
 import * as THREE from "three";
 import { loadTexture } from "../assets";
+import { FOG, fog } from "../look/fog";
 import { FIRE, NOISE } from "../look/paint";
 import { clamp, smoothstep, TAU, vec, type XYZ } from "../math";
 import type { Cell } from "./sphere";
@@ -42,6 +43,8 @@ export class Tiles {
   private count = 0;
   private isGoing = false;
   private nextWave = 0;
+  /** how much of it can be seen through the fog, from 1 to 0 */
+  clearness = 1;
   private readonly tint: THREE.Color;
   private readonly glass;
   private readonly rays;
@@ -62,6 +65,7 @@ export class Tiles {
     this.states = new THREE.DataTexture(states, cells.length, 2, THREE.RGBAFormat, THREE.FloatType);
     this.states.needsUpdate = true;
     this.uniforms = {
+      ...fog,
       states: { value: this.states },
       strokes: { value: null as THREE.Texture | null },
       show: { value: 0 },
@@ -154,8 +158,8 @@ export class Tiles {
     const { time, show, waves, last, dark, station, on } = this.uniforms;
     time.value += dt;
     if (this.isGoing) show.value = Math.max(0, show.value - dt / FADE);
-    this.glass.visible = show.value > 0;
-    this.tint.setRGB(1, 1, 1).lerp(TINT, show.value);
+    this.glass.visible = show.value > 0 && this.clearness > 0.01;
+    this.tint.setRGB(1, 1, 1).lerp(TINT, show.value * this.clearness);
     dark.value = this.cells.reduce((sum, cell) => sum + this.shutness(cell), 0) / this.cells.length;
     if (dark.value === 1 && on.value === NEVER) on.value = time.value;
     if (lens) station.value.subVectors(lens, SUN_AT).normalize();
@@ -352,7 +356,7 @@ export class Tiles {
       uniforms: this.uniforms,
       defines: { [kind]: "" },
       vertexShader: `attribute vec3 lever, inside, part; uniform sampler2D states; uniform float time, show; uniform vec4 waves[${WAVES}], last;
-        varying vec3 at, w; varying float age, around, luck, flash, slant, shut, since_; varying vec3 mid, way;
+        varying vec3 at, w, seenAt; varying float age, around, luck, flash, slant, shut, since_; varying vec3 mid, way;
         float bump(float x){ return exp(-x*x); }
         void main(){
           vec4 state=texelFetch(states,ivec2(int(part.x+.5),0),0); vec3 up=state.xyz; age=time-state.w;
@@ -377,12 +381,12 @@ export class Tiles {
             float ring=bump((far-since*75.)/9.)*exp(-since*2.6); p+=up*ring*.8; flash+=ring*.8; }
           float since=time-last.w; if(since>0.){ float far=acos(clamp(dot(up,last.xyz),-1.,1.));
             float ring=bump((far-since*1.15)/.16); p+=up*ring*2.2; flash+=ring*2.; }
-          vec4 world=modelMatrix*vec4(p,1.); w=world.xyz; way=w-cameraPosition;
+          vec4 world=modelMatrix*vec4(p,1.); w=world.xyz; way=w-cameraPosition; seenAt=(viewMatrix*world).xyz;
           #ifdef PLATE
             if(shut<=0.) age=-1.;
           #endif
           gl_Position=age>0.&&age<1e6?projectionMatrix*viewMatrix*world:vec4(2.,2.,2.,1.); }`,
-      fragmentShader: `uniform sampler2D strokes; uniform float show, time, dark, on; uniform vec3 station; varying vec3 at, w, mid, way; varying float age, around, luck, flash, slant, shut, since_; ${NOISE} ${FIRE}
+      fragmentShader: `uniform sampler2D strokes; uniform float show, time, dark, on; uniform vec3 station; varying vec3 at, w, mid, way, seenAt; varying float age, around, luck, flash, slant, shut, since_; ${NOISE} ${FIRE} ${FOG}
         const vec3 SUN=vec3(${SUN_AT.toArray()
           .map((x) => x.toFixed(3))
           .join()});
@@ -408,7 +412,7 @@ export class Tiles {
             c+=fire(.15+.75*hot)*smoothstep(.12,.5,hot);
             if(dot(up,look)<0.) c=fire(.42+.5*s+.25*ahead)*.9;
             c+=vec3(.12,.85,.80)*power(mid)*(.03+.6*ink(crease,.10));
-            gl_FragColor=vec4(c,1.);
+            gl_FragColor=vec4(fogged(c,c,0.,seenAt),1.);
             #include <colorspace_fragment>
           #elif defined(RIM)
             float drawn=age/${DRAWN}; if(around>drawn) discard;
@@ -425,7 +429,7 @@ export class Tiles {
             float hot=exp(-since_*1.7)*smoothstep(.6,1.,shut); metal=mix(metal,sqrt(fire(.35+.5*hot+.4*s)),hot*.85);
             metal=mix(metal,vec3(.55,1.,.95),min(1.,power(mid)*.6+lit*.6*shut));
             c=mix(c,metal,smoothstep(.35,.9,shut));
-            gl_FragColor=vec4(c*c,mix(mix(.66,.95,min(1.,tip+young*.6+lit*.5)),1.,smoothstep(.35,.9,shut))*show);
+            c*=c; gl_FragColor=vec4(fogged(c,c,0.,seenAt),mix(mix(.66,.95,min(1.,tip+young*.6+lit*.5)),1.,smoothstep(.35,.9,shut))*show);
             #include <colorspace_fragment>
           #else
             float s=texture2D(strokes,vec2(at.x,at.y)*.05+luck*7.+around*3.,1.5).g-.5;
@@ -439,7 +443,7 @@ export class Tiles {
             c+=vec3(.16,.26,.24)*ink(crease,.04)*(.25+2.*young)*step(.02,side);
             float snap=max(age-${SHUT},0.), ring=step(.001,snap)*step(abs(at.z-at.y-snap*26.),1.2+2.6*s);
             c+=vec3(.42,.62,.56)*min(1.,max(ring,max(lit*.7,age<${SHUT}?.7:young*.35)));
-            gl_FragColor=vec4(c*show*mix(1.,mix(.35,.05,dark),shut),1.);
+            gl_FragColor=vec4(c*show*mix(1.,mix(.35,.05,dark),shut)*(thick>0.?through(seenAt,fogHere()):1.),1.);
           #endif
         }`,
     });

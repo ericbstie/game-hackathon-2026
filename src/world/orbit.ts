@@ -37,6 +37,11 @@ export class Orbit implements Place {
     around(this.position, this.step);
     this.turn.premultiply(this.step).normalize();
   }
+  /** Where it will be after some seconds. */
+  ahead(seconds: number) {
+    const step = new THREE.Quaternion().setFromAxisAngle(this.up, (seconds * TAU) / ORBIT.seconds);
+    return { position: around(this.position.clone(), step), turn: this.turn.clone().premultiply(step) };
+  }
   /** Takes someone close by along on the last move, with the ways they look and go. */
   carry(position: THREE.Vector3, ways: THREE.Vector3[]) {
     const share = 1 - THREE.MathUtils.smoothstep(position.distanceTo(this.position), CARRY.all, CARRY.none);

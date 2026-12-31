@@ -1,10 +1,10 @@
 """The carrier, 1 unit = 2.9 m: a ship for cargo with its nose towards +z, that stands on the legs in leg.py. It is built from flat
-plates, with every corner cut off. The window of the storage tank fits in its hold, and on either side there is a way in that
+plates, with every corner cut off. The window of the storage chest fits in its hold, and on either side there is a way in that
 is as wide as a pipe."""
 
 from kit import *
 
-model = Model((-1.25, 0.3, -1.95), (1.25, 2.6, 1.85), pixels=3072, ships=2048, levels=(9000, 4200, 1300), crisp=True)
+model = Model((-1.25, -0.1, -1.95), (1.25, 2.6, 1.85), pixels=3072, ships=2048, levels=(9000, 4200, 1300), crisp=True)
 
 MIDDLE = 1.10
 """The height of the middle of the hold."""
@@ -199,33 +199,27 @@ pylon = plates(
 )  # fmt: skip
 model.part("pylons", sides(wobble(pylon, 0.004, 4)), "ochre", 260, 0.010)
 
-# the sleeves its four legs slide into, which are in leg.py, and four nozzles between them to lift off with
+# four straight legs on square feet
 LEGS = [(0.64, 0.45), (0.64, -0.92)]
-"""Where its feet are, out to the side and along the ship."""
-SLEEVES = [
-    beam(vec(x - 0.14 * k, 0.06 + 0.62 * k, z), vec(x - 0.14 * j, 0.06 + 0.62 * j, z), 0.092)
-    for x, z in LEGS
-    for k, j in [(1.12, 0.62)]
-]
-model.part("sleeves", sides(wobble(union(*SLEEVES), 0.003, 5, 2)), "ochre", 260, 0.009)
-LIFT = [(0.27, 0.34), (0.27, -0.80)]
-UNDER = MIDDLE - HOLD[1][3]
+"""Its feet, out to the side and along the ship."""
+HIPS = [vec(0.50, MIDDLE - 0.42, z * 0.88) for _, z in LEGS]
+ANKLES = [vec(x, 0.05, z) for x, z in LEGS]
+struts = [beam(hip, ankle, 0.054) for hip, ankle in zip(HIPS, ANKLES)]
+model.part("legs", sides(wobble(union(*struts), 0.003, 6, 1)), "steel", 220, 0.008)
+cuffs = [beam(hip + (hip - ankle) * 0.12, hip + (ankle - hip) * 0.40, 0.092) for hip, ankle in zip(HIPS, ANKLES)]
+model.part("cuffs", sides(wobble(union(*cuffs), 0.003, 5, 2)), "ochre", 260, 0.009)
 
 
-def lift(outer, inner, low, high):
-    """A bell that opens downwards."""
-
+def foot_plate(x, z):
     def shape(p):
-        out = np.minimum.reduce([hexagon(p[:, X] - x, p[:, Z] - z, 0, True) for x, z in LIFT])
-        y = p[:, Y] - UNDER
-        size = np.interp(y, [-0.07, 0.02], [0.03, 0.0]).astype(F)
-        return smooth_max(np.maximum(out - outer - size, inner + size - out), np.maximum(y - high, low - y), 0.010)
+        a, b, y = np.abs(p[:, X] - x), np.abs(p[:, Z] - z), p[:, Y]
+        flat = np.maximum(np.maximum(a, b) - 0.165, (a + b - 0.27) / np.sqrt(2))
+        return smooth_max(smooth_max(flat, slanted(flat, y - 0.035), 0.012), np.maximum(y - 0.105, -0.035 - y), 0.012)
 
     return shape
 
 
-model.part("lifts", sides(wobble(lift(0.125, 0.085, -0.07, 0.03), 0.002, 6, 4)), "iron", 420, 0.007)
-model.part("lift fire", sides(lift(0.10, -1.0, -0.012, 0.02)), "ember", 120, 0.008)
+model.part("feet", sides(union(*[foot_plate(x, z) for x, z in LEGS])), "iron", 340, 0.009)
 
 # a square chimney with a pointed roof
 model.part("chimney", wobble(box((0, 1.98, 0.0), (0.072, 0.30, 0.072), 0.012), 0.004), "iron", 160, 0.009)

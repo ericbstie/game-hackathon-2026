@@ -10,7 +10,6 @@ export const COSTS: Record<Structure["id"], Some> = {
   fastdrill: { dense: 45, obsidian: 25 },
   electricdrill: { dense: 40, coil: 5, cube: 5 },
   mixer: { dense: 45 },
-  teleporter: { dense: 20 },
   store: { dense: 20 },
   extractor: { dense: 40 },
   harvester: { dense: 20, coil: 5 },
@@ -35,8 +34,9 @@ export const COILING = 4.8;
 export const CUBING = 9.6;
 /** how long an energy cube keeps a universe filter running, a little longer than one bolt takes to make the next */
 export const FILTERING = 12;
-/** how many lumps a mixing chamber holds. It counts those on their way in, so with less than this a long pipe runs half empty. */
-export const MIXER_ROOM = 48;
+/** How many lumps a mixing chamber holds. It is this much so that you don't have to come back all the time when you fill it by
+ * hand: half of it in dense ore makes 20 coils. */
+export const MIXER_ROOM = 160;
 /** what one hexagon of the Dyson sphere is made of */
 export const HEXAGON: Some = { coil: 1, dense: 2 };
 /** how many of them are added each second, when there is enough */

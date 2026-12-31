@@ -1,4 +1,4 @@
-// How buildings appear, work and go: they drop in squashed and spring up, heave when something passes, and shrink away.
+// How buildings appear and go: they are there at once, in a ring of dust, and shrink away.
 import * as THREE from "three";
 import { brushDab } from "../look/paint";
 import { TAU } from "../math";
@@ -37,30 +37,8 @@ export class BuildEffects {
 
   place(building: Building) {
     const { model, structure } = building;
-    const squash = (tall: number, wide: number) => model.scale.set(wide, tall, wide).multiplyScalar(structure.scale);
-    this.run(
-      0.7,
-      (k) => {
-        const tall = k === 1 ? 1 : 1 - 0.85 * Math.exp(-7 * k) * Math.cos(15 * k);
-        squash(tall, k === 1 ? 1 : 1 + (1 - tall) * 0.45);
-      },
-      undefined,
-      model,
-    );
+    this.run(0.16, (k) => model.scale.setScalar(structure.scale * (1 - 0.14 * (1 - k) ** 3)), undefined, model);
     this.burst(building);
-  }
-  /** Something went in or out. */
-  heave({ model, structure }: Building) {
-    if (this.changes.some((change) => change.model === model)) return;
-    this.run(
-      0.5,
-      (k) => {
-        const up = Math.sin(k * 9.4) * (1 - k) * structure.heave;
-        model.scale.set(1 + up * 0.6, 1 - up, 1 + up * 0.6).multiplyScalar(structure.scale);
-      },
-      undefined,
-      model,
-    );
   }
   remove(building: Building) {
     const { model, structure } = building;

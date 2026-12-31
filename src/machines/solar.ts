@@ -2,13 +2,14 @@
 // sphere is complete, the lever on the station turns it on, and that blocks the sun.
 import * as THREE from "three";
 import { HEXAGON } from "../balance";
-import { clamp, ease, smoothstep, TAU, vec, type XYZ, Y } from "../math";
+import { clamp, ease, TAU, vec, type XYZ, Y } from "../math";
 import { entriesOf, nameOf, noCounts, type Resource, sum } from "../resources";
 import { play, playAt } from "../sound";
+import { Dock } from "../ships/dock";
 import type { Frame, Hitbox } from "../world/hitbox";
+import type { Orbit } from "../world/orbit";
 import { CELLS, type DysonSphere } from "../world/sphere";
-import { addArm, Arm, CARRIER, CARRIER_HITBOXES, Carrier, HOLD, PORT, type Reach, ROOM } from "./carrier";
-import { Hold } from "./hold";
+import { addArm, Arm, CARRIER, CARRIER_HITBOXES, HOLD, PORT, type Reach } from "./carrier";
 import { FULL, type Tank, TAKES } from "./machine";
 
 // all in model units (4 m), as in art/models/solar.py, which has the sun ahead and 30 degrees up. +z of the game is straight at
@@ -31,7 +32,7 @@ const SPARKS = 0.35;
 
 const DOCK = { x: 3.1, top: -0.12, face: 1.86, arm: -0.31 };
 const SIZE = CARRIER / SCALE;
-/** where the carrier parks, so that the way in on its left is right in front of the arm */
+/** where a ship lies, so that the way in on its left is right in front of the arm */
 const PARKED = vec(DOCK.x, DOCK.top, DOCK.arm - PORT[2] * SIZE);
 const ARM: Reach = {
   from: (DOCK.face - 0.42) * SCALE,
@@ -41,13 +42,10 @@ const ARM: Reach = {
   slide: 2.2,
 };
 
-/** seconds before the carrier comes, how long it takes to come in, and how long until the arm goes out and holds on */
-const WAIT = 0.9;
-const COMES = 5.5;
-const REST = 0.4;
-const REACH = 0.7;
-/** where the carrier comes from, in metres from where it parks */
-const FROM = vec(95, 40, -60);
+/** the way out of the dock, sideways and away from the sun, in metres from the middle of the station */
+const OUT = [vec(26, 10, -14), vec(80, 34, -50)].map((way) =>
+  way.add(vec(PARKED.x, PARKED.y, PARKED.z).multiplyScalar(SCALE)),
+);
 /** seconds the projector takes to turn to the sun */
 const TURN = 1.8;
 
@@ -122,7 +120,7 @@ export const SOLAR_HITBOXES: Hitbox[] = [
   tube([-1.7, -0.08, 0], WING, 0.1),
   tube([-0.5, -1.1, 0], WING, 0.07),
 ].map(leaned);
-/** What you bump into when the carrier is there. */
+/** What you bump into when a ship is there. */
 const PARKED_HITBOXES = CARRIER_HITBOXES.map((hitbox) => {
   const place = (at: XYZ) =>
     vec(...at)
@@ -142,16 +140,14 @@ const PARKED_HITBOXES = CARRIER_HITBOXES.map((hitbox) => {
   );
 });
 
-/** Points the projector at the sun, puts the lever and the carrier in their places, and leans it all towards the sun. */
-export function fitSolar(model: THREE.Object3D, carrier: THREE.Object3D, lever: THREE.Object3D) {
+/** Points the projector at the sun, puts the lever in its place, and leans it all towards the sun. */
+export function fitSolar(model: THREE.Object3D, lever: THREE.Object3D) {
   const projector = model.getObjectByName("projector")!;
   projector.rotation.set(-SUN_UP, 0, 0, "YXZ");
-  carrier.position.copy(PARKED);
-  carrier.scale.setScalar(SIZE);
   lever.position.set(...HINGE);
   lever.rotation.x = LEVER.up;
   const station = new THREE.Group();
-  station.add(...model.children, carrier, lever);
+  station.add(...model.children, lever);
   addArm(station, ARM, SCALE);
   station.quaternion.copy(LEAN);
   model.add(station);
@@ -169,6 +165,8 @@ function lampOf(part: THREE.Object3D) {
 export class SolarStation implements Tank {
   eaten = 0;
   isOpen = false;
+  readonly dock: Dock;
+  readonly own = null;
   /** where the grip of the lever is */
   readonly lever = vec();
   private readonly switch_: THREE.Object3D;
@@ -178,11 +176,7 @@ export class SolarStation implements Tank {
   private pulled: number | null = null;
   private heard = 0;
   private readonly projector: THREE.Object3D;
-  private readonly carrier: THREE.Object3D;
   private readonly lamp: THREE.MeshBasicMaterial;
-  private readonly ship: Carrier;
-  private readonly hold: Hold;
-  private readonly arm: Arm;
   private readonly lens = vec();
   /** where the projector is on the station, for what you bump into */
   private readonly aim = { position: vec(), turn: new THREE.Quaternion() };
@@ -190,7 +184,6 @@ export class SolarStation implements Tank {
   /** the hexagons that it has used something up for */
   private made = 0;
   private time = 0;
-  private isDocked = false;
   /** since when it turns to the sun, and whether it has */
   private woken = Infinity;
   private isAimed = false;
@@ -205,17 +198,29 @@ export class SolarStation implements Tank {
     private readonly sphere: DysonSphere,
     /** Makes something solid. `part` is where it is, if it moves. */
     private readonly harden: (hitboxes: Hitbox[], part?: Frame) => void,
+    /** Makes the ship solid that lies at its dock, or nothing. */
+    private readonly park: (hitboxes: Hitbox[]) => void,
+    orbit: Orbit,
+    name: string,
   ) {
     this.projector = model.getObjectByName("projector")!;
     this.lamp = lampOf(this.projector);
     this.switch_ = model.getObjectByName("lever")!;
     this.switchLamp = lampOf(this.switch_);
     this.projector.rotation.x = -TAU / 4;
-    this.carrier = model.getObjectByName("carrier")!;
-    this.carrier.visible = false;
-    this.ship = new Carrier(this.carrier);
-    this.hold = new Hold(this.carrier, ROOM);
-    this.arm = new Arm(model, ARM, SCALE);
+    const at = (point: THREE.Vector3) => point.clone().applyQuaternion(LEAN);
+    this.dock = new Dock(name, {
+      frame: orbit,
+      ahead: (seconds) => orbit.ahead(seconds),
+      at: at(PARKED.clone().multiplyScalar(SCALE)),
+      turn: LEAN,
+      out: OUT.map(at),
+      aside: at(OUT[1]!),
+      arm: new Arm(model, ARM, SCALE),
+      accepts: (resource, coming) => this.wants(resource, coming) === TAKES,
+      take: (resource) => this.take(resource),
+      harden: (isThere) => this.park(isThere ? PARKED_HITBOXES : []),
+    });
     this.harden(PROJECTOR_HITBOXES, this.aim);
     this.harden(LEVER_HITBOXES, this.switchAt);
     this.shine();
@@ -224,6 +229,10 @@ export class SolarStation implements Tank {
   /** all that the rest of the sphere takes */
   get space() {
     return (CELLS.length - this.made) * sum({ ...noCounts(), ...HEXAGON });
+  }
+  /** how much of the sphere there is */
+  get share() {
+    return this.sphere.share;
   }
   roomFor(resource: Resource, coming: Resource[]) {
     const wanted = (CELLS.length - this.made) * (HEXAGON[resource] ?? 0);
@@ -263,15 +272,14 @@ export class SolarStation implements Tank {
     this.sphere.onShut = (share) => this.hearShut(share);
   }
 
-  update(dt: number, eye: THREE.Vector3) {
+  update(dt: number) {
     this.time += dt;
     this.throw(dt);
-    this.comeIn(dt);
+    this.dock.update(dt);
     if (this.woken === Infinity && this.hasEnough) this.woken = this.time;
     this.turn(dt);
     this.findLens();
     this.shine();
-    this.hold.update(dt, this.lens.distanceTo(eye) < 260);
   }
   remove() {
     this.sphere.stop();
@@ -308,34 +316,6 @@ export class SolarStation implements Tank {
     if (this.time - this.heard < 0.085) return;
     this.heard = this.time;
     play("shutter", 1 - share);
-  }
-
-  /** The carrier swings in from the side, and the arm reaches out to it. */
-  private comeIn(dt: number) {
-    if (this.isDocked) return this.ship.fly(dt, 0, 1);
-    const { carrier } = this;
-    const k = (this.time - WAIT) / COMES;
-    if (k < 0) return;
-    if (!carrier.visible) {
-      carrier.visible = true;
-      playAt("descend", carrier.getWorldPosition(vec()), 1.2);
-    }
-    // fast at first, and the last bit slowly and straight from the side
-    const left = Math.max(0, 1 - k);
-    carrier.position
-      .copy(FROM)
-      .multiply(vec(left ** 1.9, left ** 2.6, left ** 3))
-      .divideScalar(SCALE)
-      .add(PARKED);
-    carrier.rotation.set(-0.12 * left, 0.9 * left ** 1.6, 0.35 * Math.sin(Math.min(1, left * 1.4) * Math.PI) * left);
-    this.ship.fly(dt, left ** 0.6, 1 - smoothstep(left, 0, 0.35));
-    const reached = clamp((this.time - WAIT - COMES - REST) / REACH, 0, 1);
-    this.arm.slide(reached);
-    if (reached < 1) return;
-    this.isDocked = true;
-    this.harden(PARKED_HITBOXES);
-    this.hold.shake(0.5);
-    playAt("join", carrier.getWorldPosition(vec()));
   }
 
   /** Takes out what one hexagon is made of. */

@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { loadCube } from "../assets";
-import { clamp, vec } from "../math";
+import { clamp, ease, vec } from "../math";
+import { clearness, isHidden } from "../look/fog";
+import { Fog, type Glow } from "./fog";
 import { Planet } from "./planet";
 import type { Obstacle } from "./hitbox";
 import { Orbit, ORBIT } from "./orbit";
@@ -17,6 +19,9 @@ const PLANETS = [
 /** You can put something in orbit from this far off, in metres. */
 const REACH = 120;
 
+/** how brightly the place to go to next glows through the fog, and one where you have been */
+const GLOW = { next: 1, visited: 0.34 };
+
 export class World {
   readonly sphere: DysonSphere;
   /** what goes around the sun */
@@ -24,26 +29,47 @@ export class World {
   /** what is solid in open space */
   readonly obstacles = new Set<Obstacle>();
 
+  private readonly tiles: Tiles;
+  /** what glows through the fog: every planet, and last the sun */
+  private readonly glows: Glow[];
+
   private constructor(
     scene: THREE.Scene,
     readonly planets: Planet[],
     readonly sun: Sun,
+    readonly fog: Fog,
   ) {
     for (const planet of planets) scene.add(planet.group);
-    this.sphere = new DysonSphere(new Tiles(scene, CELLS, SPHERE_RADIUS));
+    this.tiles = new Tiles(scene, CELLS, SPHERE_RADIUS);
+    this.sphere = new DysonSphere(this.tiles);
+    this.glows = [
+      ...planets.map(({ centre, radius, file }) => ({ at: centre, radius, colour: new THREE.Color(file.air) })),
+      { at: SUN_AT, radius: SUN_RADIUS, colour: new THREE.Color("#ffb45e") },
+    ].map((glow) => ({ ...glow, strength: 0 }));
     this.obstacles.add(this.sphere);
   }
 
   static async load(scene: THREE.Scene) {
-    const [sky, sun, ...planets] = await Promise.all([
+    const [sky, sun, fog, ...planets] = await Promise.all([
       loadCube("sky"),
       Sun.load(scene),
+      Fog.load(scene),
       ...PLANETS.map(({ name, centre, rocks }) => Planet.load(name, centre, rocks)),
     ]);
     scene.background = sky;
-    return new World(scene, planets, sun);
+    return new World(scene, planets, sun, fog);
   }
 
+  /** What ships fly around. */
+  get inTheWay() {
+    return [
+      new THREE.Sphere(SUN_AT, SPHERE_RADIUS + 32),
+      ...this.planets.flatMap(({ centre, radius, file, clouds }) => [
+        new THREE.Sphere(centre, radius + file.heightMax + 42),
+        ...clouds,
+      ]),
+    ];
+  }
   nearest(position: THREE.Vector3) {
     const far = (planet: Planet) => position.distanceTo(planet.centre) - planet.radius;
     return this.planets.reduce((a, b) => (far(a) < far(b) ? a : b));
@@ -73,6 +99,11 @@ export class World {
     return orbit.position.distanceTo(ray.origin) < REACH ? orbit : null;
   }
 
+  /** Paints the fog; call it before drawing the rest. */
+  drawFog(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, time: number, day: number) {
+    this.fog.day = day;
+    this.fog.draw(renderer, camera, time, SUN_AT, this.glows);
+  }
   /** How far it is to the nearest thing in space that you can bump into. */
   roomAt(position: THREE.Vector3) {
     let room = position.distanceTo(SUN_AT) - SUN_RADIUS;
@@ -107,8 +138,28 @@ export class World {
   move(dt: number) {
     for (const orbit of this.orbits) orbit.move(dt);
   }
+  /** Shows the way through the fog: `next` is where to go, and `visited` where you have been. */
+  guide(next: Planet | "sun" | null, visited: Set<Planet>, eye: THREE.Vector3, dt: number) {
+    this.glows.forEach((glow, i) => {
+      const planet = this.planets[i];
+      const wanted = next === (planet ?? "sun") ? GLOW.next : planet && visited.has(planet) ? GLOW.visited : 0;
+      // once you can see the place itself, it needs no glow
+      const isNear = clearness(eye, vec().subVectors(eye, glow.at).setLength(glow.radius).add(glow.at), SUN_AT);
+      glow.strength += (wanted * (1 - isNear) - glow.strength) * ease(isNear > 0.05 ? 3 : 0.5, dt);
+    });
+  }
+  /** Whether you can see a planet or the sun, or at least its glow in the fog. */
+  isInSight(centre: THREE.Vector3, eye: THREE.Vector3) {
+    const glow = this.glows.find(({ at }) => at === centre);
+    return (glow?.strength ?? 0) > 0.1 || clearness(eye, centre, SUN_AT) > 0.03;
+  }
   update(time: number, eye: THREE.Vector3) {
+    this.tiles.clearness = clearness(eye, SUN_AT, SUN_AT);
     this.sun.update(time, eye, this.sphere.sunAt(eye));
-    for (const planet of this.planets) planet.update(time, eye);
+    for (const planet of this.planets) {
+      const near = vec().subVectors(eye, planet.centre).setLength(planet.radius).add(planet.centre);
+      planet.group.visible = !isHidden(eye, near, SUN_AT);
+      if (planet.group.visible) planet.update(time, eye);
+    }
   }
 }

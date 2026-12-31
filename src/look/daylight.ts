@@ -1,6 +1,7 @@
 // How much sunlight there is, from 1 down to 0 when the Dyson sphere is shut. What gives light itself stays as bright as it was.
 import * as THREE from "three";
 import { vec } from "../math";
+import { FOG, fog } from "./fog";
 
 type Shader = Pick<THREE.WebGLProgramParametersWithUniforms, "uniforms" | "vertexShader" | "fragmentShader">;
 interface Ball {
@@ -37,16 +38,22 @@ uniform vec4 places[${MOST}]; uniform float days[${MOST + 1}];
 float dayAt(vec3 seen){ for(int i=0;i<${MOST};i++) if(distance(seen,places[i].xyz)<places[i].w) return days[i]; return days[${MOST}]; }
 vec3 dim(vec3 light, vec3 own, float day){ return mix(own+dot(max(light-own,0.),vec3(.3,.55,.15))*vec3(.050,.066,.115),light,day); }`;
 
-/** Lets something go dark with the sun, except for the light that `own` says it gives by itself. */
-export function dims(shader: Shader, own = "vec3(0.)") {
-  Object.assign(shader.uniforms, daylight);
+/** Lets something go dark with the sun and fade into the fog, except for the light that `own` says it gives by itself. `grey`
+ * is how much of its colour it loses in the gloom, from 0 to 1. */
+export function dims(shader: Shader, own = "vec3(0.)", grey = 0.7) {
+  Object.assign(shader.uniforms, daylight, fog);
   shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", `#include <common>\nvarying float day; ${DAYLIGHT}`)
-    .replace("#include <logdepthbuf_vertex>", "day=dayAt(mvPosition.xyz);\n$&");
+    .replace("#include <common>", `#include <common>\nvarying float day; varying vec3 seenAt; ${DAYLIGHT}`)
+    .replace("#include <logdepthbuf_vertex>", "seenAt=mvPosition.xyz; day=dayAt(seenAt);\n$&");
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", `#include <common>\nvarying float day; ${DAYLIGHT}`)
-    .replace("#include <tonemapping_fragment>", `gl_FragColor.rgb=dim(gl_FragColor.rgb,${own},day);\n$&`);
+    .replace("#include <common>", `#include <common>\nvarying float day; varying vec3 seenAt; ${DAYLIGHT} ${FOG}`)
+    .replace(
+      "#include <tonemapping_fragment>",
+      `gl_FragColor.rgb=fogged(dim(gl_FragColor.rgb,${own},day),${own},${grey.toFixed(2)},seenAt);\n$&`,
+    );
 }
+/** The same for something that is all light. */
+export const shines = (shader: Shader) => dims(shader, "gl_FragColor.rgb", 0);
 /** Paint for smoke and dust. */
 export function hazeMaterial(parameters: THREE.SpriteMaterialParameters) {
   const material = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, ...parameters });

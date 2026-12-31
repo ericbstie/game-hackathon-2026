@@ -1,6 +1,7 @@
 // The frozen whale of Cinder: obsidian as large as a hill, with a heart in it that still beats. art/whale.py makes its shape.
 import * as THREE from "three";
 import { loadShape, loadTexture } from "../assets";
+import { shines } from "./daylight";
 import { FIRE, groundPaint, inked, inkMaterial, NOISE, PEARL } from "./paint";
 
 /** as in art/kit/rock.py */
@@ -91,6 +92,7 @@ function stoneMaterial(strokes: THREE.Texture, lamps: Lamps) {
 function emberMaterial(strokes: THREE.Texture, heart: string) {
   const material = new THREE.MeshBasicMaterial();
   material.onBeforeCompile = (shader) => {
+    shines(shader);
     Object.assign(shader.uniforms, { strokes: { value: strokes }, pulse });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERTEX} uniform float pulse; ${BEAT(heart)}`)

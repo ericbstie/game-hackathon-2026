@@ -11,10 +11,9 @@ import { Mixer } from "../machines/mixer";
 import { SolarStation } from "../machines/solar";
 import { Station } from "../machines/station";
 import { Store } from "../machines/store";
-import { Teleporter } from "../machines/teleporter";
 import { vec } from "../math";
+import { Fleet } from "../ships/fleet";
 import { Pipes } from "../pipes/pipes";
-import type { Resource } from "../resources";
 import { playAt } from "../sound";
 import { Hull } from "../world/hitbox";
 import { Orbit } from "../world/orbit";
@@ -46,8 +45,7 @@ export interface Seat {
 export class Buildings {
   readonly all: Building[] = [];
   readonly pipes: Pipes;
-  /** something was sent to you */
-  onTeleport = (_: Resource) => {};
+  readonly fleet: Fleet;
   private readonly effects: BuildEffects;
   private time = 0;
 
@@ -58,17 +56,12 @@ export class Buildings {
     private readonly world: World,
   ) {
     this.effects = new BuildEffects(scene);
-    this.pipes = new Pipes(
-      scene,
-      dust,
-      (building, resource, input) => {
-        const { machine, structure, place } = building;
-        machine!.take(resource, input);
-        if (structure.id !== "mixer") this.effects.heave(building);
-        playAt("gulp", place.position, machine!.sieves ? 0.4 : 1);
-      },
-      (building) => this.effects.heave(building),
-    );
+    this.fleet = new Fleet(scene, dust, () => world.inTheWay);
+    this.pipes = new Pipes(scene, dust, (building, resource, input) => {
+      const { machine, place } = building;
+      machine!.take(resource, input);
+      playAt("gulp", place.position, machine!.sieves ? 0.4 : 1);
+    });
   }
 
   on(spot: Spot) {
@@ -143,6 +136,22 @@ export class Buildings {
       solids.push(solid);
     }
   }
+  /** A station with the ship that comes with it. */
+  private open(building: Building) {
+    const { model, place, solids } = building;
+    const { planet } = place;
+    const still = solids.length;
+    const station = new Station(
+      model,
+      (bodies) => {
+        planet!.removeSolids(solids.splice(still));
+        this.harden(building, bodies);
+      },
+      this.fleet.nameFor(planet!.file.label),
+    );
+    station.own = this.fleet.add(station.dock, station.ship);
+    return station;
+  }
   private makeMachine(building: Building): Machine | undefined {
     const { structure, model } = building;
     switch (structure.id) {
@@ -157,12 +166,21 @@ export class Buildings {
         return new Mixer(model);
       case "store":
         return new Store(model);
-      case "teleporter":
-        return new Teleporter(model, (resource) => this.onTeleport(resource));
       case "station":
-        return new Station(model, this.dust, (bodies) => this.harden(building, bodies));
-      case "solar":
-        return new SolarStation(model, this.world.sphere, (...solid) => building.hull?.add(...solid));
+        return this.open(building);
+      case "solar": {
+        const { hull, place } = building;
+        const station = new SolarStation(
+          model,
+          this.world.sphere,
+          (...solid) => hull!.add(...solid),
+          (hitboxes) => hull!.park(hitboxes),
+          place as Orbit,
+          structure.name,
+        );
+        this.fleet.add(station.dock);
+        return station;
+      }
     }
   }
 
@@ -177,6 +195,11 @@ export class Buildings {
     if (place instanceof Orbit) this.world.orbits.delete(place);
     if (hull) this.world.obstacles.delete(hull);
     building.machine?.remove?.();
+    if (building.machine instanceof Station || building.machine instanceof SolarStation) {
+      const { dock, own: ship } = building.machine;
+      if (ship) this.effects.puff(ship.model.position, ship.model.quaternion, 3);
+      this.fleet.remove(dock);
+    }
     for (const part of building.parts ?? []) part.removeFromParent();
     if (building.rod) this.effects.puff(building.rod.position, building.parts![0]!.quaternion, 2);
     building.spot?.smoke?.reset();
@@ -194,8 +217,14 @@ export class Buildings {
   update(dt: number, eye: THREE.Vector3) {
     this.time += dt;
     this.pipes.update(dt, eye);
-    for (const { model, place, machine, parts } of this.all) {
+    for (const building of this.all) {
+      const { model, place, machine, parts } = building;
       const far = place.position.distanceTo(eye);
+      const isLost = !!place.planet && !place.planet.group.visible;
+      if (isLost !== !!building.isLost) {
+        building.isLost = isLost;
+        for (const part of [model, ...(parts ?? [])]) part.visible = !isLost;
+      }
       for (const part of [model, ...(parts ?? [])]) setLevel(part, far < 45 ? 0 : far < 160 ? 1 : 2);
       if (place instanceof Orbit) {
         model.position.copy(place.position);
@@ -205,12 +234,13 @@ export class Buildings {
       machine?.update(dt, eye);
       for (const part of model.children) if (part.userData.spin) part.rotation.y += part.userData.spin * dt;
     }
+    this.fleet.update(dt, eye);
     this.effects.update(dt);
   }
 }
 
 function sourceOf(building: Building): Source | undefined {
-  if (building.machine instanceof Mixer || building.machine instanceof Store) return building.machine;
+  if (building.machine instanceof Mixer || building.machine instanceof Station) return building.machine;
   const { gives, every, isWired } = building.structure;
   const draw = () => {
     const { machine } = building;

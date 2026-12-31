@@ -19,6 +19,8 @@ const NEAR = 2.5;
 const FAR = 22;
 /** what is this much higher than the place you aim at hangs over it, in metres */
 const OVERHANG = 2;
+/** seconds until it looks for the best rings between two machines again */
+const AGAIN = 0.5;
 /** how much each click of the scroll wheel turns the end */
 export const TURN = Math.PI / 12;
 
@@ -40,6 +42,11 @@ export class PipeTool {
   /** the machines whose rings stand out and are easier to point at, or none to treat them all the same */
   lead: Building[] = [];
   private start: Start | null = null;
+  /** where the pipe leaves, which can be another ring of the same machine when that is the only one with a way to the end */
+  private begin: Start | null = null;
+  /** the best rings between two machines, for as long as you aim at the same one */
+  private best: { start: Joint; hit: Joint; since: number; pair: { start: Start; end: Node; way: Way } | null } | null =
+    null;
   /** what a click would join, and the way there */
   private end: Joint | null = null;
   private way: Way | null = null;
@@ -123,13 +130,12 @@ export class PipeTool {
     const { network } = this.pipes;
     let way = findWay(start, end!, planet, network);
     if (areOutputs(start, end!)) way.problem = "outputs";
-    // aiming at a machine is enough: it takes the best of its rings that a pipe can go to
-    for (const other of hit && way.problem ? this.ofMachine(ray, start).filter((node) => node !== hit) : []) {
-      const its = findWay(start, other, planet, network);
-      if (its.problem) continue;
-      hit = end = other;
-      way = its;
-      break;
+    let begin = start;
+    const other = way.problem && hit && !hit.on && this.between(ray, start, hit);
+    if (other) {
+      begin = other.start;
+      hit = end = other.end;
+      way = other.way;
     }
     for (let i = 0; !hit && i < 5 && way.problem === "far"; i++) {
       this.below = lerp(this.below, start.at.distanceTo(planet.centre) + OVERHANG, 0.12);
@@ -139,6 +145,7 @@ export class PipeTool {
       way = findWay(start, end, planet, network);
     }
     this.goal = end;
+    this.begin = begin;
     this.way = way;
     this.end = way.problem ? null : end;
     this.state = way.problem ? "no" : "ok";
@@ -153,7 +160,7 @@ export class PipeTool {
             ? "As long as one piece goes. Click, then keep going"
             : "Aim at another machine, or click to lay it here",
     );
-    this.showWay(way.line, start, end!, way.problem, !!hit);
+    this.showWay(way.line, begin, end!, way.problem, !!hit);
   }
   private say(words: string) {
     this.hint = `<b>Pipe</b>${words}`;
@@ -234,6 +241,23 @@ export class PipeTool {
       .filter((node) => !from || (node.building !== (from as Node).building && !areOutputs(from, node)))
       .sort((a, b) => a.at.distanceTo(at) - b.at.distanceTo(at));
   }
+  /** The shortest pipe from any ring of the machine that it starts at to any ring of the one that is pointed at. Aiming at a
+   * machine is enough. */
+  private between(ray: THREE.Ray, start: Start, hit: Joint) {
+    const { best, time } = this;
+    if (best?.start === start && best.hit === hit && time - best.since < AGAIN) return best.pair;
+    const { network } = this.pipes;
+    const building = isNode(start) ? start.building : undefined;
+    const starts = building
+      ? [...network.nodes].filter((node) => node.building === building && node.kind === "port" && isFree(node))
+      : [start];
+    const pairs = starts.flatMap((from) =>
+      this.ofMachine(ray, from).map((end) => ({ start: from, end, way: findWay(from, end, start.planet, network) })),
+    );
+    const [pair = null] = pairs.filter(({ way }) => !way.problem).sort((a, b) => a.way.line.length - b.way.line.length);
+    this.best = { start, hit, since: time, pair };
+    return pair;
+  }
   /** An open end on the ground, where `soft` points. */
   private openEnd(planet: Planet): Joint {
     const up = this.soft!.clone();
@@ -294,7 +318,7 @@ export class PipeTool {
   }
   /** Returns whether it did anything. */
   click() {
-    const { start, end, way } = this;
+    const { start, begin, end, way } = this;
     if (!end) {
       play("deny");
       return false;
@@ -307,7 +331,7 @@ export class PipeTool {
       play("join");
       return true;
     }
-    const laid = this.pipes.lay(start, end, way!.line);
+    const laid = this.pipes.lay(begin!, end, way!.line);
     // from an open end you carry on with the next piece
     this.start = isNode(end) || end.on ? null : laid;
     this.goal = null;
@@ -322,7 +346,7 @@ export class PipeTool {
     return true;
   }
   stop() {
-    this.start = this.end = this.way = this.goal = this.soft = null;
+    this.start = this.begin = this.end = this.way = this.goal = this.soft = this.best = null;
     this.ghost.visible = false;
   }
   /** Lets go of the pipe in hand when what it starts from is gone. */

@@ -38,7 +38,7 @@ Small enough to see that they are round. Each has two or three colours of its ow
 
 ## Movement
 
-Things are springy: they squash when they land, and heave when something passes through them. Every movement is short, and nothing moves without a reason.
+Moving parts move, and a pipe bulges around what it carries. But a whole machine doesn't bounce every time you place it or it does its work. Every movement is short, and nothing moves without a reason.
 
 ## Interface
 

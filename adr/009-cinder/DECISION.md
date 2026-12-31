@@ -1,6 +1,6 @@
 # Cinder
 
-Cinder is the second world, a volcano planet. You see it in the sky from [Prism](../005-prism/DECISION.md).
+Cinder is the second world, a volcano planet. From [Prism](../005-prism/DECISION.md) you see it glow through [the fog](../015-fog/DECISION.md).
 
 ![From space](references/from-space.jpg)
 

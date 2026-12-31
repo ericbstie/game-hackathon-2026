@@ -10,7 +10,7 @@ The colours and fonts are at the top of `src/style.css`. Use those and add none.
   background: #1d1430f0; /* --night, a little see-through */
   border: 3px solid var(--brass);
   border-radius: 24px;
-  animation: panel-in 0.2s cubic-bezier(0.3, 1.5, 0.5, 1); /* springy, like everything else */
+  animation: panel-in 0.2s cubic-bezier(0.3, 1.5, 0.5, 1); /* springy */
 }
 .panel b {
   font: 900 34px/1 var(--title);

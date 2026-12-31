@@ -1,0 +1,212 @@
+// Everything that the hologram above the builder tool says, in this order and one at a time. Each stays until it is done.
+// [B] is drawn as a key.
+import type * as THREE from "three";
+import type { Building } from "../building/building";
+import type { Structure } from "../building/structures";
+import type { Game } from "../game";
+import type { Planet, Spot } from "../world/planet";
+import { SUN_AT } from "../world/sun";
+
+/** Something in the world that a line can be about. */
+export type Thing = Building | Spot | Planet | THREE.Vector3;
+export interface Line {
+  words: string;
+  isDone(game: Game): boolean;
+  /** Lights up the nearest of each of these. */
+  about?(game: Game): Thing[][];
+  /** what to take from the build menu. The line waits until it is in there. */
+  takes?: Structure["id"];
+  /** which tool it needs */
+  tool?: "pipe";
+}
+
+const all = ({ buildings }: Game, ...ids: Structure["id"][]) =>
+  buildings.all.filter(({ structure }) => ids.includes(structure.id));
+const DRILLS = ["drill", "fastdrill", "electricdrill"] as const;
+const isUsed = ({ machine }: Building) => !!machine?.eaten;
+const free = ({ world, buildings }: Game, kind: Spot["kind"]) =>
+  world.planets.flatMap(({ spots }) => spots.filter((spot) => spot.kind === kind && !buildings.on(spot)));
+const withSpot = ({ world }: Game, kind: Spot["kind"]) =>
+  world.planets.filter(({ spots }) => spots.some((spot) => spot.kind === kind));
+/** Whether you have been to the planet with these. */
+const isFound = (game: Game, kind: Spot["kind"]) =>
+  withSpot(game, kind).some((planet) => game.story.visited.has(planet));
+const isOn = (planets: Planet[], { place }: Building) => planets.some((planet) => planet === place.planet);
+
+export const LINES: Line[] = [
+  // Prism
+  { words: "Press [B] to open the build menu", isDone: (game) => game.builder.circle.isOpen || !!all(game).length },
+  {
+    words: "Place an ore drill on a deposit",
+    isDone: (game) => all(game, ...DRILLS).length > 0,
+    about: (game) => [free(game, "outcrop")],
+    takes: "drill",
+  },
+  {
+    words: "Place a mixing chamber next to it",
+    isDone: (game) => all(game, "mixer").length > 0,
+    about: (game) => [all(game, ...DRILLS)],
+    takes: "mixer",
+  },
+  {
+    words: "Press [2] and connect them with a pipe",
+    isDone: (game) => all(game, "mixer").some(isUsed),
+    about: (game) => [all(game, ...DRILLS), all(game, "mixer")],
+    tool: "pipe",
+  },
+  {
+    words: "Pipe the dense ore into a storage tank",
+    isDone: (game) => all(game, "store").some(isUsed),
+    about: (game) => [all(game, "store").length ? all(game, "store") : all(game, "mixer")],
+    takes: "store",
+  },
+  {
+    words: "Press [E] at the tank and take the dense ore",
+    isDone: ({ inventory }) => inventory.taken > 0,
+    about: (game) => [all(game, "store")],
+  },
+  {
+    words: "Place a drill on another deposit",
+    isDone: (game) => all(game, ...DRILLS).length > 1,
+    about: (game) => [free(game, "outcrop")],
+    takes: "drill",
+  },
+  {
+    words: "Collect 85 dense ore for the next planet",
+    isDone: (game) => game.bag.counts.dense >= 85 || isFound(game, "volcano"),
+    about: (game) => [all(game, "store")],
+  },
+  { words: "Hold [Space] to lift off", isDone: ({ player }) => player.did.fly },
+  {
+    words: "Press [W] to fly where you look",
+    isDone: ({ player }) => player.did.travel && player.air > 4,
+    about: (game) => [withSpot(game, "volcano")],
+  },
+  {
+    words: "Hold [Shift] to fly faster",
+    isDone: (game) => (game.player.flying && game.player.boost > 0.5) || isFound(game, "volcano"),
+    about: (game) => [withSpot(game, "volcano")],
+  },
+  // Cinder
+  {
+    words: "Find the planet Cinder!",
+    isDone: (game) => isFound(game, "volcano"),
+    about: (game) => [withSpot(game, "volcano")],
+  },
+  {
+    words: "Place a magma extractor on a volcano",
+    isDone: (game) => all(game, "extractor").length > 0,
+    about: (game) => [free(game, "volcano")],
+    takes: "extractor",
+  },
+  {
+    words: "Place an ore drill close by",
+    isDone: (game) => all(game, ...DRILLS).some((drill) => isOn(withSpot(game, "volcano"), drill)),
+    about: (game) => [free(game, "outcrop").filter(({ planet }) => withSpot(game, "volcano").includes(planet))],
+    takes: "drill",
+  },
+  {
+    words: "Pipe the ore and the magma into one mixing chamber",
+    isDone: ({ story }) => story.met.has("obsidian"),
+    about: (game) => [
+      all(game, "extractor"),
+      all(game, "drill").filter((drill) => isOn(withSpot(game, "volcano"), drill)),
+      all(game, "mixer").filter((mixer) => isOn(withSpot(game, "volcano"), mixer)),
+    ],
+    takes: "mixer",
+  },
+  {
+    words: "Mix dense ore and obsidian into a coil",
+    isDone: ({ story }) => story.met.has("coil"),
+    about: (game) => [all(game, "mixer")],
+  },
+  {
+    words: "Collect 10 obsidian coils",
+    isDone: (game) => game.bag.counts.coil >= 10 || isFound(game, "bolt"),
+    about: (game) => [all(game, "mixer")],
+  },
+  {
+    words: "Take 85 dense ore with you",
+    isDone: (game) => game.bag.counts.dense >= 85 || isFound(game, "bolt"),
+    about: (game) => [all(game, "store")],
+  },
+  // Tempest
+  {
+    words: "Find the planet Tempest!",
+    isDone: (game) => isFound(game, "bolt"),
+    about: (game) => [withSpot(game, "bolt")],
+  },
+  {
+    words: "Place an energy harvester next to a lightning bolt",
+    isDone: (game) => all(game, "harvester").length > 0,
+    about: (game) => [free(game, "bolt")],
+    takes: "harvester",
+  },
+  {
+    words: "Put its coil around the bolt",
+    isDone: (game) => all(game, "harvester").some(({ rod }) => rod),
+    about: (game) => [free(game, "bolt")],
+  },
+  {
+    words: "Mix the charge and dense ore into an energy cube",
+    isDone: ({ story }) => story.met.has("cube"),
+    about: (game) => [
+      all(game, "harvester"),
+      all(game, "mixer").filter((mixer) => isOn(withSpot(game, "bolt"), mixer)),
+    ],
+    takes: "mixer",
+  },
+  {
+    words: "Place a universe filter",
+    isDone: (game) => all(game, "filter").length > 0,
+    takes: "filter",
+  },
+  {
+    words: "Press [E] at the filter and put energy cubes in",
+    isDone: (game) => all(game, "filter").some(isUsed),
+    about: (game) => [all(game, "filter")],
+  },
+  {
+    words: "Place an electric drill on Tempest",
+    isDone: (game) => all(game, "electricdrill").length > 0,
+    about: (game) => [
+      withSpot(game, "bolt")
+        .flatMap(({ spots }) => spots)
+        .filter(({ kind }) => kind === "outcrop"),
+    ],
+    takes: "electricdrill",
+  },
+  // the sun
+  {
+    words: "Save up for a solar station, and fly to the sun!",
+    isDone: (game) => all(game, "solar").length > 0 || game.camera.position.distanceTo(SUN_AT) < 420,
+    about: () => [[SUN_AT]],
+    takes: "solar",
+  },
+  {
+    words: "Place the solar station in orbit",
+    isDone: (game) => all(game, "solar").length > 0,
+    about: () => [[SUN_AT]],
+    takes: "solar",
+  },
+  {
+    words: "Press [E] at the solar station and put in coils and dense ore",
+    isDone: (game) => all(game, "solar").some(isUsed),
+    about: (game) => [all(game, "solar")],
+  },
+  {
+    words: "Place a space station, its ship can bring the rest",
+    isDone: (game) => all(game, "station").length > 0 || game.world.sphere.isComplete,
+    takes: "station",
+  },
+  {
+    words: "Finish the Dyson sphere",
+    isDone: ({ world }) => world.sphere.isComplete,
+    about: (game) => [all(game, "solar")],
+  },
+  {
+    words: "Pull the lever!",
+    isDone: ({ world }) => world.sphere.isShut,
+    about: (game) => [all(game, "solar")],
+  },
+];

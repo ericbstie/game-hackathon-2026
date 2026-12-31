@@ -69,20 +69,10 @@ body:not(.playing) #hud {
   visibility: hidden;
 }
 /* a storage tank is open */
-.looking :is(.build, #tip) {
+.looking .build {
   visibility: hidden;
 }
 
-#tip {
-  position: fixed;
-  left: 50%;
-  top: max(20px, 3.2vh);
-  transform: translateX(-50%);
-  --paint: var(--night);
-  padding: 9px 18px;
-  white-space: nowrap;
-  pointer-events: none;
-}
 #planet {
   position: fixed;
   left: 0;
@@ -188,7 +178,6 @@ dd {
 /* a touch of a loaded brush in the colour --paint, behind whatever stands out or can be clicked */
 kbd,
 #play,
-#tip,
 .hint,
 .bar li,
 .bag :is(button, i:not(:empty)),
@@ -229,7 +218,6 @@ kbd,
 :is(
   kbd,
   #play,
-  #tip,
   .hint,
   .bar li,
   .circle li,
@@ -266,11 +254,10 @@ kbd,
 .bar li {
   filter: drop-shadow(0 1px 2px var(--night));
 }
-#tip,
 .hint {
   --dab: var(--swipe);
 }
-:is(#tip, .hint)::before {
+#hud .hint::before {
   inset: -7px -34px;
 }
 /* so that they are there when something opens for the first time */

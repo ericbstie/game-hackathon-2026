@@ -67,6 +67,8 @@ const ENTRANCES = {
 };
 
 export class Circle {
+  /** what the guide wants you to take */
+  wanted: Id | undefined;
   private readonly element = document.createElement("div");
   private readonly svg: SVGElement;
   /** what is on it now, and the segment for each */
@@ -283,6 +285,10 @@ export class Circle {
       segment.classList.toggle("on", i === this.hovered);
       segment.classList.toggle("spent", inside.every(isSpent));
       segment.classList.toggle("short", inside.length === 1 && inside.every(isShort));
+      segment.classList.toggle(
+        "wanted",
+        inside.some(({ id }) => id === this.wanted),
+      );
       segment.classList.toggle(
         "fresh",
         inside.some(({ id }) => fresh.has(id)),

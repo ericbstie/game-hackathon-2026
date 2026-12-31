@@ -8,6 +8,8 @@ import { loadStructure, pictureTools, type StructureModel } from "./building/mod
 import type { Tool } from "./building/hud";
 import { STRUCTURES, type Structure } from "./building/structures";
 import { Dust, Stardust } from "./effects";
+import { Guide } from "./guide/guide";
+import { Pane } from "./guide/pane";
 import { Hud } from "./hud";
 import { Inventory } from "./inventory";
 import { markForRemoval } from "./look/hologram";
@@ -54,6 +56,7 @@ export class Game {
   private readonly stardust: Stardust;
   private readonly hud = new Hud();
   private readonly overlay: Overlay;
+  private readonly guide: Guide;
   private time = 0;
 
   private constructor(
@@ -67,7 +70,9 @@ export class Game {
     models: Map<Structure, StructureModel>,
     tools: Record<Tool, string>,
     parent: HTMLElement,
+    pane: Pane,
   ) {
+    this.guide = new Guide(scene, pane, hand);
     this.dust = new Dust(scene);
     this.stardust = new Stardust(scene);
     this.buildings = new Buildings(scene, this.dust, models, world);
@@ -89,11 +94,18 @@ export class Game {
     this.meet();
     this.story.fresh.clear();
     this.story.onOffer = () => play("linked");
+    this.builder.setTool("build");
     this.warmUp(models);
   }
   static async load(screen: Screen, parent: HTMLElement) {
     const scene = new THREE.Scene();
-    const [world, hand] = await Promise.all([World.load(scene), Hand.load(), loadPictures(), loadPipeKit()]);
+    const [world, hand, pane] = await Promise.all([
+      World.load(scene),
+      Hand.load(),
+      Pane.load(),
+      loadPictures(),
+      loadPipeKit(),
+    ]);
     // only what has a place somewhere in the world
     const places = new Set<string>([
       "open",
@@ -113,7 +125,7 @@ export class Game {
       world.planets,
     );
     const inventory = new Inventory(parent, RESOURCES.filter(canGet), story.met, bag);
-    return new Game(screen, scene, world, inventory, bag, story, hand, models, await pictureTools(), parent);
+    return new Game(screen, scene, world, inventory, bag, story, hand, models, await pictureTools(), parent, pane);
   }
 
   get camera() {
@@ -193,6 +205,7 @@ export class Game {
         speed: smoothstep(player.speed, 5, 120),
       });
       this.hud.update(this);
+      this.guide.update(dt, this, isStill);
     } else setAir({});
   }
   draw() {

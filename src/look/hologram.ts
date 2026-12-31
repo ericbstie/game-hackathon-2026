@@ -70,13 +70,15 @@ removing.uniforms.color!.value.set(REMOVING);
 removing.polygonOffset = true;
 removing.polygonOffsetFactor = -2;
 /** Lays an orange hologram over something that is about to be removed. */
-export function markForRemoval(object: THREE.Object3D) {
+export const markForRemoval = (object: THREE.Object3D) => overlay(object, removing);
+/** Lays a hologram over something, until you call what it returns. */
+export function overlay(object: THREE.Object3D, material: Hologram) {
   const meshes: THREE.Mesh[] = [];
   object.traverse((o) => {
     if (o instanceof THREE.Mesh && !isExtra(o)) meshes.push(o);
   });
   const marks = meshes.map((mesh) => {
-    const mark = asExtra(new THREE.Mesh(mesh.geometry, removing), "ink");
+    const mark = asExtra(new THREE.Mesh(mesh.geometry, material), "ink");
     mark.renderOrder = 8;
     mesh.add(mark);
     return mark;

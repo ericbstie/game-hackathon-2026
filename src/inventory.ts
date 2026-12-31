@@ -21,6 +21,8 @@ const WAYS = [
 ] as const;
 
 export class Inventory {
+  /** how often you took something out */
+  taken = 0;
   /** after you changed a filter, and after it closed */
   onSieve = () => {};
   onClose = () => {};
@@ -211,6 +213,7 @@ export class Inventory {
     } else if (layer) {
       const resource = layer as Resource;
       const count = tank.counts[resource];
+      if (count) this.taken++;
       tank.handle(resource, -count);
       this.bag.add({ [resource]: count }, button.getBoundingClientRect());
     }

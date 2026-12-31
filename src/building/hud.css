@@ -215,6 +215,17 @@
   fill: var(--ink);
   transition: fill 0.08s;
 }
+/* what the guide is about */
+.circle .wanted .glow path {
+  stroke: #7ff3ec;
+  stroke-width: 5;
+  animation: circle-wanted 1.4s ease-in-out infinite;
+}
+@keyframes circle-wanted {
+  50% {
+    stroke-opacity: 0.25;
+  }
+}
 .circle .short text {
   fill: #ff8b7c;
 }

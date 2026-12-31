@@ -130,6 +130,8 @@ export class Planet {
   readonly rods: Rod[] = [];
   /** what ships fly around */
   readonly clouds: THREE.Sphere[] = [];
+  /** The same planet for someone in a ship, who flies right through the clouds. */
+  open: Planet = this;
   /** Right below this the fog is so thin that you see what is behind it. */
   thin?: THREE.Vector3;
   private readonly models: { model: THREE.Object3D; near: number; tall: number }[] = [];
@@ -194,6 +196,7 @@ export class Planet {
     }
     if (storm) {
       for (const { rock, model } of storm.bolts) planet.show(model, rock.position, rock.turn, 60, rock.reach);
+      planet.open = Object.create(planet, { rocks: { value: new Rocks(storm.bolts.map(({ rock }) => rock)) } });
       for (const { rock, model } of storm.clouds) {
         planet.show(model, rock.position, rock.turn, 130, rock.reach);
         planet.clouds.push(new THREE.Sphere(rock.middle.clone().add(centre), rock.reach + 6));

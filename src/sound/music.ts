@@ -5,12 +5,10 @@ import { glide, isOn, loadSound, output } from "./output";
 /** Quietly in the background: this many seconds from one start to the next. The first time takes half of that. */
 const DRIFTING = {
   song: "the-last-horizon",
-  volume: 0.17,
+  volume: 0.4,
   every: [180, 600],
 } as const;
-const FINALE = { song: "tracing-constellations", volume: 0.75 };
-/** That song begins far quieter than it ends, so you would only hear half of it. This evens it out. */
-const EVEN = { threshold: -36, knee: 10, ratio: 3, attack: 0.05, release: 1 };
+const FINALE = { song: "tracing-constellations", volume: 0.8 };
 /** what is left of everything else during the finale */
 const HUSH = { effects: 0.6, ambience: 0.35 };
 /** seconds in which one song makes room for the other */
@@ -38,8 +36,7 @@ class Music {
     if (this.isFinale || (this.wait -= dt) > 0) return;
     this.wait = pause();
     void loadSound(DRIFTING.song).then((buffer) => {
-      if (buffer && !this.isFinale)
-        this.play(buffer, DRIFTING.volume, new DynamicsCompressorNode(output!.context, EVEN));
+      if (buffer && !this.isFinale) this.play(buffer, DRIFTING.volume);
     });
   }
   /** You pulled the lever of the Dyson sphere. */
@@ -55,7 +52,7 @@ class Music {
       this.hush(false);
     };
     if (!buffer) return end();
-    this.play(buffer, FINALE.volume, undefined, end);
+    this.play(buffer, FINALE.volume, end);
     this.began = output!.context.currentTime;
   }
   private hush(on: boolean) {
@@ -63,7 +60,7 @@ class Music {
     glide(effects.gain, on ? HUSH.effects : 1, 2);
     glide(ambience.gain, on ? HUSH.ambience : 1, 2);
   }
-  private play(buffer: AudioBuffer, volume: number, through?: AudioNode, onEnd = () => {}) {
+  private play(buffer: AudioBuffer, volume: number, onEnd = () => {}) {
     const { context, music } = output!;
     const before = this.song;
     if (before) {
@@ -74,7 +71,7 @@ class Music {
     const gain = context.createGain();
     source.buffer = buffer;
     gain.gain.value = volume;
-    (through ? source.connect(through) : source).connect(gain).connect(music);
+    source.connect(gain).connect(music);
     const song = (this.song = { source, gain });
     source.onended = () => {
       if (this.song === song) this.song = null;

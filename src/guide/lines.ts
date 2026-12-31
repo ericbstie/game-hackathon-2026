@@ -5,6 +5,7 @@ import type { Building } from "../building/building";
 import type { Structure } from "../building/structures";
 import type { Game } from "../game";
 import { entriesOf, type Resource, shortOf, type Some, sum } from "../resources";
+import { SolarStation } from "../machines/solar";
 import type { Ship } from "../ships/ship";
 import type { Planet, Spot } from "../world/planet";
 import { SUN_AT, SUN_RADIUS } from "../world/sun";
@@ -47,12 +48,24 @@ const withSpot = ({ world }: Game, kind: Spot["kind"]) =>
 /** Whether you have been to the planet with these. */
 const isFound = (game: Game, kind: Spot["kind"]) =>
   withSpot(game, kind).some((planet) => game.story.visited.has(planet));
-const isOn = (planets: Planet[], { place }: Building) => planets.some((planet) => planet === place.planet);
+/** All of these that stand on the planet with those. */
+const near = (game: Game, kind: Spot["kind"], ...ids: Structure["id"][]) =>
+  all(game, ...ids).filter(({ place }) => withSpot(game, kind).some((planet) => planet === place.planet));
+/** The ships that go back and forth to the sun. */
+const forSun = (game: Game) =>
+  game.buildings.fleet.ships.filter(
+    ({ schedule: { stops } }) =>
+      stops.length > 1 &&
+      all(game, "solar").some(
+        ({ machine }) => machine instanceof SolarStation && stops.some(({ port }) => port === machine.dock),
+      ),
+  );
 
 /** Whether the first drill is joined to the first mixing chamber, or that got something in another way. */
 const isMixing = (game: Game) => isJoined(game, DRILLS, "mixer") || all(game, "mixer").some(isUsed);
 const priceOf = (...ids: Structure["id"][]) => ids.reduce((sum, id) => sum + (COSTS[id].dense ?? 0), 0);
-const ON_CINDER = priceOf("extractor", "drill", "mixer");
+/** and some for the first coils */
+const ON_CINDER = priceOf("extractor", "drill", "mixer") + 20;
 /** two harvesters, a mixing chamber and a universe filter, and some for the first energy cubes */
 const ON_TEMPEST = { dense: 200, coil: 40 };
 const has = ({ bag }: Game, resource: Resource, count: number) => bag.counts[resource] >= count;
@@ -106,7 +119,7 @@ export const LINES: Line[] = [
   {
     words: "Pipe the dense ore from the mixing chamber into it",
     follows: true,
-    isDone: (game) => isJoined(game, ["mixer"], "store") || all(game, "store").some(isUsed),
+    isDone: (game) => isJoined(game, ["mixer"], "store"),
     about: (game) => [all(game, "mixer"), all(game, "store")],
   },
   {
@@ -152,22 +165,24 @@ export const LINES: Line[] = [
   },
   {
     words: "Place an ore drill close by",
-    isDone: (game) => all(game, ...DRILLS).some((drill) => isOn(withSpot(game, "volcano"), drill)),
+    isDone: (game) => near(game, "volcano", ...DRILLS).length > 0,
     about: (game) => [free(game, "outcrop").filter(({ planet }) => withSpot(game, "volcano").includes(planet))],
     takes: "drill",
   },
   {
-    words: "Pipe the ore and the magma into one mixing chamber",
-    isDone: ({ story }) => story.met.has("obsidian"),
-    about: (game) => [
-      all(game, "extractor"),
-      all(game, "drill").filter((drill) => isOn(withSpot(game, "volcano"), drill)),
-      all(game, "mixer").filter((mixer) => isOn(withSpot(game, "volcano"), mixer)),
-    ],
+    words: "Place a mixing chamber close to both",
+    isDone: (game) => near(game, "volcano", "mixer").length > 0,
+    about: (game) => [near(game, "volcano", ...DRILLS), all(game, "extractor")],
     takes: "mixer",
   },
   {
-    words: "Mix dense ore and obsidian into a coil",
+    words: "Pipe both the ore and the magma into it",
+    follows: true,
+    isDone: ({ story }) => story.met.has("obsidian"),
+    about: (game) => [near(game, "volcano", "mixer"), near(game, "volcano", ...DRILLS), all(game, "extractor")],
+  },
+  {
+    words: "Press [E] at a mixing chamber and put in dense ore and obsidian",
     isDone: ({ story }) => story.met.has("coil"),
     about: (game) => [all(game, "mixer")],
   },
@@ -202,13 +217,22 @@ export const LINES: Line[] = [
     about: (game) => [free(game, "bolt")],
   },
   {
-    words: "Mix the charge and dense ore into an energy cube",
-    isDone: ({ story }) => story.met.has("cube"),
-    about: (game) => [
-      all(game, "harvester"),
-      all(game, "mixer").filter((mixer) => isOn(withSpot(game, "bolt"), mixer)),
-    ],
+    words: "Place a mixing chamber close by",
+    isDone: (game) => near(game, "bolt", "mixer").length > 0,
+    about: (game) => [all(game, "harvester")],
     takes: "mixer",
+  },
+  {
+    words: "Pipe the charge from the harvester into it",
+    follows: true,
+    isDone: (game) => isJoined(game, ["harvester"], "mixer") || game.story.met.has("cube"),
+    about: (game) => [all(game, "harvester"), near(game, "bolt", "mixer")],
+  },
+  {
+    words: "Press [E] at it and put in dense ore",
+    follows: true,
+    isDone: ({ story }) => story.met.has("cube"),
+    about: (game) => [near(game, "bolt", "mixer")],
   },
   {
     words: "Place a universe filter",
@@ -242,7 +266,6 @@ export const LINES: Line[] = [
   },
   {
     words: "Place the solar station in orbit",
-    follows: true,
     isDone: (game) => all(game, "solar").length > 0,
     about: () => [[SUN]],
     takes: "solar",
@@ -260,16 +283,15 @@ export const LINES: Line[] = [
   },
   {
     words: "Press [E] at its ship and plan a trip to the sun",
-    isDone: (game) =>
-      game.buildings.fleet.ships.some(({ schedule }) => schedule.stops.length > 1) || game.world.sphere.isComplete,
+    isDone: (game) => forSun(game).length > 0 || game.world.sphere.isComplete,
     about: (game) => [game.buildings.fleet.ships],
     follows: true,
   },
   {
     words: "Fill it with coils and dense ore, by hand or with pipes",
-    isDone: ({ buildings: { fleet }, world }) =>
-      fleet.ships.some(({ counts }) => sum(counts) > 0) || world.sphere.isComplete,
-    about: (game) => [game.buildings.fleet.ships],
+    follows: true,
+    isDone: (game) => forSun(game).some(({ counts }) => sum(counts) > 0) || game.world.sphere.isComplete,
+    about: (game) => [forSun(game)],
   },
   {
     words: "Finish the Dyson sphere",

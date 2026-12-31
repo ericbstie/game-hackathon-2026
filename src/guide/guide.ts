@@ -96,8 +96,7 @@ export class Guide {
   private noteOn({ needs: own, note, takes }: Line, game: Game, way: THREE.Vector3 | null) {
     if (note) return note(game);
     const { counts } = game.bag;
-    const isThere = game.buildings.all.some(({ structure, machine }) => structure.id === takes && !machine?.eaten);
-    const needs = own ?? (takes && !isThere ? COSTS[takes] : undefined);
+    const needs = own ?? (takes && COSTS[takes]);
     const [short] = needs ? entriesOf(shortOf(counts, needs)) : [];
     if (needs && short) {
       const [resource] = short;

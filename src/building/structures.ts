@@ -1,5 +1,5 @@
 // Everything that can be built.
-import { CHARGING, COSTS, DIGGING, FAST_DIGGING } from "../balance";
+import { CHARGING, COSTS, DIGGING, ELECTRIC_DIGGING, FAST_DIGGING } from "../balance";
 import { MIXER_INLETS } from "../machines/mixer";
 import { PROJECTOR, SOLAR_HITBOXES } from "../machines/solar";
 import { DECK, DOCK } from "../machines/station";
@@ -33,7 +33,17 @@ export interface Body {
 }
 export interface Structure {
   id:
-    "extractor" | "drill" | "fastdrill" | "turbine" | "harvester" | "filter" | "mixer" | "store" | "station" | "solar";
+    | "extractor"
+    | "drill"
+    | "fastdrill"
+    | "electricdrill"
+    | "turbine"
+    | "harvester"
+    | "filter"
+    | "mixer"
+    | "store"
+    | "station"
+    | "solar";
   name: string;
   cost: Some;
   /** the only kind of place it fits; `open` is any level ground, `orbit` anywhere around the sun */
@@ -51,7 +61,9 @@ export interface Structure {
   /** seconds between two lumps of that */
   every: number;
   /** what it can take the place of: something with the same ports */
-  over?: Structure["id"];
+  over?: Structure["id"][];
+  /** what has to be on the same planet */
+  beside?: SpotKind;
   /** a part that turns, and how fast */
   moving?: { model: string; at: XYZ; spin: number };
   spouts: Spout[];
@@ -108,7 +120,7 @@ function structure({ spouts = [], ...options }: Options): Structure {
 
 const quarters = [0, 1, 2, 3].map((i) => (i * TAU) / 4);
 
-/** The same for both drills, so that one fits in the place of the other. */
+/** The same for all drills, so that one fits in the place of another. */
 const DRILL: Omit<Options, "id" | "name"> = {
   place: "outcrop",
   where: "an ore deposit",
@@ -180,7 +192,17 @@ export const STRUCTURES = [
     id: "fastdrill",
     name: "Obsidian drill",
     every: FAST_DIGGING,
-    over: "drill",
+    over: ["drill"],
+    moving: { model: "crown", at: [0, 0, 0], spin: 0.5 },
+  }),
+  structure({
+    ...DRILL,
+    id: "electricdrill",
+    name: "Electric drill",
+    where: "an ore deposit on Tempest",
+    every: ELECTRIC_DIGGING,
+    over: ["drill", "fastdrill"],
+    beside: "bolt",
     moving: { model: "crown", at: [0, 0, 0], spin: 0.5 },
   }),
   structure({
@@ -219,20 +241,30 @@ export const STRUCTURES = [
     place: "open",
     where: "a lightning bolt close by",
     isWired: true,
-    scale: 1.7,
+    scale: 2,
     front: 0,
     gives: "charge",
     every: CHARGING,
-    wide: 2.4,
-    near: 5,
-    heights: [0.4, 1.2, 2],
+    wide: 2.6,
+    near: 6,
+    girth: 1,
+    heights: [0.4, 1.1, 1.8, 2.4],
+    heave: 0.012,
+    bodies: [
+      {
+        x: 0,
+        z: 0,
+        r: [1.1, 1.06, 1, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.95, 1, 0.94, 0.34, 0.2],
+        top: 2.9,
+      },
+      { x: 0, z: 0.75, r: [0.5, 0.5, 0.45], top: 1.05 },
+    ],
     spouts: [
       {
         path: [
-          [0, 1.45, 0.4, 0.4],
-          [0, 1.42, 1, 0.46],
-          [0, 1.31, 1.6, 0.59],
-          [0, 1.3, 2.35, 0.6],
+          [0, 1.2, 1.9, 0.52],
+          [0, 1.2, 2.4, 0.57],
+          [0, 1.2, 3, 0.6],
         ],
         out: [0, 0, 1],
         role: "out",

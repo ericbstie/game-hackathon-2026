@@ -8,12 +8,13 @@ import { entriesOf, type Resource, shortOf, type Some, sum } from "../resources"
 import { SolarStation } from "../machines/solar";
 import { isFree } from "../pipes/network";
 import type { Ship } from "../ships/ship";
+import type { Spaceship } from "../ships/spaceship";
 import type { Planet, Rod, Spot } from "../world/planet";
 import { SUN_AT, SUN_RADIUS } from "../world/sun";
 
 const SUN = { centre: SUN_AT, radius: SUN_RADIUS };
 /** Something in the world that a line can be about. */
-export type Thing = Building | Ship | Spot | Rod | Planet | typeof SUN;
+export type Thing = Building | Ship | Spaceship | Spot | Rod | Planet | typeof SUN;
 export interface Line {
   words: string;
   isDone(game: Game): boolean;
@@ -29,6 +30,8 @@ export interface Line {
   takes?: Structure["id"];
   /** which tool it needs */
   tool?: "pipe";
+  /** You have to be in your spaceship for it. */
+  flies?: true;
   /** Goes back to the line before it when that isn't done any more. */
   follows?: true;
 }
@@ -48,6 +51,8 @@ const isOpen = (game: Game, from: Building[]) =>
 const isUsed = ({ machine }: Building) => !!machine?.eaten;
 const free = ({ world, buildings }: Game, kind: Spot["kind"]) =>
   world.planets.flatMap(({ spots }) => spots.filter((spot) => spot.kind === kind && !buildings.on(spot)));
+/** The ore deposits on the first planet that are still free. */
+const atHome = (game: Game) => free(game, "outcrop").filter(({ planet }) => planet === game.world.planets[0]);
 const withSpot = ({ world }: Game, kind: Spot["kind"]) =>
   world.planets.filter(({ spots }) => spots.some((spot) => spot.kind === kind));
 /** Whether you have been to the planet with these. */
@@ -75,8 +80,13 @@ const withOre = (game: Game) =>
 const priceOf = (...ids: Structure["id"][]) => ids.reduce((sum, id) => sum + (COSTS[id].dense ?? 0), 0);
 /** and some for the first coils */
 const ON_CINDER = priceOf("extractor", "drill", "mixer") + 20;
+/** from here on you don't wait long for that */
+const MANY = 4;
+/** how close to an ore deposit you land to go on there, in metres */
+const BESIDE = 40;
 /** two harvesters, a mixing chamber and a universe filter, and some for the first energy cubes */
 const ON_TEMPEST = { dense: 200, coil: 40 };
+const isUp = ({ craft }: Game) => !!craft?.isIn && !craft.isLanded;
 const has = ({ bag }: Game, resource: Resource, count: number) => bag.counts[resource] >= count;
 
 /** The three lines for a pipe: take it out, click on what it comes from, and click on where it goes. */
@@ -157,28 +167,71 @@ export const LINES: Line[] = [
     (game) => all(game, "mixer"),
     (game) => joined(game, all(game, ...DRILLS), all(game, "mixer")).length > 1 || isFound(game, "volcano"),
   ),
+  // the spaceship
   {
-    words: `Press [E] at a storage chest and take ${ON_CINDER} dense ore`,
-    needs: { dense: ON_CINDER },
-    isDone: (game) => has(game, "dense", ON_CINDER) || isFound(game, "volcano"),
+    words: `Press [E] at a storage chest and take ${COSTS.spaceship.dense} dense ore`,
+    needs: COSTS.spaceship,
+    isDone: (game) => !!game.craft || !entriesOf(shortOf(game.bag.counts, COSTS.spaceship)).length,
     about: (game) => [all(game, "store")],
   },
-  { words: "Hold [Space] to lift off", isDone: (game) => game.player.did.fly || isFound(game, "volcano") },
+  {
+    words: "Build yourself a spaceship",
+    isDone: ({ craft }) => !!craft,
+    takes: "spaceship",
+  },
+  {
+    words: "Hold [Space] to lift off",
+    isDone: (game) => isUp(game) || isFound(game, "volcano"),
+    flies: true,
+  },
   {
     words: "Press [W] to fly where you look",
-    isDone: (game) => (game.player.did.travel && game.player.air > 4) || isFound(game, "volcano"),
-    about: (game) => [withSpot(game, "volcano")],
+    isDone: (game) => (isUp(game) && game.keys.has("KeyW") && game.craft!.speed > 8) || isFound(game, "volcano"),
+    flies: true,
   },
   {
     words: "Hold [Shift] to fly faster",
-    isDone: (game) => (game.player.flying && game.player.boost > 0.5) || isFound(game, "volcano"),
-    about: (game) => [withSpot(game, "volcano")],
+    isDone: (game) => (isUp(game) && game.keys.has("ShiftLeft") && game.craft!.speed > 16) || isFound(game, "volcano"),
+    flies: true,
+  },
+  {
+    words: "Fly to another ore deposit and hold [C] to land",
+    isDone: (game) =>
+      (!!game.craft?.isLanded &&
+        atHome(game).some(({ position }) => position.distanceTo(game.craft!.position) < BESIDE)) ||
+      !atHome(game).length ||
+      isFound(game, "volcano"),
+    about: (game) => [atHome(game)],
+    flies: true,
+  },
+  {
+    words: "Place a drill on the ore deposit",
+    isDone: (game) => all(game, ...DRILLS).length > 2 || isFound(game, "volcano"),
+    about: (game) => [atHome(game)],
+    takes: "drill",
+  },
+  {
+    words: "Pipe its ore to a mixing chamber",
+    isDone: (game) => joined(game, all(game, ...DRILLS), all(game, "mixer")).length > 2 || isFound(game, "volcano"),
+    about: (game) => [
+      all(game, ...DRILLS).filter((drill) => !joined(game, [drill], all(game, "mixer")).length),
+      all(game, "mixer"),
+    ],
+    tool: "pipe",
+  },
+  {
+    words: `Press [E] at a storage chest and take ${ON_CINDER} dense ore`,
+    note: (game) =>
+      `${game.bag.counts.dense} of ${ON_CINDER}${all(game, ...DRILLS).length < MANY ? ", faster with more drills" : ""}`,
+    isDone: (game) => has(game, "dense", ON_CINDER) || isFound(game, "volcano"),
+    about: (game) => [all(game, "store")],
   },
   // Cinder
   {
     words: "Find the planet Cinder!",
     isDone: (game) => isFound(game, "volcano"),
     about: (game) => [withSpot(game, "volcano")],
+    flies: true,
   },
   {
     words: "Place a magma extractor on a volcano",
@@ -239,6 +292,7 @@ export const LINES: Line[] = [
     words: "Find the planet Tempest!",
     isDone: (game) => isFound(game, "bolt"),
     about: (game) => [withSpot(game, "bolt")],
+    flies: true,
   },
   {
     words: "Place an energy harvester next to a lightning bolt",
@@ -296,22 +350,28 @@ export const LINES: Line[] = [
   },
   // the sun
   {
-    words: "Save up for a solar station, and fly to the sun!",
-    isDone: (game) =>
-      all(game, "solar").length > 0 ||
-      (!entriesOf(shortOf(game.bag.counts, COSTS.solar)).length && game.camera.position.distanceTo(SUN_AT) < 420),
-    about: () => [[SUN]],
+    words: "Save up for a solar station",
+    isDone: (game) => all(game, "solar").length > 0 || !entriesOf(shortOf(game.bag.counts, COSTS.solar)).length,
     takes: "solar",
+  },
+  {
+    words: "Fly to the sun!",
+    follows: true,
+    isDone: (game) => all(game, "solar").length > 0 || game.camera.position.distanceTo(SUN_AT) < 420,
+    about: () => [[SUN]],
+    flies: true,
   },
   {
     words: "Place the solar station in orbit",
     isDone: (game) => all(game, "solar").length > 0,
     about: () => [[SUN]],
+    flies: true,
     takes: "solar",
   },
   {
     words: "Press [E] at the solar station and put in coils and dense ore",
     follows: true,
+    flies: true,
     isDone: (game) => all(game, "solar").some(isUsed),
     about: (game) => [all(game, "solar")],
     puts: ["coil", "dense"],
@@ -322,7 +382,7 @@ export const LINES: Line[] = [
     takes: "station",
   },
   {
-    words: "Press [E] at its ship and plan a trip to the sun",
+    words: "Press [E] at its cargo ship and plan a trip to the sun",
     isDone: (game) => forSun(game).length > 0 || game.world.sphere.isComplete,
     about: (game) => [game.buildings.fleet.ships],
     follows: true,
@@ -342,6 +402,7 @@ export const LINES: Line[] = [
   },
   {
     words: "Pull the lever!",
+    flies: true,
     isDone: ({ world }) => world.sphere.isShut,
     about: (game) => [all(game, "solar")],
   },

@@ -69,7 +69,7 @@ export class Inventory {
   /** `ports` are where it can go. */
   openShip(ship: Ship, ports: () => Port[]) {
     this.timetable = new Timetable(ship, ports);
-    this.start("Ship", ship, () => []);
+    this.start("Cargo ship", ship, () => []);
   }
   private start(name: string, tank: Tank, coming: () => Resource[]) {
     this.tank = tank;

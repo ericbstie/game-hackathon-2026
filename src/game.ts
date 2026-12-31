@@ -328,11 +328,10 @@ export class Game {
   }
   /** What a building that you look at is doing. */
   private describe(tank: Ship | Building | null) {
-    const { craft: ship } = this;
-    if (ship?.isIn && ship.isLanded) return "<b>Spaceship</b><kbd>Space</kbd> Take off, <kbd>E</kbd> Get out";
     if (this.canBoard) return "<b>Spaceship</b><kbd>E</kbd> Get in";
     if (tank) {
-      const [name, words] = tank instanceof Ship ? ["Ship", tank.words] : [tank.structure.name, tank.machine!.words!];
+      const [name, words] =
+        tank instanceof Ship ? ["Cargo ship", tank.words] : [tank.structure.name, tank.machine!.words!];
       return `<b>${name}</b><kbd>E</kbd> Open, ${words[0]!.toLowerCase()}${words.slice(1)}`;
     }
     if (this.builder.isBusy) return "";

@@ -23,7 +23,7 @@ const PLACE = vec(0.02, 0.2, 0.02);
 /** into how many the light from the tool is divided */
 const RAYS = 12;
 /** You look at the arrow a little from above, or it would be hard to see when it points straight ahead. */
-const TILT = new THREE.Quaternion().setFromAxisAngle(vec(1, 0, 0), 0.75);
+const TILT = new THREE.Quaternion().setFromAxisAngle(vec(1, 0, 0), 1);
 
 const PAINT = "assets/ui/";
 /** Something that art/ui.py painted in greys, in this colour. */
@@ -139,8 +139,13 @@ export class Pane {
     this.glow.uniforms.time!.value = this.time;
     this.glow.uniforms.strength!.value = 1.7;
     if (!way) return;
-    const turn = new THREE.Quaternion().setFromUnitVectors(vec(0, 0, -1), way.clone().normalize());
-    this.arrow.quaternion.slerp(turn.premultiply(TILT), ease(12, dt));
+    // its flat side stays towards you
+    const back = way.clone().normalize().applyQuaternion(TILT).negate();
+    const flat = vec(0, 0, 1).addScaledVector(back, -back.z);
+    if (flat.lengthSq() < 1e-4) flat.set(0, 1, 0);
+    flat.normalize();
+    const turn = new THREE.Matrix4().makeBasis(vec().crossVectors(flat, back), flat, back);
+    this.arrow.quaternion.slerp(new THREE.Quaternion().setFromRotationMatrix(turn), ease(12, dt));
   }
 
   /** Paints a stroke, and the words on it. */

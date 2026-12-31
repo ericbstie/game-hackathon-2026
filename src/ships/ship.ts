@@ -30,6 +30,8 @@ const WAITS = 105;
 const BEHIND = 18;
 /** so far from the dock it moves along with the station */
 const WITH = { all: 140, none: 300 };
+/** seconds without anything going in or out before it says so */
+const QUIET = 8;
 
 /** How fast it may go, `gone` metres after it left and `left` metres before it lands. */
 const limit = (gone: number, left: number) =>
@@ -167,8 +169,10 @@ export class Ship implements Tank, Load {
   get words() {
     const { flight, dock } = this;
     if (dock) {
-      if (this.out < 1) return `Unloading at ${dock.name}`;
-      return this.room ? `Loading at ${dock.name}` : `Full, at ${dock.name}`;
+      const isIdle = this.idle > QUIET;
+      if (this.out < 1) return `${isIdle ? "Needs a pipe out of the dock" : "Unloading"} at ${dock.name}`;
+      if (!this.room) return `Full, at ${dock.name}`;
+      return `${isIdle ? "Nothing to load" : "Loading"} at ${dock.name}`;
     }
     if (!flight) return "";
     const { to, isAside, speed, gone } = flight;

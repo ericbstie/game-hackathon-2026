@@ -1,14 +1,17 @@
 // Everything that the hologram above the builder tool says, in this order and one at a time. Each stays until it is done.
 // [B] is drawn as a key.
 import type * as THREE from "three";
+import { COSTS } from "../balance";
 import type { Building } from "../building/building";
 import type { Structure } from "../building/structures";
 import type { Game } from "../game";
+import { entriesOf, shortOf } from "../resources";
+import type { Ship } from "../ships/ship";
 import type { Planet, Spot } from "../world/planet";
 import { SUN_AT } from "../world/sun";
 
 /** Something in the world that a line can be about. */
-export type Thing = Building | Spot | Planet | THREE.Vector3;
+export type Thing = Building | Ship | Spot | Planet | THREE.Vector3;
 export interface Line {
   words: string;
   isDone(game: Game): boolean;
@@ -18,6 +21,8 @@ export interface Line {
   takes?: Structure["id"];
   /** which tool it needs */
   tool?: "pipe";
+  /** Goes back to the line before it when that isn't done any more. */
+  follows?: true;
 }
 
 const all = ({ buildings }: Game, ...ids: Structure["id"][]) =>
@@ -53,6 +58,7 @@ export const LINES: Line[] = [
   },
   {
     words: "Press [2] and connect them with a pipe",
+    follows: true,
     isDone: (game) => all(game, "mixer").some(isUsed),
     about: (game) => [all(game, ...DRILLS), all(game, "mixer")],
     tool: "pipe",
@@ -65,6 +71,7 @@ export const LINES: Line[] = [
   },
   {
     words: "Press [E] at the chest and take the dense ore",
+    follows: true,
     isDone: ({ inventory }) => inventory.taken > 0,
     about: (game) => [all(game, "store")],
   },
@@ -75,14 +82,14 @@ export const LINES: Line[] = [
     takes: "drill",
   },
   {
-    words: "Collect 85 dense ore for the next planet",
-    isDone: (game) => game.bag.counts.dense >= 85 || isFound(game, "volcano"),
+    words: "Collect 105 dense ore for the next planet",
+    isDone: (game) => game.bag.counts.dense >= 105 || isFound(game, "volcano"),
     about: (game) => [all(game, "store")],
   },
-  { words: "Hold [Space] to lift off", isDone: ({ player }) => player.did.fly },
+  { words: "Hold [Space] to lift off", isDone: (game) => game.player.did.fly || isFound(game, "volcano") },
   {
     words: "Press [W] to fly where you look",
-    isDone: ({ player }) => player.did.travel && player.air > 4,
+    isDone: (game) => (game.player.did.travel && game.player.air > 4) || isFound(game, "volcano"),
     about: (game) => [withSpot(game, "volcano")],
   },
   {
@@ -147,6 +154,7 @@ export const LINES: Line[] = [
   },
   {
     words: "Put its coil around the bolt",
+    follows: true,
     isDone: (game) => all(game, "harvester").some(({ rod }) => rod),
     about: (game) => [free(game, "bolt")],
   },
@@ -166,6 +174,7 @@ export const LINES: Line[] = [
   },
   {
     words: "Press [E] at the filter and put energy cubes in",
+    follows: true,
     isDone: (game) => all(game, "filter").some(isUsed),
     about: (game) => [all(game, "filter")],
   },
@@ -182,18 +191,22 @@ export const LINES: Line[] = [
   // the sun
   {
     words: "Save up for a solar station, and fly to the sun!",
-    isDone: (game) => all(game, "solar").length > 0 || game.camera.position.distanceTo(SUN_AT) < 420,
+    isDone: (game) =>
+      all(game, "solar").length > 0 ||
+      (!entriesOf(shortOf(game.bag.counts, COSTS.solar)).length && game.camera.position.distanceTo(SUN_AT) < 420),
     about: () => [[SUN_AT]],
     takes: "solar",
   },
   {
     words: "Place the solar station in orbit",
+    follows: true,
     isDone: (game) => all(game, "solar").length > 0,
     about: () => [[SUN_AT]],
     takes: "solar",
   },
   {
     words: "Press [E] at the solar station and put in coils and dense ore",
+    follows: true,
     isDone: (game) => all(game, "solar").some(isUsed),
     about: (game) => [all(game, "solar")],
   },
@@ -201,6 +214,13 @@ export const LINES: Line[] = [
     words: "Place a space station, its ship can bring the rest",
     isDone: (game) => all(game, "station").length > 0 || game.world.sphere.isComplete,
     takes: "station",
+  },
+  {
+    words: "Press [E] at the ship and give it a schedule",
+    isDone: (game) =>
+      game.buildings.fleet.ships.some(({ schedule }) => schedule.stops.length > 1) || game.world.sphere.isComplete,
+    about: (game) => [game.buildings.fleet.ships],
+    follows: true,
   },
   {
     words: "Finish the Dyson sphere",

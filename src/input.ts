@@ -136,7 +136,8 @@ export class Input {
     const { code } = event;
     if (code === "Escape") this.isEscaping = true;
     if (!game.isPlaying) return;
-    if (BROWSER_KEYS.includes(code)) event.preventDefault();
+    // Space presses a button there
+    if (BROWSER_KEYS.includes(code) && !(inventory.isOpen && code === "Space")) event.preventDefault();
     if (code === "Tab" && inventory.isOpen) return inventory.tab(event.shiftKey);
     if (this.isLoose && code !== "Escape") this.lock();
     if (event.repeat) return;
@@ -187,8 +188,9 @@ export class Input {
     }
   }
   private wheel(event: WheelEvent) {
+    if (this.game.inventory.isOpen) return;
     event.preventDefault();
-    if (!this.game.isPlaying || this.game.inventory.isOpen) return;
+    if (!this.game.isPlaying) return;
     this.scrolled += event.deltaY * (event.deltaMode ? 30 : 1);
     if (Math.abs(this.scrolled) < NOTCH) return;
     this.game.builder.scroll(Math.sign(this.scrolled));

@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import type { Hand } from "../building/hand";
 import type { Game } from "../game";
+import { CARRIER } from "../machines/carrier";
 import { vec } from "../math";
 import { play } from "../sound";
 import { Beacon, type Lit } from "./beacon";
@@ -22,9 +23,15 @@ const positionOf = (thing: Thing) =>
       ? thing.centre
       : "place" in thing
         ? thing.place.position
-        : thing.position;
+        : "schedule" in thing
+          ? thing.model.position
+          : thing.position;
 function litOf(thing: Thing): Lit | null {
   if (thing instanceof THREE.Vector3 || "centre" in thing) return null;
+  if ("schedule" in thing) {
+    const { position, quaternion } = thing.model;
+    return { position, turn: quaternion, wide: CARRIER * 1.1, model: thing.model };
+  }
   if (!("place" in thing)) return { position: thing.position, turn: thing.turn, wide: thing.scale * 1.35 };
   const { place, structure, model } = thing;
   if (structure.place === "orbit") return null;
@@ -50,6 +57,7 @@ export class Guide {
   update(dt: number, game: Game, isStill: boolean) {
     const { story, builder, inventory, camera } = game;
     const before = this.step;
+    while (this.line?.follows && !LINES[this.step - 1]!.isDone(game)) this.step--;
     while (this.line?.isDone(game)) this.step++;
     if (this.step > before && before) play("valid");
     // the next thing can take a while to come

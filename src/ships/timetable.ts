@@ -124,6 +124,6 @@ export class Timetable {
     // the button that you were on, or the one that took its place
     const buttons = [...this.element.querySelectorAll("button")];
     const same = (keys: string[]) => buttons.find(({ dataset }) => keys.every((key) => dataset[key] === was[key]));
-    (same(["do", "stop", "wait"]) ?? same(["stop"]) ?? buttons.at(-1))?.focus();
+    (same(["do", "stop", "wait", "pick"]) ?? same(["stop"]) ?? buttons.at(-1))?.focus();
   }
 }

@@ -28,7 +28,7 @@
   max-width: 330px;
   pointer-events: none;
   transition: 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
-  transition-property: right, bottom;
+  transition-property: right, bottom, transform;
 }
 .bag button {
   --paint: var(--night);
@@ -66,18 +66,17 @@
 .bag .short :is(b, i) {
   color: #ff8b7c;
 }
-/* a tank is open: your things come and stand beside it, and what fits in can be clicked */
+/* a tank is open: your things come and stand under it, and what fits in can be clicked */
 .looking .bag {
   pointer-events: auto;
+  width: max-content;
   max-width: calc(100vw - 40px);
-  right: max(20px, 2.6vh, 50vw - 740px);
-  bottom: max(14px, 2.4vh, 50vh - 346px);
+  right: 50vw;
+  transform: translateX(50%);
+  bottom: clamp(14px, 50vh - 400px, 120px);
 }
-/* where they would stand in front of it, there is room to scroll it up */
-@media (max-width: 1160px), (max-width: 1350px) and (max-height: 700px) {
-  .looking .inventory {
-    padding-bottom: 116px;
-  }
+.looking .inventory {
+  padding-bottom: 116px;
 }
 .looking .bag button:not([aria-disabled="true"]) {
   cursor: pointer;

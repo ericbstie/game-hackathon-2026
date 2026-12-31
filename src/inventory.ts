@@ -64,7 +64,6 @@ export class Inventory {
   /** `coming` says what is on its way to it. */
   open(name: string, tank: Tank, coming: () => Resource[]) {
     this.timetable = null;
-    this.isOnTime = false;
     this.start(name, tank, coming);
   }
   /** `ports` are where it can go. */
@@ -74,6 +73,7 @@ export class Inventory {
   }
   private start(name: string, tank: Tank, coming: () => Resource[]) {
     this.tank = tank;
+    this.isOnTime = false;
     this.coming = coming;
     tank.isOpen = true;
     this.board.classList.toggle("ship", !!this.timetable);
@@ -257,6 +257,9 @@ export class Inventory {
       tank instanceof SolarStation ? `${total} of the ${space} it still needs` : `${total} of ${space}`;
     if (this.isOnTime) return;
     element.querySelector("p")!.hidden = total > 0;
+    element
+      .querySelector<HTMLElement>(".layers")!
+      .style.setProperty("--kinds", String(Object.values(counts).filter((count) => count).length));
     for (const resource of this.resources) {
       const count = counts[resource];
       const layer = this.layerOf(resource)!;

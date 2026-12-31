@@ -334,7 +334,8 @@ export class Player {
     const rise = this.isClimbing ? 0 : held("Space") - (this.flying ? held("KeyC") : 0);
     const fast = !!held("ShiftLeft", "ShiftRight");
 
-    const planet = (this.near = this.world.nearest(this.position));
+    this.near = this.world.nearest(this.position);
+    const planet = this.isSeated ? this.near.open : this.near;
     const { up, velocity } = this;
     const at = vec().subVectors(this.position, planet.centre);
     up.copy(at).normalize();

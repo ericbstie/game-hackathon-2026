@@ -69,6 +69,7 @@
 /* a tank is open: your things come and stand beside it, and what fits in can be clicked */
 .looking .bag {
   pointer-events: auto;
+  max-width: calc(100vw - 40px);
   right: max(20px, 2.6vh, 50vw - 740px);
   bottom: max(14px, 2.4vh, 50vh - 346px);
 }

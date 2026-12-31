@@ -14,6 +14,7 @@ const CYLINDERS: { cap: XYZ; way: XYZ; exhaust: XYZ }[] = [
 const SPEEDS = {
   drill: { idle: 0, digs: 1.7, stroke: 2.8 },
   fastdrill: { idle: 0.5, digs: 3.2, stroke: 7.5 },
+  electricdrill: { idle: 0.5, digs: 6.4, stroke: 10 },
 };
 /** seconds after its last lump that it slows down */
 const PATIENCE = 3;

@@ -124,7 +124,13 @@ export class Fog {
   }
 
   /** Paints the plate; call it before the world is drawn. */
-  draw(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, time: number, sun: THREE.Vector3, glows: Glow[]) {
+  draw(
+    renderer: THREE.WebGLRenderer,
+    camera: THREE.PerspectiveCamera,
+    time: number,
+    sun: THREE.Vector3,
+    glows: Glow[],
+  ) {
     if (!this.thick) return;
     camera.updateMatrixWorld();
     const { x, y } = renderer.getDrawingBufferSize(fog.screen.value);
@@ -166,4 +172,3 @@ export class Fog {
     renderer.setRenderTarget(old);
   }
 }
-

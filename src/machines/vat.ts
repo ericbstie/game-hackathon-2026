@@ -16,7 +16,7 @@ import { FULL, TAKES } from "./machine";
 
 /** the most it takes of something that it can mix, so that there is always room for the other half */
 const HALF = MIXER_ROOM / 2;
-export const isIngredient = (resource: Resource) => RECIPES.some(({ from }) => from[resource]);
+const isIngredient = (resource: Resource) => RECIPES.some(({ from }) => from[resource]);
 
 export class Vat {
   readonly counts = noCounts();

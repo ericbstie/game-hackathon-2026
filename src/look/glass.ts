@@ -332,7 +332,7 @@ async function loadGlass(name: string, body: THREE.Vector3, uniforms: object) {
 }
 
 /** A lump to carry, for a picture of it. */
-export const loadLump = async (name: "ore" | "dense") => {
+export const loadLump = async (name: "ore" | "dense" | "cube" | "spool") => {
   const isOre = name === "ore";
   const { model, mesh } = await loadGlass(name, isOre ? CLEAR : new THREE.Vector3(2.6, 0.9, 0), {
     core: { value: isOre ? new THREE.Vector3() : new THREE.Vector3(0, 0.23, 0.8) },
@@ -342,7 +342,7 @@ export const loadLump = async (name: "ore" | "dense") => {
     film: { value: 0.3 },
     line: { value: isOre ? 0.9 : 2 },
   });
-  if (!isOre) {
+  if (name === "dense") {
     const corners = [...pointsOf(mesh.geometry).values()].flat();
     const furthest = (...way: [number, number, number]) =>
       corners.reduce((a, b) => (b.dot(new THREE.Vector3(...way)) > a.dot(new THREE.Vector3(...way)) ? b : a));

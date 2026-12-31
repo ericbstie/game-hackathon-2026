@@ -34,6 +34,8 @@ import { World } from "./world/world";
 
 /** how close by a tank opens, and how far off a building says what it is doing, in metres */
 const REACH = 8.5;
+/** the same for the solar station, which is large: from the edge of its ring it is this far to its middle */
+const REACH_SOLAR = 18;
 /** how far beside the grip of a lever you can look, in metres */
 const LEVER = 1.2;
 /** how high above a planet you still stand on it */
@@ -232,15 +234,22 @@ export class Game {
     return null;
   }
   private tankInReach() {
-    return this.nearestAimed(REACH, ({ machine, structure: { heights, scale, girth } }) =>
+    return this.nearestAimed(REACH_SOLAR, ({ machine, structure: { heights, scale, girth } }) =>
       isTank(machine)
-        ? { heights: [...heights, 1.45].map((height) => height * scale), wide: girth * scale * 1.2 }
+        ? {
+            reach: machine instanceof SolarStation ? REACH_SOLAR : REACH,
+            heights: [...heights, 1.45].map((height) => height * scale),
+            wide: girth * scale * 1.2,
+          }
         : null,
     );
   }
   /** What a building that you look at is doing. */
   private describe(tank: Building | null) {
-    if (tank) return `<b>${tank.structure.name}</b><kbd>E</kbd> Open, ${tank.machine!.words!.toLowerCase()}`;
+    if (tank) {
+      const words = tank.machine!.words!;
+      return `<b>${tank.structure.name}</b><kbd>E</kbd> Open, ${words[0]!.toLowerCase()}${words.slice(1)}`;
+    }
     if (this.builder.isBusy) return "";
     if (this.world.sun.isTooHotAt(this.player.position)) return "<b>Sun</b>Too hot to go any closer";
     const building = this.nearestAimed(60, ({ machine, structure: { heights, scale, girth }, place }) => {
@@ -251,8 +260,11 @@ export class Game {
     });
     return building ? `<b>${building.structure.name}</b>${building.machine!.words}` : "";
   }
-  /** The nearest building that you look at. `sizeOf` says where to look and how far beside it still counts, in metres. */
-  private nearestAimed(range: number, sizeOf: (building: Building) => { heights: number[]; wide: number } | null) {
+  /** The nearest building that you look at. `sizeOf` says where to look, how far beside it still counts and how close by you have to be, in metres. */
+  private nearestAimed(
+    range: number,
+    sizeOf: (building: Building) => { heights: number[]; wide: number; reach?: number } | null,
+  ) {
     let best: Building | null = null;
     let near = range;
     const to = vec();
@@ -262,7 +274,11 @@ export class Game {
       for (const height of size?.heights ?? []) {
         to.copy(position).addScaledVector(up, height).sub(this.camera.position);
         const far = to.length();
-        if (far >= near || to.angleTo(this.player.look) > Math.atan(size!.wide / far)) continue;
+        if (
+          far >= Math.min(near, size!.reach ?? Infinity) ||
+          to.angleTo(this.player.look) > Math.atan(size!.wide / far)
+        )
+          continue;
         near = far;
         best = building;
       }

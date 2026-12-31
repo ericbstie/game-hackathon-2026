@@ -26,8 +26,7 @@ export interface Machine {
   sieves?: { in: Sieve; out: Sieve };
 }
 /** One that keeps things, which you can open to see what is in it. */
-export interface Tank extends Machine, Source {
-  sieves: { in: Sieve; out: Sieve };
+export interface Tank extends Machine {
   counts: Counts;
   /** what is not in there yet, but on its way inside the machine */
   arriving?: Resource[];
@@ -42,7 +41,7 @@ export interface Tank extends Machine, Source {
   making?: Recipe;
   progress?: number;
 }
-export const isTank = (machine?: Machine): machine is Tank => !!machine?.sieves;
+export const isTank = (machine?: Machine): machine is Tank => !!machine && "counts" in machine;
 
 /** Where resources come from. */
 export interface Source {

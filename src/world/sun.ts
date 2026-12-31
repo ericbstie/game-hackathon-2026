@@ -100,7 +100,13 @@ export class Sun {
     this.halo.material.uniforms.glow!.value = glow;
     const way = vec().subVectors(SUN_AT, eye);
     const far = way.length();
-    this.group.visible = !isHidden(eye, vec().copy(SUN_AT).addScaledVector(way, -SUN_RADIUS / far), SUN_AT);
+    this.group.visible = !isHidden(
+      eye,
+      vec()
+        .copy(SUN_AT)
+        .addScaledVector(way, -SUN_RADIUS / far),
+      SUN_AT,
+    );
     // the light and its shadows stay around whoever is looking
     this.light.target.position.copy(eye);
     this.light.position.copy(eye).addScaledVector(way, 190 / far);

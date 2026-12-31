@@ -7,8 +7,9 @@ import { shines } from "../look/daylight";
 import { FOG, fog } from "../look/fog";
 import { asExtra } from "../look/paint";
 import { ease, smoothstep, vec } from "../math";
-import { LIGHTS, type Resource } from "../resources";
-import { FULL, type Machine, TAKES } from "./machine";
+import { LIGHTS, noCounts, type Resource } from "../resources";
+import { playAt } from "../sound";
+import { FULL, type Tank, TAKES } from "./machine";
 
 // the string of holes along the cutting edge of each blade, as modelled in art/models/filter.py
 const SLANT = Math.PI / 6;
@@ -85,9 +86,13 @@ function makePaint() {
   return { lamp, halo };
 }
 
-export class Filter implements Machine {
+export class Filter implements Tank {
   eaten = 0;
-  private tank = 0;
+  isOpen = false;
+  readonly counts = noCounts();
+  readonly space = ROOM;
+  /** how much of one of its cubes has burned, from 0 to 1 */
+  burned = 0;
   private level = 0;
   /** the colours of what came in, running up the blades: 0 at the bottom, 1 near the tips */
   private pulses: { up: number; colour: THREE.Color }[] = [];
@@ -111,24 +116,38 @@ export class Filter implements Machine {
     }
   }
 
+  roomFor(resource: Resource, coming: Resource[]) {
+    return resource === "cube" ? Math.max(0, ROOM - this.counts.cube - coming.length) : 0;
+  }
   wants(resource: Resource, coming: Resource[]) {
-    return resource === "cube" && this.tank + coming.length <= ROOM - 1 ? TAKES : FULL;
+    return this.roomFor(resource, coming) ? TAKES : FULL;
   }
   take(resource: Resource) {
-    this.tank = Math.min(ROOM, this.tank + 1);
+    if (this.roomFor(resource, [])) this.counts[resource]++;
     this.eaten++;
     this.pulses.push({ up: 0, colour: LIGHTS[resource] });
   }
+  handle(resource: Resource, by: number) {
+    this.counts[resource] += by;
+    playAt("gulp", this.model.getWorldPosition(vec()));
+    if (by < 0) return;
+    this.eaten += by;
+    this.pulses.push({ up: 0, colour: LIGHTS[resource] });
+  }
   get words() {
-    if (!this.tank) return this.eaten ? "Empty. It needs energy cubes" : "Needs energy cubes";
+    if (!this.counts.cube) return this.eaten ? "Empty. It needs energy cubes" : "Needs energy cubes";
     if (this.level > 0.93) return "Running at full strength";
     return `Running at ${Math.max(5, Math.round(this.level * 20) * 5)}%`;
   }
 
   update(dt: number, eye: THREE.Vector3) {
     this.time += dt;
-    this.tank = Math.max(0, this.tank - dt / FILTERING);
-    this.level += (Math.min(1, (this.tank / ROOM) * 1.06) - this.level) * ease(3, dt);
+    this.burned = this.counts.cube && this.burned + dt / FILTERING;
+    if (this.burned > 1) {
+      this.burned--;
+      this.counts.cube--;
+    }
+    this.level += (Math.min(1, ((this.counts.cube - this.burned) / ROOM) * 1.06) - this.level) * ease(3, dt);
     for (const pulse of this.pulses) pulse.up += dt / 1.25;
     if (this.pulses[0] && this.pulses[0].up > 1.25) this.breathe(1, this.pulses.shift()!.colour);
     this.breath += dt * this.level;

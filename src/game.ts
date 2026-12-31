@@ -237,7 +237,10 @@ export class Game {
   }
   /** What a building that you look at is doing. */
   private describe(tank: Building | null) {
-    if (tank) return `<b>${tank.structure.name}</b><kbd>E</kbd> Open, ${tank.machine!.words!.toLowerCase()}`;
+    if (tank) {
+      const words = tank.machine!.words!;
+      return `<b>${tank.structure.name}</b><kbd>E</kbd> Open, ${words[0]!.toLowerCase()}${words.slice(1)}`;
+    }
     if (this.builder.isBusy) return "";
     if (this.world.sun.isTooHotAt(this.player.position)) return "<b>Sun</b>Too hot to go any closer";
     const building = this.nearestAimed(60, ({ machine, structure: { heights, scale, girth }, place }) => {

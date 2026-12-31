@@ -5,7 +5,7 @@ import type { Dust } from "../effects";
 import { Engine } from "../machines/engine";
 import { Filter } from "../machines/filter";
 import { COIL_SCALE, Harvester, makeWire } from "../machines/harvester";
-import { isTank, type Machine, type Source } from "../machines/machine";
+import type { Machine, Source } from "../machines/machine";
 import { Mixer } from "../machines/mixer";
 import { SolarStation } from "../machines/solar";
 import { Station } from "../machines/station";
@@ -64,7 +64,7 @@ export class Buildings {
         const { machine, structure, place } = building;
         machine!.take(resource, input);
         if (structure.id !== "mixer") this.effects.heave(building);
-        playAt("gulp", place.position, isTank(machine) ? 0.4 : 1);
+        playAt("gulp", place.position, machine!.sieves ? 0.4 : 1);
       },
       (building) => this.effects.heave(building),
     );
@@ -208,7 +208,7 @@ export class Buildings {
 }
 
 function sourceOf(building: Building): Source | undefined {
-  if (isTank(building.machine)) return building.machine;
+  if (building.machine instanceof Mixer || building.machine instanceof Store) return building.machine;
   const { gives, every, isWired } = building.structure;
   const draw = () => {
     const { machine } = building;

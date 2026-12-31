@@ -14,7 +14,7 @@ export interface BoltFile {
 }
 
 /** Twigs that are thinner than this don't stop you. */
-const THIN = 0.12;
+const THIN = 0.06;
 /** how many pieces to look at together */
 const FEW = 12;
 
@@ -53,7 +53,7 @@ export class Lightning extends Mass {
         const way = b.clone().sub(a);
         return { from: a, way, long: way.lengthSq(), r };
       });
-      around.expandByScalar(1.8);
+      around.expandByScalar(0.8);
       box.union(around);
       const { center, radius } = around.getBoundingSphere(new THREE.Sphere());
       this.bunches.push({ middle: center, reach: radius, pieces: few });

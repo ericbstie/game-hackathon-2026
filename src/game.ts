@@ -34,7 +34,6 @@ import { music } from "./sound/music";
 import { Ship } from "./ships/ship";
 import { Story } from "./story";
 import { Orbit } from "./world/orbit";
-import { SUN_AT } from "./world/sun";
 import { World } from "./world/world";
 
 /** how close by a tank opens, and how far off a building says what it is doing, in metres */

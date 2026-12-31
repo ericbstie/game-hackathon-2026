@@ -31,7 +31,7 @@ const REST = 1.6;
 const STROKES = [1.24, 0.96, 0.72];
 /** how far it is with one charge when each stroke comes, from 0 to 1 */
 const WHEN = [0.6, 0.74, 0.88];
-const SMALL = 0.09;
+const SMALL = 0.12;
 const LARGE = 0.2;
 const ARCS = 12;
 
@@ -54,17 +54,21 @@ const wired = () => {
       transparent: true,
       depthWrite: false,
       side,
+      defines: { IS_FAR: side === THREE.BackSide ? 1 : 0 },
       uniforms,
       vertexShader: `varying vec3 n,v,p; varying float day; ${DAYLIGHT} void main(){ day=dayAt(modelViewMatrix[3].xyz); p=position; vec4 q=modelViewMatrix*vec4(position,1.); v=-q.xyz; n=normalMatrix*normal; gl_Position=projectionMatrix*q; }`,
       // thick panes with a net of wire inside
       fragmentShader: `uniform float heat, time, press; varying vec3 n,v,p; varying float day; ${NOISE} ${LEMON} ${DAYLIGHT} ${FOG}
         void main(){ float f=1.-abs(dot(normalize(n),normalize(v))), a=atan(p.x,p.z)*${GLASS.r.toFixed(2)}, rough=n3(p*vec3(6.,2.,6.));
           vec2 g=vec2(a+p.y,a-p.y)/.155+.05*(rough-.5), k=abs(fract(g)-.5), w=fwidth(g); float far=smoothstep(.55,.2,max(w.x,w.y)), net=1.-min(smoothstep(.035,.035+w.x*1.2,.5-k.x),smoothstep(.035,.035+w.y*1.2,.5-k.y));
-          float streak=smoothstep(.62,.66,n3(vec3(a*3.4+p.y*1.1,p.y*.35,2.)))*.5, rim=smoothstep(.55,.92,f+.06*(rough-.5));
-          vec3 c=mix(vec3(.42,.66,.76),vec3(.93,.98,1.),clamp(rim*.7+streak,0.,1.)); float alpha=.07+.50*rim+.20*streak; c=gloomy(dim(c,vec3(0.),day),vec3(0.),.3,-v);
-          // wire is dark against the light, and light where it catches it
-          c=mix(c,mix(vec3(.10,.13,.24),vec3(.95,.78,.36),clamp(heat*.9*smoothstep(.0,.6,1.-abs(p.y-.66)),0.,1.)),net*far*.8); alpha=mix(alpha,.62,net*far);
-          float warm=heat*(.10+.55*rim+.18*streak)*smoothstep(press+.35,press-.1,p.y); gl_FragColor=vec4(c*alpha+lemon(.30+.4*rim)*warm,min(1.,alpha+warm*.5))*clearTo(-v);
+          float streak=smoothstep(.62,.66,n3(vec3(a*3.4+p.y*1.1,p.y*.35,2.)))*.5, rim=smoothstep(.62,.95,f+.06*(rough-.5));
+          // the light of what is inside, which falls on the panes and the wire
+          float near=heat*smoothstep(press+.25,press-.15,p.y)*exp(-1.6*abs(p.y-.62)); vec4 all;
+          bool isFar=IS_FAR==1; if(!isFar){ vec3 c=mix(vec3(.30,.46,.62),vec3(.86,.94,1.),streak); float alpha=.03+.34*rim+.16*streak;
+            all=vec4(gloomy(dim(c,vec3(0.),day),vec3(0.),.3,-v)*alpha+lemon(.24+.3*rim)*near*(.05+.35*rim+.12*streak),alpha); }
+          // the far side is dark, or you wouldn't see the lightning in front of it
+          else all=vec4(vec3(.010,.006,.024)*.72+lemon(.16+.3*rough)*near*.16,.72);
+          vec3 wire=mix(vec3(.10,.12,.22),vec3(1.,.72,.22),clamp(near*1.1,0.,1.)); all=mix(all,vec4(dim(wire,wire*near,day),1.)*.60,net*far*(isFar?.45:.75)); gl_FragColor=all*clearTo(-v);
           #include <colorspace_fragment>
         }`,
       blending: THREE.CustomBlending,
@@ -152,7 +156,7 @@ export class Harvester implements Machine {
   private readonly press;
   private readonly glass = wired();
   private readonly needle;
-  private readonly arcs = new Arcs(ARCS, 0.05);
+  private readonly arcs = new Arcs(ARCS, 0.06);
   private readonly left = Array.from({ length: ARCS }, () => 0);
   private readonly ball = new Ball();
   /** how fast the press goes, and the height that it is on its way to */

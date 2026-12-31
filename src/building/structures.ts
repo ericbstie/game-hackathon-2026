@@ -77,6 +77,8 @@ export interface Structure {
   hitboxes?: Hitbox[];
   /** only for what doesn't fit just one spot: how much level ground it needs, and how close by it can be put down, in metres */
   wide: number;
+  /** how far below its place it still has a base, in metres, when that is a lot: it stands on ground that is less level */
+  foot?: number;
   near: number;
   /** seconds after building it that nothing is in the way of looking at it */
   fresh: number;
@@ -377,6 +379,7 @@ export const STRUCTURES = [
     scale: 4,
     front: 0,
     wide: 7.6,
+    foot: 1.4,
     near: 17,
     fresh: 7,
     heights: [0.2, 0.8, 1.4],

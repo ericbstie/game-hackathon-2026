@@ -33,11 +33,11 @@ export interface Line {
 const all = ({ buildings }: Game, ...ids: Structure["id"][]) =>
   buildings.all.filter(({ structure }) => ids.includes(structure.id));
 const DRILLS = ["drill", "fastdrill", "electricdrill"] as const;
-/** Whether pipes lead from one of the first to one of the second. */
-const isJoined = (game: Game, from: readonly Structure["id"][], to: Structure["id"]) =>
-  all(game, ...from).some((building) =>
-    [...(game.buildings.pipes.network.hubs.get(building)?.goals.keys() ?? [])].some(
-      (goal) => goal.building?.structure.id === to,
+/** Those of them that pipes lead from to one of these, or to anything. */
+const joined = ({ buildings }: Game, from: Building[], to?: Structure["id"]) =>
+  from.filter((building) =>
+    [...(buildings.pipes.network.hubs.get(building)?.goals.keys() ?? [])].some(
+      (goal) => goal.building && (!to || goal.building.structure.id === to),
     ),
   );
 const isUsed = ({ machine }: Building) => !!machine?.eaten;
@@ -62,13 +62,40 @@ const forSun = (game: Game) =>
   );
 
 /** Whether the first drill is joined to the first mixing chamber, or that got something in another way. */
-const isMixing = (game: Game) => isJoined(game, DRILLS, "mixer") || all(game, "mixer").some(isUsed);
+const isMixing = (game: Game) =>
+  joined(game, all(game, ...DRILLS), "mixer").length > 0 || all(game, "mixer").some(isUsed);
 const priceOf = (...ids: Structure["id"][]) => ids.reduce((sum, id) => sum + (COSTS[id].dense ?? 0), 0);
 /** and some for the first coils */
 const ON_CINDER = priceOf("extractor", "drill", "mixer") + 20;
 /** two harvesters, a mixing chamber and a universe filter, and some for the first energy cubes */
 const ON_TEMPEST = { dense: 200, coil: 40 };
 const has = ({ bag }: Game, resource: Resource, count: number) => bag.counts[resource] >= count;
+
+/** The three lines for a pipe: take it out, click on what it comes from, and click on where it goes. */
+const pipe = (
+  [take, start, end]: [string, string, string],
+  from: (game: Game) => Building[],
+  to: (game: Game) => Building[],
+  isDone: Line["isDone"],
+): Line[] => [
+  {
+    words: take,
+    follows: true,
+    isDone: (game) => game.builder.tool === "pipe" || isDone(game),
+    about: (game) => [from(game)],
+    tool: "pipe",
+  },
+  {
+    words: start,
+    follows: true,
+    isDone: (game) => {
+      const { isLaying, from: first } = game.builder.pipeTool;
+      return (isLaying && (!first || from(game).includes(first))) || isDone(game);
+    },
+    about: (game) => [from(game)],
+  },
+  { words: end, follows: true, isDone, about: (game) => [to(game)] },
+];
 
 export const LINES: Line[] = [
   // Prism
@@ -88,41 +115,24 @@ export const LINES: Line[] = [
     about: (game) => [all(game, ...DRILLS)],
     takes: "mixer",
   },
-  {
-    words: "Press [2] to take out the pipe",
-    follows: true,
-    isDone: (game) => game.builder.tool === "pipe" || isMixing(game),
-    about: (game) => [all(game, ...DRILLS)],
-    tool: "pipe",
-  },
-  {
-    words: "Click on the drill",
-    follows: true,
-    isDone: (game) => {
-      const { isLaying, from } = game.builder.pipeTool;
-      return (isLaying && from?.structure.id !== "mixer") || isMixing(game);
-    },
-    about: (game) => [all(game, ...DRILLS)],
-  },
-  {
-    words: "Now click on the mixing chamber",
-    follows: true,
-    isDone: isMixing,
-    about: (game) => [all(game, "mixer")],
-  },
+  ...pipe(
+    ["Press [2] to take out the pipe", "Click on the drill", "Now click on the mixing chamber"],
+    (game) => all(game, ...DRILLS),
+    (game) => all(game, "mixer"),
+    isMixing,
+  ),
   {
     words: "Place a storage chest close by",
     isDone: (game) => all(game, "store").length > 0,
     about: (game) => [all(game, "mixer")],
     takes: "store",
   },
-  {
-    words: "Pipe the dense ore from the mixing chamber into it",
-    follows: true,
-    isDone: (game) => isJoined(game, ["mixer"], "store"),
-    about: (game) => [all(game, "mixer"), all(game, "store")],
-    tool: "pipe",
-  },
+  ...pipe(
+    ["Press [2] to pipe the dense ore into it", "Click on the mixing chamber", "Now click on the chest"],
+    (game) => all(game, "mixer"),
+    (game) => all(game, "store"),
+    (game) => joined(game, all(game, "mixer"), "store").length > 0,
+  ),
   {
     words: "Press [E] at the chest and take the dense ore",
     follows: true,
@@ -135,6 +145,12 @@ export const LINES: Line[] = [
     about: (game) => [free(game, "outcrop")],
     takes: "drill",
   },
+  ...pipe(
+    ["Press [2] to pipe its ore to a mixing chamber", "Click on the new drill", "Now click on a mixing chamber"],
+    (game) => all(game, ...DRILLS).filter((drill) => !joined(game, [drill]).length),
+    (game) => all(game, "mixer"),
+    (game) => joined(game, all(game, ...DRILLS)).length > 1 || isFound(game, "volcano"),
+  ),
   {
     words: `Press [E] at a storage chest and take ${ON_CINDER} dense ore`,
     needs: { dense: ON_CINDER },
@@ -176,11 +192,22 @@ export const LINES: Line[] = [
     about: (game) => [near(game, "volcano", ...DRILLS), all(game, "extractor")],
     takes: "mixer",
   },
+  ...pipe(
+    ["Press [2] to pipe the ore into it", "Click on the drill", "Now click on the mixing chamber"],
+    (game) => near(game, "volcano", ...DRILLS),
+    (game) => near(game, "volcano", "mixer"),
+    (game) => joined(game, near(game, "volcano", ...DRILLS), "mixer").length > 0 || game.story.met.has("obsidian"),
+  ),
+  ...pipe(
+    ["Press [2] to pipe the magma into it", "Click on the magma extractor", "Now click on the mixing chamber"],
+    (game) => all(game, "extractor"),
+    (game) => near(game, "volcano", "mixer"),
+    (game) => joined(game, all(game, "extractor"), "mixer").length > 0 || game.story.met.has("obsidian"),
+  ),
   {
-    words: "Pipe both the ore and the magma into it",
-    follows: true,
-    isDone: ({ story }) => story.met.has("obsidian"),
-    about: (game) => [near(game, "volcano", "mixer"), near(game, "volcano", ...DRILLS), all(game, "extractor")],
+    words: "Press [E] at the mixing chamber and take the obsidian",
+    isDone: (game) => has(game, "obsidian", 1) || game.story.met.has("coil"),
+    about: (game) => [near(game, "volcano", "mixer")],
   },
   {
     words: "Press [E] at a mixing chamber and put in dense ore and obsidian",
@@ -223,13 +250,12 @@ export const LINES: Line[] = [
     about: (game) => [all(game, "harvester")],
     takes: "mixer",
   },
-  {
-    words: "Pipe the charge from the harvester into it",
-    follows: true,
-    isDone: (game) => isJoined(game, ["harvester"], "mixer") || game.story.met.has("cube"),
-    about: (game) => [all(game, "harvester"), near(game, "bolt", "mixer")],
-    tool: "pipe",
-  },
+  ...pipe(
+    ["Press [2] to pipe the charge into it", "Click on the harvester", "Now click on the mixing chamber"],
+    (game) => all(game, "harvester"),
+    (game) => near(game, "bolt", "mixer"),
+    (game) => joined(game, all(game, "harvester"), "mixer").length > 0 || game.story.met.has("cube"),
+  ),
   {
     words: "Press [E] at it and put in dense ore",
     follows: true,

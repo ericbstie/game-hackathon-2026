@@ -140,7 +140,7 @@ export class Station implements Machine, Source {
   get words() {
     const { ship, isHolding } = this.dock;
     if (!ship) return "No ship at the dock";
-    if (!isHolding) return "A ship is coming in";
+    if (!isHolding) return `A ship is ${ship.isLeaving(this.dock) ? "leaving" : "coming in"}`;
     if (ship.out < 1)
       return this.brought.length < QUEUE ? "Unloading the ship" : "Connect a pipe to take out what the ship brought";
     if (!ship.room) return "The ship is full";

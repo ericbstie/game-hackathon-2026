@@ -194,6 +194,9 @@ export class Ship implements Tank, Load {
     if (to) return { to: to as Dock, isAside: false };
     return { to: this.home, isAside: this.isBusy(this.home, this) };
   }
+  isLeaving(dock: Dock) {
+    return this.flight ? this.flight.from?.dock === dock : this.goal.to !== dock;
+  }
   /** The place where it lies, or that it goes to, is gone. */
   lose(dock: Dock) {
     this.schedule.forget(dock);

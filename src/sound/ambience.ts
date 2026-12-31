@@ -92,7 +92,8 @@ export function updateAmbience(dt: number, player: Player, sphere: DysonSphere, 
   const air = AIRS[planet.file.label];
   for (const { bed } of Object.values(AIRS)) setAround(bed, bed === air?.bed ? near : 0, { seconds: 0.8 });
   setAround("fog", (1 - near) * end.fog, { seconds: 0.8 });
-  setAround("overdrive", end.drive, { rate: 0.45 + 0.7 * end.drive, seconds: 0.3 });
+  // loud enough to come through the song, and nearly gone when they slow down after it
+  setAround("overdrive", 2 * end.drive ** 2, { rate: 0.45 + 0.7 * end.drive, seconds: 0.3 });
   setAround("jet", isPlaying ? thrust * (0.5 + 0.5 * boost) : 0, {
     rate: 0.8 + 0.35 * boost + 0.3 * smoothstep(speed, 5, 120),
   });

@@ -3,7 +3,7 @@ import type * as THREE from "three";
 import { START } from "./balance";
 import { entriesOf, noCounts, type Resource, shortOf, type Some } from "./resources";
 
-/** Where something comes from or goes to: a place in the world, something on the screen, or nowhere when it is teleported. */
+/** Where something comes from or goes to: a place in the world, something on the screen, or nowhere. */
 export type Where = THREE.Vector3 | DOMRect | null;
 
 export class Bag {

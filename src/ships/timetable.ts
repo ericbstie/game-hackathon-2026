@@ -69,8 +69,8 @@ export class Timetable {
 
   press({ dataset }: HTMLElement) {
     const { schedule } = this.ship;
-    const stop = schedule.stops[Number(dataset.stop)]!;
-    const wait = stop?.waits[Number(dataset.wait)]!;
+    const stop = schedule.stops[Number(dataset.stop)] as Stop;
+    const wait = stop?.waits[Number(dataset.wait)] as Wait;
     const { pick } = dataset;
     const { asking } = this;
     this.asking = null;

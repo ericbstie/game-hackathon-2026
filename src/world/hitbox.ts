@@ -37,6 +37,7 @@ type Shape = (point: THREE.Vector3) => { far: number; out: THREE.Vector3 };
 /** The hitboxes of something that moves through space. */
 export class Hull implements Obstacle {
   private readonly shapes: Shape[] = [];
+  private parked: Shape[] = [];
 
   constructor(
     private readonly frame: Frame,
@@ -47,16 +48,20 @@ export class Hull implements Obstacle {
   }
   /** `part` is for what turns on its own: where that is on the whole. */
   add(hitboxes: Hitbox[], part?: Frame) {
-    for (const hitbox of hitboxes) {
-      const shape = "half" in hitbox ? fromBox(hitbox) : fromTube(hitbox);
+    for (const shape of hitboxes.map(shapeOf)) {
       this.shapes.push(part ? within(part, shape) : shape);
     }
+  }
+
+  /** What lies against it for now, in place of what was there. */
+  park(hitboxes: Hitbox[]) {
+    this.parked = hitboxes.map(shapeOf);
   }
 
   private nearest(point: THREE.Vector3) {
     const local = into(this.frame, point).divideScalar(this.scale);
     let best = { far: Infinity, out: vec() };
-    for (const shape of this.shapes) {
+    for (const shape of [...this.shapes, ...this.parked]) {
       const found = shape(local);
       if (found.far < best.far) best = found;
     }
@@ -73,6 +78,7 @@ export class Hull implements Obstacle {
   }
 }
 
+const shapeOf = (hitbox: Hitbox) => ("half" in hitbox ? fromBox(hitbox) : fromTube(hitbox));
 const into = ({ position, turn }: Frame, point: THREE.Vector3) =>
   vec().subVectors(point, position).applyQuaternion(turn.clone().invert());
 const within =

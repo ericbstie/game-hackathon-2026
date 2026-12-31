@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { TAU, vec, type XYZ } from "../math";
 import { SUN } from "../world/sun";
 import { daylight, DAYLIGHT } from "./daylight";
+import { FOG, fog } from "./fog";
 import { lookThrough, seen } from "./glass";
 import { JAG, LEMON } from "./lemon";
 import { asExtra, inkMaterial, NOISE } from "./paint";
@@ -39,14 +40,14 @@ export function updateBolts(now: number) {
 
 const VERTEX = /* glsl */ `
 attribute vec3 from, to, across; attribute vec4 edges, run;
-varying vec3 at, eye, vFrom, vTo, vAcross, out_; varying vec4 vEdges, vRun; varying float day; ${DAYLIGHT}
-void main(){ at=position; out_=normal; vFrom=from; vTo=to; vAcross=across; vEdges=edges; vRun=run; day=dayAt(modelViewMatrix[3].xyz);
+varying vec3 at, eye, vFrom, vTo, vAcross, out_, seenAt; varying vec4 vEdges, vRun; varying float day; ${DAYLIGHT}
+void main(){ at=position; seenAt=(modelViewMatrix*vec4(position,1.)).xyz; out_=normal; vFrom=from; vTo=to; vAcross=across; vEdges=edges; vRun=run; day=dayAt(modelViewMatrix[3].xyz);
   eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz; gl_Position=projectionMatrix*(modelViewMatrix*vec4(position,1.)); }`;
 
 const FRAGMENT = /* glsl */ `
 uniform float time, reach, own; uniform vec2 pulls[${PULLS}]; uniform vec3 sun; uniform mat4 modelMatrix, modelViewMatrix, projectionMatrix; uniform sampler2D behind;
-varying vec3 at, eye, vFrom, vTo, vAcross, out_; varying vec4 vEdges, vRun; varying float day;
-${NOISE} ${LEMON} ${JAG} ${PATH} ${DAYLIGHT}
+varying vec3 at, eye, vFrom, vTo, vAcross, out_, seenAt; varying vec4 vEdges, vRun; varying float day;
+${NOISE} ${LEMON} ${JAG} ${PATH} ${DAYLIGHT} ${FOG}
 float dice(float a, float b){ return h33(vec3(a,b,own)).x*.5+.5; }
 
 // how much charge there is this far along the bolt, for the one of this number
@@ -113,7 +114,7 @@ void main(){
   c+=lemon(.18+.62*full)*full*.80;
   // so thin, or so far away, that there is nothing to see inside
   float twig=max(smoothstep(.13,.05,r),smoothstep(16.,75.,length(at-eye))*.85); c=mix(c,lemon(.42+.35*glow+.3*(light-.5))*(.78+.45*glow),twig*.85);
-  c=mix(c,vec3(1.3,1.26,.98),min(core,1.)); gl_FragColor=vec4(c,1.);
+  c=mix(c,vec3(1.3,1.26,.98),min(core,1.)); gl_FragColor=vec4(fogged(c,c*.8,.3,seenAt),1.);
   #include <colorspace_fragment>
 }`;
 
@@ -230,6 +231,7 @@ export function makeBolt(pieces: Piece[]): Bolt {
     fragmentShader: FRAGMENT,
     uniforms: {
       ...daylight,
+      ...fog,
       time,
       reach: { value: long },
       own: { value: long + pieces.length },

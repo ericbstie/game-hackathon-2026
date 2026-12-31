@@ -69,6 +69,11 @@ dir = "art"
 tools = { "pypi:uv" = "0.14.0" }
 run = "uv run sky.py"
 
+[tasks.art-sound]
+description = "Make every sound but the songs, which needs ffmpeg"
+depends = ["install"]
+run = "bun art/sounds.ts"
+
 [tasks.art-ui]
 description = "Paint what the menus and the rest of the interface are made of"
 dir = "art"

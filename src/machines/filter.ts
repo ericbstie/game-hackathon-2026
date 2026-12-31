@@ -3,10 +3,12 @@
 import * as THREE from "three";
 import { FILTERING } from "../balance";
 import type { Dust } from "../effects";
+import { shines } from "../look/daylight";
+import { FOG, fog } from "../look/fog";
 import { asExtra } from "../look/paint";
 import { ease, smoothstep, vec } from "../math";
 import { LIGHTS, noCounts, type Resource } from "../resources";
-import { playAt } from "../sound";
+import { hum, playAt } from "../sound";
 import { FULL, type Tank, TAKES } from "./machine";
 
 // the string of holes along the cutting edge of each blade, as modelled in art/models/filter.py
@@ -65,20 +67,24 @@ function lampStrokes() {
   return texture;
 }
 let paint: { lamp: THREE.Material; halo: THREE.Material } | undefined;
-const makePaint = () => ({
-  lamp: new THREE.MeshBasicMaterial({ map: lampStrokes(), side: THREE.DoubleSide }),
-  halo: new THREE.ShaderMaterial({
+function makePaint() {
+  const lamp = new THREE.MeshBasicMaterial({ map: lampStrokes(), side: THREE.DoubleSide });
+  lamp.onBeforeCompile = shines;
+  lamp.customProgramCacheKey = () => "lamp";
+  const halo = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
+    uniforms: fog,
     vertexShader:
-      "varying vec2 u; varying vec3 c; void main(){ u=uv*2.-1.; c=instanceColor; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }",
-    fragmentShader: `varying vec2 u; varying vec3 c; void main(){ float d=1.-smoothstep(.2,1.,length(u)); gl_FragColor=vec4(c,d*d*.55);
+      "varying vec2 u; varying vec3 c, seenAt; void main(){ u=uv*2.-1.; c=instanceColor; seenAt=(modelViewMatrix*instanceMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*vec4(seenAt,1.); }",
+    fragmentShader: `varying vec2 u; varying vec3 c, seenAt; ${FOG} void main(){ float d=1.-smoothstep(.2,1.,length(u)); gl_FragColor=vec4(c,d*d*.55*(thick>0.?sqrt(through(seenAt,fogHere())):1.));
       #include <colorspace_fragment>
     }`,
-  }),
-});
+  });
+  return { lamp, halo };
+}
 
 export class Filter implements Tank {
   eaten = 0;
@@ -145,6 +151,7 @@ export class Filter implements Tank {
     for (const pulse of this.pulses) pulse.up += dt / 1.25;
     if (this.pulses[0] && this.pulses[0].up > 1.25) this.breathe(1, this.pulses.shift()!.colour);
     this.breath += dt * this.level;
+    hum("filter", this.model.position, this.level, 60);
     if (this.breath > 0.9) {
       this.breath = 0;
       this.breathe(0.6);

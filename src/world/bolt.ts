@@ -29,7 +29,7 @@ export class Lightning extends Mass {
   readonly position: THREE.Vector3;
   readonly turn: THREE.Quaternion;
   readonly reach: number;
-  protected readonly middle: THREE.Vector3;
+  readonly middle: THREE.Vector3;
   protected readonly spread: number;
   private readonly bunches: Few[] = [];
 

@@ -1,4 +1,4 @@
-// What you see when you open a mixing chamber, a storage tank, a universe filter or a ship: its layers, how much there is of
+// What you see when you open a mixing chamber, a storage chest, a universe filter or a ship: its layers, how much there is of
 // everything, and what may come in and go out. A click on a layer takes it with you, and a click on something in your bag puts it
 // in. A ship has its schedule on a second tab.
 import { HEXAGON } from "./balance";
@@ -150,7 +150,7 @@ export class Inventory {
         `<button type="button" data-layer="${resource}" style="--stuff:${CSS[resource]}">${pictureOf(resource)}<span>${nameOf(resource)}</span><b></b></button>`,
     );
     // with two there is nothing to choose
-    const [into, out] = (kinds.length > 2 && tank.sieves ? WAYS : []).map(
+    const [into, out] = WAYS.filter(({ way }) => kinds.length > 2 && tank.sieves?.[way]).map(
       ({ way, title }) =>
         `<div class="sieve ${way}" role="group" aria-label="${title}"><h2>${title}</h2><button type="button" data-way="${way}">Anything</button>${kinds.map((resource) => `<button type="button" data-way="${way}" data-pass="${resource}" style="--stuff:${SHINE[resource]}">${pictureOf(resource)}<span>${nameOf(resource)}</span></button>`).join("")}</div>`,
     );
@@ -160,7 +160,7 @@ export class Inventory {
       ? `<div role="tablist">${tab("Storage", !this.isOnTime)}${tab("Schedule", this.isOnTime)}</div>`
       : "";
     const pipes =
-      this.timetable || tank instanceof SolarStation ? "" : tank instanceof Filter ? "<i></i>" : "<i></i><i></i>";
+      this.timetable || tank instanceof SolarStation ? "" : tank instanceof Mixer ? "<i></i><i></i>" : "<i></i>";
     return `<header><b>${name}</b>${tabs}<span></span></header>
       <section>${into ?? ""}<div class="tank">${pipes}<div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div></div>${out ?? ""}</section>
       <footer>${this.buildFoot(tank)}<button type="button" data-close><kbd>Esc</kbd> Close</button></footer>`;
@@ -202,7 +202,7 @@ export class Inventory {
       return this.update();
     }
     if (way) {
-      const sieve = tank.sieves![way as "in" | "out"];
+      const sieve = tank.sieves![way as "in" | "out"]!;
       if (!pass) sieve.clear();
       else if (!sieve.delete(pass as Resource)) sieve.add(pass as Resource);
       // everything chosen is the same as nothing chosen
@@ -222,7 +222,7 @@ export class Inventory {
   private showSieves({ sieves }: Tank) {
     for (const button of this.element.querySelectorAll<HTMLElement>("[data-way]")) {
       const { way, pass } = button.dataset;
-      const sieve = sieves![way as "in" | "out"];
+      const sieve = sieves![way as "in" | "out"]!;
       button.ariaPressed = String(pass ? sieve.has(pass as Resource) : !sieve.size);
     }
   }

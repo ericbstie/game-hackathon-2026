@@ -55,13 +55,13 @@ export const LINES: Line[] = [
     tool: "pipe",
   },
   {
-    words: "Pipe the dense ore into a storage tank",
+    words: "Pipe the dense ore into a storage chest",
     isDone: (game) => all(game, "store").some(isUsed),
     about: (game) => [all(game, "store").length ? all(game, "store") : all(game, "mixer")],
     takes: "store",
   },
   {
-    words: "Press [E] at the tank and take the dense ore",
+    words: "Press [E] at the chest and take the dense ore",
     isDone: ({ inventory }) => inventory.taken > 0,
     about: (game) => [all(game, "store")],
   },

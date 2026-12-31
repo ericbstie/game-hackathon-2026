@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { Bag } from "../bag";
 import { FITS, FITS_SUN, hologram, markForRemoval, REFUSED, toHologram } from "../look/hologram";
 import { isTank } from "../machines/machine";
+import { Station } from "../machines/station";
 import { clamp, ease, TAU, vec, Y } from "../math";
 import type { Change } from "../overlay";
 import { priceOf } from "../pictures";
@@ -58,6 +59,7 @@ function refundOf({ structure: { cost }, machine }: Building): Some {
     for (const [resource, count] of entriesOf(machine.counts)) some[resource] += count;
     for (const resource of machine.arriving ?? []) some[resource]++;
   }
+  if (machine instanceof Station) for (const resource of machine.inside) some[resource]++;
   return Object.fromEntries(entriesOf(some));
 }
 

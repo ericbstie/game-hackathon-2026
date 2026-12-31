@@ -36,10 +36,10 @@ test("makes only what may leave", () => {
 });
 
 test("has room for so much of each half, less what is on its way", () => {
-  const vat = fill({ ore: 9, obsidian: 20 });
+  const vat = fill({ ore: 9, coil: MIXER_ROOM / 2 });
   expect(vat.roomFor("ore", [])).toBe(MIXER_ROOM / 2 - 9);
-  expect(vat.roomFor("magma", [])).toBe(MIXER_ROOM - 29);
-  expect(vat.roomFor("magma", ["ore", "magma"])).toBe(MIXER_ROOM - 31);
+  expect(vat.roomFor("magma", [])).toBe(MIXER_ROOM / 2 - 9);
+  expect(vat.roomFor("magma", ["ore", "magma"])).toBe(MIXER_ROOM / 2 - 11);
   expect(fill({ dense: MIXER_ROOM + 1 }).roomFor("ore", [])).toBe(0);
 });
 

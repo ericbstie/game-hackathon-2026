@@ -27,7 +27,8 @@ const WAITS: Partial<Record<Id, (now: Now) => boolean>> = {
   station: ({ ground }) => has(ground, "bolt"),
   harvester: ({ ground }) => has(ground, "bolt"),
   filter: ({ met }) => met.has("cube"),
-  solar: (now) => runs(now, "filter"),
+  electricdrill: (now) => runs(now, "filter"),
+  solar: ({ buildings: { all } }) => all.some(({ structure }) => structure.id === "electricdrill"),
 };
 /** Where the game takes you: the planet with this on it, once you can do something there. */
 const JOURNEY: [found: SpotKind, isReady: (now: Now) => boolean][] = [

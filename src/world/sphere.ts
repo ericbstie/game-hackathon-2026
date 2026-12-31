@@ -70,6 +70,8 @@ const NEAR_SIDE = 0.85;
 export class DysonSphere implements Obstacle {
   /** where the light of the projector comes from, while there is one */
   private lens: THREE.Vector3 | null = null;
+  /** takes what the next hexagon is made of, and says whether that was there */
+  private pay = () => true;
   /** the middle of the hexagon that was begun last, until all are there */
   newest: THREE.Vector3 | null = null;
   private readonly begun = new Set<Cell>();
@@ -122,10 +124,11 @@ export class DysonSphere implements Obstacle {
     return all ? open / all : 1;
   }
 
-  /** From now on a projector adds hexagons. `lens` is read again all the time, so it can move. */
-  start(lens: THREE.Vector3) {
+  /** From now on a projector adds hexagons, one each time that `pay` says yes. `lens` is read again all the time, so it can move. */
+  start(lens: THREE.Vector3, pay = () => true) {
     this.stop();
     this.lens = lens;
+    this.pay = pay;
   }
   stop() {
     this.lens = this.newest = null;
@@ -152,7 +155,7 @@ export class DysonSphere implements Obstacle {
     else this.wait -= dt;
     if (this.lens && !this.isComplete && this.wait <= 0) {
       const cell = this.next(this.lens, guest);
-      if (cell) {
+      if (cell && this.pay()) {
         this.begun.add(cell);
         this.tiles.build(cell);
         this.newest = cell.middle.clone().multiplyScalar(SPHERE_RADIUS).add(SUN_AT);

@@ -1,16 +1,16 @@
 // The solar station: it goes around the sun and projects the Dyson sphere around it. A carrier comes alongside, and what is in
-// it is pumped out while the sphere grows. Nothing is delivered to it yet, so the sphere never waits for that. Once the sphere is
-// complete, the lever on the station turns it on, and that blocks the sun.
+// it is pumped out while the sphere grows: whatever you put in goes into that carrier. Once the sphere is complete, the lever on
+// the station turns it on, and that blocks the sun.
 import * as THREE from "three";
-import { HEXAGONS } from "../balance";
+import { HEXAGON, PACE } from "../balance";
 import { clamp, ease, TAU, vec, type XYZ, Y } from "../math";
-import { COLOURS, type Resource } from "../resources";
+import { COLOURS, entriesOf, nameOf, noCounts, type Resource, sum } from "../resources";
 import { play, playAt } from "../sound";
 import type { Frame, Hitbox } from "../world/hitbox";
-import type { DysonSphere } from "../world/sphere";
+import { CELLS, type DysonSphere } from "../world/sphere";
 import { addArm, addWindows, Arm, CARRIER, CARRIER_HITBOXES, Engines, HOLD, PORT, type Reach, ROOM } from "./carrier";
 import { Hold } from "./hold";
-import { FULL, type Machine } from "./machine";
+import { FULL, type Tank, TAKES } from "./machine";
 
 // all in model units (4 m), as in art/models/solar.py, which has the sun ahead and 30 degrees up. +z of the game is straight at
 // the sun, so the station leans towards it, and there is light on its deck.
@@ -52,6 +52,10 @@ const FROM = vec(95, 40, -60);
 /** seconds the projector takes to turn to the sun, and metres a second in the arm */
 const TURN = 1.8;
 const SPEED = 5;
+/** metres between two lumps for the same hexagon */
+const GAP = 0.35;
+/** the hexagons that it keeps ready, with what is on its way through the arm */
+const AHEAD = 4;
 
 const turned = (axis: THREE.Vector3, angle: number) => new THREE.Quaternion().setFromAxisAngle(axis, angle);
 const box = (at: XYZ, half: XYZ, turn = new THREE.Quaternion()): Hitbox => ({ at, half, turn: turn.toArray() });
@@ -169,8 +173,9 @@ function lampOf(part: THREE.Object3D) {
   return (glass.material = glass.material.clone());
 }
 
-export class SolarStation implements Machine {
+export class SolarStation implements Tank {
   eaten = 0;
+  isOpen = false;
   /** where the grip of the lever is */
   readonly lever = vec();
   private readonly switch_: THREE.Object3D;
@@ -189,8 +194,11 @@ export class SolarStation implements Machine {
   /** where the projector is on the station, for what you bump into */
   private readonly aim = { position: vec(), turn: new THREE.Quaternion() };
   /** what is on its way out of the carrier: how far along the arm, in metres */
-  private lumps: { resource: Resource; s: number }[] = [];
+  private lumps: { resource: Resource; s: number; isLast: boolean }[] = [];
+  /** the hexagons that left the carrier, and those that the projector can make now */
   private pumped = 0;
+  private ready = 0;
+  private wait = 0;
   private time = 0;
   private isDocked = false;
   /** since when it turns to the sun, and whether it has */
@@ -217,24 +225,48 @@ export class SolarStation implements Machine {
     this.carrier.visible = false;
     this.engines = new Engines(this.carrier);
     this.hold = new Hold(this.carrier, ROOM);
-    for (let i = 0; i < ROOM; i++) this.hold.add(i % 2 ? "ore" : "magma", 0);
     this.arm = new Arm(model, ARM, SCALE);
     this.harden(PROJECTOR_HITBOXES, this.aim);
     this.harden(LEVER_HITBOXES, this.switchAt);
     this.shine();
   }
 
-  wants() {
-    return FULL;
+  get counts() {
+    return this.hold.counts;
   }
-  take() {}
+  /** all that the rest of the sphere takes */
+  get space() {
+    return (CELLS.length - this.pumped) * sum({ ...noCounts(), ...HEXAGON });
+  }
+  roomFor(resource: Resource, coming: Resource[]) {
+    const wanted = (CELLS.length - this.pumped) * (HEXAGON[resource] ?? 0);
+    return Math.max(0, wanted - this.counts[resource] - coming.filter((other) => other === resource).length);
+  }
+  wants(resource: Resource, coming: Resource[]) {
+    return this.roomFor(resource, coming) ? TAKES : FULL;
+  }
+  take(resource: Resource) {
+    this.eaten++;
+    this.hold.add(resource, 0.4);
+  }
+  handle(resource: Resource, by: number) {
+    this.eaten += Math.max(0, by);
+    this.counts[resource] += by;
+    this.hold.shake(1);
+    playAt("splash", this.lens, 0.6);
+  }
   get words() {
     if (!this.isDocked) return "The carrier is coming in";
-    if (!this.isAimed) return "Turning to the sun";
+    if (this.woken < Infinity && !this.isAimed) return "Turning to the sun";
     if (this.sphere.isShut) return "The Dyson sphere is on";
     if (this.pulled !== null) return "Turning on the Dyson sphere";
     if (this.sphere.isComplete) return "The Dyson sphere is complete. Pull the lever";
-    return `Projecting the Dyson sphere, ${Math.floor(this.sphere.share * 100)}%`;
+    const isBusy = this.canPump || this.ready || this.lumps.length;
+    const missing = entriesOf(HEXAGON).filter(([part, count]) => this.counts[part] < count);
+    const done = `${Math.floor(this.sphere.share * 100)}%`;
+    return isBusy || !missing.length
+      ? `Projecting the Dyson sphere, ${done}`
+      : `Needs ${missing.map(([part]) => nameOf(part).toLowerCase() + (part === "coil" ? "s" : "")).join(" and ")} for the Dyson sphere, ${done}`;
   }
 
   /** Whether the lever does something: only once, when the sphere is complete. */
@@ -322,20 +354,31 @@ export class SolarStation implements Machine {
     playAt("join", carrier.getWorldPosition(vec()));
   }
 
-  /** Lumps go from the carrier through the arm for as long as the sphere grows. The first one wakes the projector. */
+  /** Whether there is enough in the carrier for another hexagon. */
+  private get canPump() {
+    return this.pumped < CELLS.length && entriesOf(HEXAGON).every(([part, count]) => this.counts[part] >= count);
+  }
+  /** What a hexagon is made of goes from the carrier through the arm. The first one wakes the projector. */
   private pump(dt: number) {
     if (!this.isDocked) return;
-    if (this.pumped * HEXAGONS <= this.sphere.count && !this.sphere.isComplete) {
-      const resource = this.hold.take(0.4);
-      if (resource) this.lumps.push({ resource, s: this.arm.length });
+    this.wait -= dt;
+    const onItsWay = this.lumps.filter(({ isLast }) => isLast).length;
+    if (this.wait <= 0 && this.canPump && this.ready + onItsWay < AHEAD) {
+      const parts = entriesOf(HEXAGON).flatMap(([part, count]) => Array.from({ length: count }, () => part));
+      for (const [i, part] of parts.entries()) {
+        this.hold.take(0.15, part);
+        this.lumps.push({ resource: part, s: this.arm.length + i * GAP, isLast: i === parts.length - 1 });
+      }
       this.pumped++;
+      this.wait = 1 / PACE;
     }
     const { live } = this.arm;
     live.clear();
     this.lumps = this.lumps.filter((lump) => {
       lump.s -= SPEED * dt;
-      live.show(lump.s, 1, COLOURS[lump.resource]);
+      if (lump.s < this.arm.length) live.show(lump.s, 1, COLOURS[lump.resource]);
       if (lump.s > 0) return true;
+      if (lump.isLast) this.ready++;
       if (this.woken === Infinity) this.woken = this.time;
       playAt("gulp", this.lens, 0.4);
       return false;
@@ -352,7 +395,11 @@ export class SolarStation implements Machine {
       if (k < 1) return;
       this.isAimed = true;
       this.findLens();
-      this.sphere.start(this.lens);
+      this.sphere.start(this.lens, () => {
+        if (!this.ready) return false;
+        this.ready--;
+        return true;
+      });
       playAt("linked", this.lens);
       return;
     }

@@ -192,13 +192,7 @@ export const LINES: Line[] = [
     flies: true,
   },
   {
-    words: "Hold [Shift] to fly faster",
-    isDone: (game) =>
-      (isUp(game) && holds(game, "ShiftLeft", "ShiftRight") && game.craft!.speed > 16) || isFound(game, "volcano"),
-    flies: true,
-  },
-  {
-    words: "Fly to another ore deposit and hold [C] to land",
+    words: "Land at another ore deposit",
     isDone: (game) =>
       (!!game.craft?.isLanded &&
         atHome(game).some(({ position }) => position.distanceTo(game.craft!.position) < BESIDE)) ||

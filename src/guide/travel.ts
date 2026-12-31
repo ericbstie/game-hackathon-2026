@@ -9,6 +9,19 @@ const LOST = 130;
 /** this high above the ground you can already land, and this high you are on your way to somewhere, in metres */
 const LOW = 60;
 const HIGH = 120;
+/** this far beside what you fly to you can come down, in metres */
+const OVER = 16;
+/** you head for something when it is within this angle of where you look */
+const AHEAD = 0.3;
+
+export const positionOf = (thing: Thing) =>
+  "centre" in thing
+    ? thing.centre
+    : "place" in thing
+      ? thing.place.position
+      : "schedule" in thing
+        ? thing.model.position
+        : thing.position;
 
 /** `thing` is what the line is about, and `at` the planet that this is on. */
 export function firstOf(
@@ -25,7 +38,18 @@ export function firstOf(
     if (far > LOST) return { words: "Press [B] and bring your spaceship here", takes: "spaceship" };
     return { words: far < REACH ? "Press [E] at your spaceship to get in" : "Go to your spaceship", about: craft };
   }
-  if (flies) return thing === player.near && player.high < LOW ? { words: "Hold [C] to land" } : null;
+  const { high, near, did, position, look, up } = player;
+  if (at === near && thing !== near && high > HIGH) return { words: "Hold [C] to go down", about: thing };
+  if (flies) {
+    if (craft.isLanded || !thing || !at) return null;
+    const to = positionOf(thing);
+    if (at !== near) {
+      const isOnWay = high > LOW && to.clone().sub(position).angleTo(look) < AHEAD;
+      return isOnWay && !did.rush ? { words: "Hold [Shift] to fly faster", about: thing } : null;
+    }
+    if (thing === near) return high < LOW ? { words: "Hold [C] to land" } : null;
+    return at.upAt(to).angleTo(up) * at.radius < OVER ? { words: "Hold [C] to land", about: thing } : null;
+  }
   if (isElsewhere) return { words: `Fly to ${at.file.label}`, about: thing };
   if (craft.isLanded) return { words: "Press [E] to get out" };
   return at ? { words: "Land close to it with [C]", about: thing } : null;

@@ -12,7 +12,7 @@ import type { World } from "../world/world";
 import { Beacon, type Lit } from "./beacon";
 import { type Line, LINES, type Thing } from "./lines";
 import { Pane } from "./pane";
-import { firstOf } from "./travel";
+import { firstOf, positionOf } from "./travel";
 
 /** something else has to be this much closer before that is lit up instead */
 const RATHER = 0.6;
@@ -28,14 +28,6 @@ const AROUND_ROD = 1.7;
 /** from here on, or behind the horizon, it says how far away it is, in metres */
 const FAR = 90;
 
-const positionOf = (thing: Thing) =>
-  "centre" in thing
-    ? thing.centre
-    : "place" in thing
-      ? thing.place.position
-      : "schedule" in thing
-        ? thing.model.position
-        : thing.position;
 /** The planet it is on, or that it is, and for a cargo ship the one that it belongs to. */
 function planetOf(thing: Thing, world: World) {
   if ("file" in thing) return thing;

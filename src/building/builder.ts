@@ -46,6 +46,8 @@ const CAN_MOVE = new Set([STEEP, LOW, CLOSE]);
 const NEARBY = [0.5, 1, 1.5, 2].flatMap((far) =>
   Array.from({ length: 6 + far * 6 }, (_, i) => ({ far, turn: (i / (6 + far * 6)) * TAU })),
 );
+/** and no further to the side than this, seen from where you are, as an angle */
+const IN_VIEW = 0.5;
 /** what faces up less than this is a wall or a roof, and aiming at it means the ground this far in front of it, in metres */
 const WALL = 0.25;
 const BESIDE_WALL = 0.7;
@@ -376,11 +378,13 @@ export class Builder {
     const planet = this.world.nearest(at);
     const up = planet.upAt(at);
     const side = vec(1, 0, 0).cross(up).normalize();
+    const way = vec().subVectors(at, this.camera.position);
     for (const { far: times, turn } of NEARBY) {
       const far = times * structure.wide;
       const beside = side.clone().applyAxisAngle(up, turn).multiplyScalar(far).add(at);
       const point = planet.surface(planet.upAt(beside), 0, at.distanceTo(planet.centre) + OVERHANG + far);
-      if (point.distanceTo(this.camera.position) < structure.near) continue;
+      const away = point.clone().sub(this.camera.position);
+      if (away.length() < structure.near || away.angleTo(way) > IN_VIEW) continue;
       const there = this.standAt(structure, point);
       if (there.problem) continue;
       this.nearby = point;
@@ -400,17 +404,23 @@ export class Builder {
     const point = ahead.setLength(least).add(position);
     return planet.surface(planet.upAt(point), 0, position.distanceTo(planet.centre) + OVERHANG);
   }
+  /** Flat on the slab that is there, or else upright. */
   private standAt(structure: Structure, at: THREE.Vector3): { place: Place; problem?: string } {
+    const planet = this.world.nearest(at);
+    const slab = planet.slabAt(planet.upAt(at), at.distanceTo(planet.centre) + OVERHANG);
+    const flat = slab && this.standOn(structure, at, slab);
+    return flat && flat.problem !== STEEP ? flat : this.standOn(structure, at);
+  }
+  private standOn(structure: Structure, at: THREE.Vector3, slab?: THREE.Vector3): { place: Place; problem?: string } {
     const { wide, foot = FOOT } = structure;
     const planet = this.world.nearest(at);
     const straight = planet.upAt(at);
     const ground = (from: THREE.Vector3) => planet.surface(from, 0, from.length() + OVERHANG);
-    const slab = foot > FOOT ? null : planet.slabAt(straight, at.distanceTo(planet.centre) + OVERHANG);
     const up = slab ?? straight;
     const side = vec(1, 0, 0).cross(up).normalize();
     const middle = vec().subVectors(at, planet.centre);
     // how far the ground around it is above the level that it would stand on
-    const around = Array.from({ length: foot > FOOT ? 16 : 8 }, (_, i) => {
+    const around = Array.from({ length: 16 }, (_, i) => {
       const edge = side
         .clone()
         .applyAxisAngle(up, (i / 8) * TAU)
@@ -420,7 +430,8 @@ export class Builder {
     });
     const heights = [0, ground(middle).sub(at).dot(up), ...around];
     const lowest = Math.min(...heights);
-    const local = middle.addScaledVector(up, Math.min(0, lowest + foot));
+    const highest = Math.max(...heights);
+    const local = middle.addScaledVector(up, Math.min(Math.max(0, highest - 0.3), lowest + foot));
     const place = {
       planet,
       position: local.clone().add(planet.centre),
@@ -430,7 +441,7 @@ export class Builder {
     if (this.isTaken(structure)) return { place, problem: taken(structure) };
     if (structure.isWired && !this.coil!.around(planet, place.position, up).length)
       return { place, problem: `Needs ${structure.where}` };
-    const isLevel = Math.max(...heights) - lowest < (slab ? LEVEL.slab : LEVEL.open + foot - FOOT);
+    const isLevel = highest - lowest < (slab ? LEVEL.slab : LEVEL.open + foot - FOOT);
     if (!isLevel || up.angleTo(straight) > STEEPEST) return { place, problem: STEEP };
     if (this.isUnderRock(structure, place, planet)) return { place, problem: LOW };
     const isClose = planet.solids.some((solid) => solid.at.distanceTo(local) < wide + solid.r[0]! * solid.scale + 0.6);

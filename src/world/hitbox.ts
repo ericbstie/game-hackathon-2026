@@ -21,8 +21,8 @@ export type Hitbox = Box | Tube;
 export interface Obstacle {
   /** how far off its surface is, in metres; less than nothing inside */
   distanceTo(point: THREE.Vector3): number;
-  /** Moves someone at `point`, who was at `before`, out of it. Returns which way, if that was needed. */
-  push(point: THREE.Vector3, before: THREE.Vector3): THREE.Vector3 | null;
+  /** Moves someone at `point`, who was at `before` and is `wide` metres around that, out of it. Returns which way, if that was needed. */
+  push(point: THREE.Vector3, before: THREE.Vector3, wide?: number): THREE.Vector3 | null;
 }
 /** how much room you take up around your eyes, in metres */
 export const BODY = 0.55;
@@ -70,10 +70,10 @@ export class Hull implements Obstacle {
   distanceTo(point: THREE.Vector3) {
     return this.nearest(point).far;
   }
-  push(point: THREE.Vector3) {
+  push(point: THREE.Vector3, _before?: THREE.Vector3, wide = BODY) {
     const { far, out } = this.nearest(point);
-    if (far >= BODY) return null;
-    point.addScaledVector(out, BODY - far);
+    if (far >= wide) return null;
+    point.addScaledVector(out, wide - far);
     return out;
   }
 }

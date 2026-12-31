@@ -3,7 +3,7 @@
 import type { Bag } from "../bag";
 import { clamp, TAU } from "../math";
 import { priceOf, urlOf } from "../pictures";
-import { entriesOf, SHINE, shortOf, sum } from "../resources";
+import { entriesOf, SHINE, shortOf, type Some, sum } from "../resources";
 import { play } from "../sound";
 import type { Story } from "../story";
 import type { Structure } from "./structures";
@@ -18,6 +18,7 @@ const GROUP: Record<Id, string> = {
   turbine: "Mining",
   harvester: "Mining",
   mixer: "Mixing",
+  spaceship: "Transport",
   store: "Transport",
   station: "Transport",
   filter: "Universe",
@@ -99,6 +100,7 @@ export class Circle {
     private readonly pictures: Record<Structure["id"], string>,
     /** Why a structure can't be built now. */
     private readonly refusal: (structure: Structure) => string | undefined,
+    private readonly costOf: (structure: Structure) => Some,
     private readonly bag: Bag,
     private readonly story: Story,
   ) {
@@ -288,7 +290,7 @@ export class Circle {
   private show() {
     const { fresh } = this.story;
     this.had = sum(this.bag.counts);
-    const isShort = ({ cost }: Structure) => !!entriesOf(shortOf(this.bag.counts, cost)).length;
+    const isShort = (structure: Structure) => !!entriesOf(shortOf(this.bag.counts, this.costOf(structure))).length;
     const isSpent = (structure: Structure) => isShort(structure) || !!this.refusal(structure);
     this.segments.forEach((segment, i) => {
       const { inside } = this.parts[i]!;
@@ -310,15 +312,16 @@ export class Circle {
     const names = pointed?.inside.length === 1 ? undefined : pointed?.inside.map(({ name }) => name).join(", ");
     this.over.textContent = this.group ?? "";
     this.name.textContent = pointed?.name ?? "Build";
-    this.price.innerHTML = chosen ? priceOf(chosen.cost, this.bag) : "";
+    this.price.innerHTML = chosen ? priceOf(this.costOf(chosen), this.bag) : "";
     this.note.textContent = chosen
       ? (this.refusal(chosen) ?? `Goes on ${chosen.where}`)
       : (names ?? `Point at ${pointed ? "it" : "something"}`);
     this.element.classList.toggle("group", !!names);
     this.list.innerHTML = names && pointed ? pointed.inside.map((one) => this.drawRow(one, isSpent(one))).join("") : "";
   }
-  private drawRow({ id, name, cost }: Structure, isSpent: boolean) {
+  private drawRow(structure: Structure, isSpent: boolean) {
+    const { id, name } = structure;
     const kind = [isSpent && "spent", this.story.fresh.has(id) && "fresh"].filter(Boolean).join(" ");
-    return `<li class="${kind}"><img src="${this.pictures[id]}" alt=""><b>${name}</b><span>${priceOf(cost, this.bag)}</span></li>`;
+    return `<li class="${kind}"><img src="${this.pictures[id]}" alt=""><b>${name}</b><span>${priceOf(this.costOf(structure), this.bag)}</span></li>`;
   }
 }

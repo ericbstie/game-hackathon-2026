@@ -5,7 +5,7 @@ import { clearness, isHidden } from "../look/fog";
 import { Ending, SKYLIGHT } from "./ending";
 import { Fog, type Glow } from "./fog";
 import { Planet } from "./planet";
-import type { Obstacle } from "./hitbox";
+import { BODY, type Obstacle } from "./hitbox";
 import { Orbit, ORBIT } from "./orbit";
 import { CELLS, DysonSphere, SPHERE_RADIUS } from "./sphere";
 import { Sun, SUN_AT, SUN_RADIUS } from "./sun";
@@ -141,11 +141,11 @@ export class World {
     for (const obstacle of this.obstacles) room = Math.min(room, obstacle.distanceTo(position));
     return Math.max(0, room);
   }
-  /** Stops you at whatever is solid in space, on your way here from `before`. */
-  block(position: THREE.Vector3, before: THREE.Vector3, velocity: THREE.Vector3) {
+  /** Stops you, `wide` metres around your eyes, at whatever is solid in space, on your way here from `before`. */
+  block(position: THREE.Vector3, before: THREE.Vector3, velocity: THREE.Vector3, wide?: number) {
     const way = vec().subVectors(position, before);
     const metres = way.length();
-    if (this.roomAt(position) > metres + 2) return;
+    if (this.roomAt(position) > metres + 1.5 + (wide ?? BODY)) return;
     // in small steps, so that you can't fly through something thin
     const steps = Math.ceil(metres / 0.3) || 1;
     way.divideScalar(steps);
@@ -157,7 +157,7 @@ export class World {
       for (const obstacle of this.obstacles) {
         // more than once, because out of one wall can be into the next
         for (let k = 0; k < 4; k++) {
-          const out = obstacle.push(position, last);
+          const out = obstacle.push(position, last, wide);
           if (!out) break;
           for (const v of [way, velocity]) v.addScaledVector(out, Math.max(0, -v.dot(out)));
         }

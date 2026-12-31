@@ -214,13 +214,13 @@ export class DysonSphere implements Obstacle {
     const far = point.distanceTo(SUN_AT);
     return Math.max(far - SOLID.to, SOLID.from - far);
   }
-  push(point: THREE.Vector3, before: THREE.Vector3) {
-    if (this.distanceTo(point) >= BODY) return null;
+  push(point: THREE.Vector3, before: THREE.Vector3, wide = BODY) {
+    if (this.distanceTo(point) >= wide) return null;
     const out = vec().subVectors(point, SUN_AT).normalize();
     if (!this.closed.has(cellAt(out))) return null;
     // back to the side you came from
     const isOutside = before.distanceTo(SUN_AT) > (SOLID.from + SOLID.to) / 2;
-    point.copy(SUN_AT).addScaledVector(out, isOutside ? SOLID.to + BODY : SOLID.from - BODY);
+    point.copy(SUN_AT).addScaledVector(out, isOutside ? SOLID.to + wide : SOLID.from - wide);
     return isOutside ? out : out.negate();
   }
 }

@@ -12,7 +12,9 @@ import { SolarStation } from "../machines/solar";
 import { Station } from "../machines/station";
 import { Store } from "../machines/store";
 import { vec } from "../math";
+import type { Player } from "../player";
 import { Fleet } from "../ships/fleet";
+import { Spaceship } from "../ships/spaceship";
 import { Pipes } from "../pipes/pipes";
 import { playAt } from "../sound";
 import { Hull } from "../world/hitbox";
@@ -46,6 +48,8 @@ export class Buildings {
   readonly all: Building[] = [];
   readonly pipes: Pipes;
   readonly fleet: Fleet;
+  /** the one that you fly yourself */
+  craft: Spaceship | null = null;
   private readonly effects: BuildEffects;
   private time = 0;
 
@@ -54,6 +58,7 @@ export class Buildings {
     private readonly dust: Dust,
     private readonly models: Map<Structure, StructureModel>,
     private readonly world: World,
+    private readonly player: Player,
   ) {
     this.effects = new BuildEffects(scene);
     this.fleet = new Fleet(scene, dust, () => world.inTheWay);
@@ -100,6 +105,24 @@ export class Buildings {
       spot?.smoke?.redirect(model.localToWorld(CHIMNEY.clone()).sub(spot.planet.centre), CHIMNEY_SMOKE);
     this.effects.place(building);
     return building;
+  }
+  /** Puts the spaceship down. There is only one, so it comes from wherever it was. */
+  park(structure: Structure, { place, position, turn }: Seat) {
+    if (this.craft) {
+      this.effects.puff(this.craft.position, this.craft.model.quaternion, structure.scale);
+      this.craft.stand(place, position, turn);
+    } else {
+      const model = this.models.get(structure)!.model.clone();
+      model.position.copy(position);
+      model.quaternion.copy(turn);
+      model.scale.setScalar(structure.scale);
+      this.scene.add(model);
+      const building: Building = { structure, place, model, solids: [], builtAt: this.time };
+      this.craft = new Spaceship(building, this.world, this.player, this.dust, (it) =>
+        this.harden(it, structure.bodies!),
+      );
+    }
+    this.effects.place(this.craft.building);
   }
   isTaken(rod: Rod) {
     return this.all.some((building) => building.rod === rod);
@@ -240,6 +263,11 @@ export class Buildings {
       for (const part of model.children) if (part.userData.spin) part.rotation.y += part.userData.spin * dt;
     }
     this.fleet.update(dt, eye);
+    if (this.craft) {
+      const { model, isIn, place } = this.craft;
+      model.visible = isIn || !!place.planet?.group.visible;
+      setLevel(model, isIn || place.position.distanceTo(eye) < 45 ? 0 : place.position.distanceTo(eye) < 160 ? 1 : 2);
+    }
     this.effects.update(dt);
   }
 }

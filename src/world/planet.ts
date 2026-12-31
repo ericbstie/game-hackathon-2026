@@ -317,8 +317,8 @@ export class Planet {
     return hit ?? (slab && { point: ray.at(slab.far, vec()), normal: slab.normal });
   }
   /** Moves someone whose eyes are at `eyes`, from the middle of the planet, and `tall` metres above their feet. */
-  move(eyes: THREE.Vector3, velocity: THREE.Vector3, dt: number, tall: number) {
-    this.rocks.move(eyes, velocity, dt, tall);
+  move(eyes: THREE.Vector3, velocity: THREE.Vector3, dt: number, tall: number, wide?: number) {
+    this.rocks.move(eyes, velocity, dt, tall, wide);
   }
 
   removeSolids(solids: Solid[]) {

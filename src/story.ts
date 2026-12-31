@@ -19,9 +19,8 @@ interface Now {
 }
 /** What each building waits for. */
 const WAITS: Partial<Record<Id, (now: Now) => boolean>> = {
-  // the tip to save up for one comes after the second drill, wherever you are
-  extractor: ({ ground, buildings: { all } }) =>
-    has(ground, "volcano") || all.filter(({ structure }) => structure.gives).length > 1,
+  spaceship: ({ buildings: { all } }) => all.filter(({ structure }) => structure.gives).length > 1,
+  extractor: ({ ground }) => has(ground, "volcano"),
   turbine: ({ ground }) => has(ground, "geyser"),
   fastdrill: ({ met }) => met.has("obsidian"),
   station: ({ ground }) => has(ground, "bolt"),
@@ -32,7 +31,7 @@ const WAITS: Partial<Record<Id, (now: Now) => boolean>> = {
 };
 /** Where the game takes you: the planet with this on it, once you can do something there. */
 const JOURNEY: [found: SpotKind, isReady: (now: Now) => boolean][] = [
-  ["volcano", (now) => runs(now, "mixer")],
+  ["volcano", ({ buildings }) => !!buildings.craft],
   ["bolt", ({ met }) => met.has("coil")],
 ];
 const runs = ({ buildings: { all } }: Now, id: Id) =>

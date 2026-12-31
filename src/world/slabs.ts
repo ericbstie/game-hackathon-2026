@@ -95,8 +95,8 @@ export class Slab implements Rock {
   holds(point: THREE.Vector3) {
     return this.blocks.some((sides) => sides.every(({ normal, far }) => normal.dot(point) - far < GIRTH / 4));
   }
-  push(point: THREE.Vector3) {
-    if (point.distanceToSquared(this.position) > (this.reach + GIRTH) ** 2) return null;
+  push(point: THREE.Vector3, wide: number) {
+    if (point.distanceToSquared(this.position) > (this.reach + wide) ** 2) return null;
     for (const sides of this.blocks) {
       let nearest = sides[0]!;
       let off = -Infinity;
@@ -104,8 +104,8 @@ export class Slab implements Rock {
         const far = side.normal.dot(point) - side.far;
         if (far > off) [off, nearest] = [far, side];
       }
-      if (off >= GIRTH - 1e-6) continue;
-      point.addScaledVector(nearest.normal, GIRTH - off);
+      if (off >= wide - 1e-6) continue;
+      point.addScaledVector(nearest.normal, wide - off);
       return nearest.normal;
     }
     return null;

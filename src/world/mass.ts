@@ -64,11 +64,11 @@ export abstract class Mass implements Rock {
   holds(point: THREE.Vector3) {
     return this.distanceTo(point) < GIRTH / 4;
   }
-  push(point: THREE.Vector3) {
+  push(point: THREE.Vector3, wide: number) {
     const d = this.distanceTo(point);
-    if (d >= GIRTH - 1e-3) return null;
+    if (d >= wide - 1e-3) return null;
     const normal = this.normalAt(point);
-    point.addScaledVector(normal, GIRTH - d);
+    point.addScaledVector(normal, wide - d);
     return normal;
   }
 }

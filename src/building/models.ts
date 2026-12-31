@@ -3,6 +3,7 @@ import type { Outline } from "../assets";
 import { loadItem } from "../look/items";
 import { loadModel, takePictures } from "../look/paint";
 import { loadCarrier } from "../machines/carrier";
+import { loadCraft } from "../machines/craft";
 import { fitElectric } from "../machines/electric";
 import { fitEngine } from "../machines/engine";
 import { fitHarvester, loadCoil } from "../machines/harvester";
@@ -27,6 +28,7 @@ export interface StructureModel {
 
 /** The painted model of a structure with its moving part, its pipe entries and what you see behind its glass. */
 export async function loadStructure({ id, moving, spouts, scale }: Structure): Promise<StructureModel> {
+  if (id === "spaceship") return { model: await loadCraft(), solid: { r: [], top: 0 } };
   const [{ model, solid }, part] = await Promise.all([loadModel(id), moving && loadModel(moving.model)]);
   if (moving && part) {
     part.model.position.set(...moving.at);

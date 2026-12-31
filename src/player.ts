@@ -1,21 +1,35 @@
-// First-person astronaut: walks on small planets, lifts off, flies around them and back. One continuous motion, no modes to pick.
+// First-person astronaut: walks and jumps on small planets, and flies between them in the seat of the spaceship.
 import * as THREE from "three";
+import { SEAT } from "./machines/craft";
 import { clamp, ease, flatten, lerp, smoothstep, vec } from "./math";
 import { play } from "./sound";
 import type { Planet } from "./world/planet";
 import type { World } from "./world/world";
 
-const EYE = 1.7;
+/** How high your eyes are, how far up you reach, and how wide you are. */
+interface Body {
+  eye: number;
+  tall: number;
+  wide: number;
+}
+const ON_FOOT: Body = { eye: 1.7, tall: 1.85, wide: 0.38 };
+const EYE = ON_FOOT.eye;
+/** the same with the ship around you */
+const IN_SHIP: Body = { eye: SEAT[1], tall: 4.8, wide: 2.3 };
 const WALK = 6.2;
 const RUN = 10.5;
 const GRAVITY = 15;
 const JUMP = 6.6;
-/** the highest step you walk up without jumping, and how wide you are */
+/** how much of the gravity is left while you hold on in a jump, and for how long, in seconds */
+const FLOAT = 0.3;
+const HOLD = 1.3;
+/** how fast the ship leaves the ground */
+const LIFT = 5;
+/** the highest step you walk up without jumping */
 const STEP = 0.55;
-const GIRTH = 0.38;
 /** the deepest step you walk down without falling */
 const DROP = 0.5;
-/** steeper than this and you have to fly */
+/** too steep to walk up */
 const CLIFF = 1.6;
 /** in flight you go over what is no higher than this above your feet; of anything higher you hit the side */
 const HOP = 5;
@@ -23,9 +37,8 @@ const LOOK = 0.0021;
 // the speed limit in flight rises with how far off the nearest thing is
 const CRUISE = { floor: 13, gain: 0.62, top: 62 };
 const BOOST = { floor: 22, gain: 1.05, top: 125 };
-
-/** Just above the feet of someone with their eyes here, both measured from the middle of the planet. */
-const feetOf = (eyes: THREE.Vector3) => eyes.clone().setLength(eyes.length() - EYE + STEP);
+/** how long it takes to get in or out, in seconds */
+const CLIMB = 0.8;
 
 export class Player {
   readonly position = vec();
@@ -41,6 +54,8 @@ export class Player {
   air = 0;
   /** metres above the ground */
   high = 0;
+  /** how far what is under your feet is from the middle of the planet */
+  floor = 0;
   speed = 0;
   /** metres walked this frame */
   moved = 0;
@@ -49,13 +64,16 @@ export class Player {
   shake = 0;
   /** mouse movement of this frame, in pixels */
   readonly swing = new THREE.Vector2();
-  readonly did = { fly: false, travel: false };
+  readonly did = { board: false, fly: false, travel: false, land: false };
   onLand: (strength: number) => void = () => {};
 
   /** 1 close to a planet, where its up is yours; 0 in space, where there is none */
   private pull = 1;
   private readonly turned = new THREE.Vector2();
   private jumped = false;
+  private body = ON_FOOT;
+  /** on your way in or out: where from, around which corner, how far you turn on the way, and for how long it has gone on */
+  private climb: { from: THREE.Vector3; via: THREE.Vector3; turn: number; age: number } | null = null;
   private settle = 0;
   private aimDown = 0;
   private stride = 0;
@@ -82,6 +100,49 @@ export class Player {
     this.flying = false;
     this.pull = 1;
     this.high = 0;
+  }
+
+  /** how high your eyes are above your feet, or above those of the ship */
+  get tall() {
+    return this.body.eye;
+  }
+  /** whether you are in the ship */
+  get isSeated() {
+    return this.body === IN_SHIP;
+  }
+  /** Gets into the ship, where your eyes come at `seat`, through its hatch. */
+  sit(seat: THREE.Vector3, hatch: THREE.Vector3, ahead: THREE.Vector3) {
+    const [from, to] = [this.look, ahead].map((way) => flatten(way.clone(), this.up).normalize());
+    const turn = Math.atan2(vec().crossVectors(from!, to!).dot(this.up), from!.dot(to!));
+    this.move(IN_SHIP, seat, hatch, turn);
+    this.did.board = true;
+  }
+  /** Gets out of it. */
+  stepOut({ planet, up, floor }: { planet: Planet; up: THREE.Vector3; floor: number }, hatch: THREE.Vector3) {
+    this.move(
+      ON_FOOT,
+      vec()
+        .copy(up)
+        .setLength(floor + EYE)
+        .add(planet.centre),
+      hatch,
+    );
+  }
+  private move(body: Body, to: THREE.Vector3, via: THREE.Vector3, turn = 0) {
+    this.climb = { from: this.position.clone(), via, turn, age: 0 };
+    this.body = body;
+    this.position.copy(to);
+    this.velocity.set(0, 0, 0);
+    this.grounded = true;
+    this.flying = false;
+    this.lift = this.dip = this.dipSpeed = 0;
+  }
+  private get isClimbing() {
+    return !!this.climb && this.climb.age < CLIMB;
+  }
+  /** Just above the feet of someone with their eyes here, both measured from the middle of the planet. */
+  private feetOf(eyes: THREE.Vector3) {
+    return eyes.clone().setLength(eyes.length() - this.body.eye + STEP);
   }
 
   /** Mouse movement in pixels. */
@@ -154,33 +215,34 @@ export class Player {
   /** Pushes `at` (your eyes, from the middle of the planet) out of solid things, and returns the height of what is under your feet. */
   private bump(planet: Planet, at: THREE.Vector3, dt: number, push = true) {
     let floor = 0;
+    const { eye, tall: height, wide } = this.body;
     const side = vec();
     for (const { at: foot, up, scale, top: tall, r } of planet.solids) {
       const reach = scale * 1.4 + 8;
       if (Math.abs(foot.x - at.x) > reach || Math.abs(foot.y - at.y) > reach || Math.abs(foot.z - at.z) > reach)
         continue;
-      side.copy(at).addScaledVector(this.up, -EYE).sub(foot);
+      side.copy(at).addScaledVector(this.up, -eye).sub(foot);
       const y = side.dot(up);
       const top = tall * scale;
       if (y > top + 1.5 || y < -3) continue;
       const far = side.addScaledVector(up, -y).length();
       const slice = top / r.length;
       let wall = 0;
-      for (let k = Math.max(0, Math.floor((y + STEP) / slice)); k < r.length && k * slice < y + EYE + 0.15; k++)
+      for (let k = Math.max(0, Math.floor((y + STEP) / slice)); k < r.length && k * slice < y + height; k++)
         wall = Math.max(wall, r[k]! * scale);
-      if (wall && far < wall + GIRTH) {
+      if (wall && far < wall + wide) {
         if (push)
           at.addScaledVector(
             side.divideScalar(Math.max(far, 0.01)),
-            Math.min(wall + GIRTH - far, Math.max(dt * 9, 0.12)),
+            Math.min(wall + wide - far, Math.max(dt * 9, 0.12)),
           );
-        else floor = Math.max(floor, at.length() - EYE + top - y);
+        else floor = Math.max(floor, at.length() - eye + top - y);
         continue;
       }
       for (let k = r.length - 1; k >= 0; k--) {
-        const height = (k + 1) * slice;
-        if (height > y + STEP || r[k]! * scale <= far - 0.08) continue;
-        floor = Math.max(floor, at.length() - EYE + height - y);
+        const step = (k + 1) * slice;
+        if (step > y + STEP || r[k]! * scale <= far - 0.08) continue;
+        floor = Math.max(floor, at.length() - eye + step - y);
         break;
       }
     }
@@ -197,17 +259,25 @@ export class Player {
     const held = (...codes: string[]) => (codes.some((code) => keys.has(code)) ? 1 : 0);
     const go = held("KeyW", "ArrowUp") - held("KeyS", "ArrowDown");
     const strafe = held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft");
-    const rise = held("Space") - held("KeyC");
+    const rise = this.isClimbing ? 0 : held("Space") - (this.flying ? held("KeyC") : 0);
     const fast = !!held("ShiftLeft", "ShiftRight");
 
     const planet = (this.near = this.world.nearest(this.position));
     const { up, velocity } = this;
     const at = vec().subVectors(this.position, planet.centre);
     up.copy(at).normalize();
-    const reach = at.length() - EYE + STEP;
-    const high = Math.max(0, at.length() - EYE - planet.radiusAt(up, reach));
+    const { eye } = this.body;
+    const reach = at.length() - eye + STEP;
+    const high = Math.max(0, at.length() - eye - planet.radiusAt(up, reach));
     this.pull = this.grounded ? 1 : 1 - smoothstep(high, 32, 115);
+    if (this.climb) this.climbOn(this.climb, dt);
     this.applyTurn(dt);
+    if (this.isClimbing || (this.isSeated && this.grounded)) {
+      velocity.set(0, 0, 0);
+      this.high = 0;
+      if (this.isSeated && rise > 0) this.takeOff();
+      return this.feel(dt, 0, 0, false);
+    }
 
     let thrust = 0;
     if (this.flying) thrust = this.fly(dt, planet, at, high, { go, strafe, rise, fast });
@@ -227,7 +297,7 @@ export class Player {
     // move, carrying your view around the curve of the planet when you are close to it
     const elevation = this.elevation;
     const before = up.clone();
-    planet.move(at, velocity, dt, EYE);
+    planet.move(at, velocity, dt, eye, this.isSeated ? this.body.wide : undefined);
     const unpushed = at.clone();
     const under = high < 25 ? this.bump(planet, at, dt) : 0;
     const push = vec().subVectors(at, unpushed);
@@ -241,7 +311,7 @@ export class Player {
       const curve = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(before, up), carry);
       for (const v of [this.look, this.head, velocity]) v.applyQuaternion(curve);
     }
-    const feet = at.length() - EYE;
+    const feet = at.length() - eye;
     const floor = Math.max(planet.radiusAt(up, Math.max(reach, feet + STEP)), under);
     if (this.grounded) {
       if (feet - floor > Math.max(DROP, this.speed * dt * 1.5)) {
@@ -249,27 +319,46 @@ export class Player {
         this.air = 0.3;
       } else {
         this.lift += feet - floor; // hides small steps by easing the eye after them
-        at.setLength(floor + EYE);
+        at.setLength(floor + eye);
       }
     } else if (feet <= floor + 0.02) {
       const down = -velocity.dot(up);
-      at.setLength(Math.max(floor, feet) + EYE);
-      if (!this.flying || go <= 0 || elevation < -0.95 || rise < 0)
+      at.setLength(Math.max(floor, feet) + eye);
+      if (!this.flying || (rise <= 0 && go <= 0) || elevation < -0.95 || rise < 0)
         this.land(down, clamp(feet - floor, -1, 0), elevation);
       if (down > 0) velocity.addScaledVector(up, down);
     }
     const from = this.position.clone();
     this.position.copy(at).add(planet.centre);
     this.world.sun.repel(this.position, velocity, dt);
-    this.world.block(this.position, from, velocity);
+    this.world.block(this.position, from, velocity, this.isSeated ? this.body.wide : undefined);
     // slabs can hold you so tightly that you can't even jump, and then you come out on top of them
     this.wedged += dt;
     if (rise <= 0 || high > 1.5 || this.position.distanceTo(this.held) > 0.3) {
       this.held.copy(this.position);
       this.wedged = 0;
-    } else if (this.wedged > 1.5) this.position.copy(planet.surface(up, EYE));
-    this.high = at.length() - EYE - floor;
+    } else if (this.wedged > 1.5) this.position.copy(planet.surface(up, eye));
+    this.floor = floor;
+    this.high = at.length() - eye - floor;
     this.feel(dt, strafe, thrust, fast);
+  }
+
+  private climbOn(climb: NonNullable<Player["climb"]>, dt: number) {
+    const share = (age: number) => smoothstep(age / CLIMB, 0, 1);
+    const before = share(climb.age);
+    climb.age += dt;
+    const turn = climb.turn * (share(climb.age) - before);
+    for (const way of [this.look, this.head]) way.applyAxisAngle(this.up, turn);
+    if (climb.turn) this.pitch(-this.elevation * ease(5, dt));
+    if (climb.age >= CLIMB) this.climb = null;
+  }
+  private takeOff() {
+    this.velocity.copy(this.up).multiplyScalar(LIFT);
+    this.grounded = false;
+    this.flying = this.did.fly = true;
+    this.air = 0;
+    this.shake = 1;
+    play("ignite");
   }
 
   private walk(dt: number, planet: Planet, at: THREE.Vector3, wanted: THREE.Vector3, rise: number) {
@@ -293,12 +382,8 @@ export class Player {
     const climb = velocity.dot(up);
     flatten(velocity, up).lerp(wanted, ease(wanted.lengthSq() ? 4 : 0.8, dt));
     if (velocity.length() > 0.5 && high < 1.2 && this.slide(planet, at, velocity) > CLIFF) velocity.set(0, 0, 0); // bumped into a cliff
-    velocity.addScaledVector(up, Math.max(climb - GRAVITY * dt, -26));
-    if (rise > 0 && (this.air > 0.2 || !this.jumped)) {
-      this.flying = this.did.fly = true;
-      this.shake = 1;
-      play("ignite");
-    }
+    const isHeld = this.jumped && climb > 0 && this.air < HOLD;
+    velocity.addScaledVector(up, Math.max(climb - GRAVITY * (isHeld ? FLOAT : 1) * dt, -26));
   }
 
   private fly(
@@ -330,11 +415,11 @@ export class Player {
       }
       velocity.lerp(
         wanted.multiplyScalar(limit),
-        ease(velocity.length() > limit * 1.05 ? 4.2 : lerp(3.6, 1.7, smoothstep(high, 4, 90)), dt),
+        ease(velocity.length() > limit * 1.05 ? 3.6 : lerp(2.6, 1.1, smoothstep(high, 4, 90)), dt),
       );
     } else {
       // let go near a planet and you settle down onto it; let go in space and you float
-      velocity.multiplyScalar(Math.exp(-dt * lerp(1.5, 0.7, smoothstep(high, 5, 80))));
+      velocity.multiplyScalar(Math.exp(-dt * lerp(1.4, 0.5, smoothstep(high, 5, 80))));
       velocity.addScaledVector(up, -(1 - smoothstep(high, 24, 60)) * 8 * dt);
     }
     // ride over hills and buildings in the way
@@ -342,12 +427,12 @@ export class Player {
     const building = velocity.lengthSq() > 30 ? this.bump(planet, soon, 0, false) : 0;
     const room = thrust && elevation > -0.9 && rise >= 0 ? 2.1 : 0;
     // rock counts when you are about to fly into it, unless there is a roof over your head
-    const isBlocked = planet.isRockBetween(at, soon) || planet.isRockBetween(feetOf(at), feetOf(soon));
+    const isBlocked = planet.isRockBetween(at, soon) || planet.isRockBetween(this.feetOf(at), this.feetOf(soon));
     const highest = Math.min(
-      soon.length() - EYE + (isBlocked ? HOP : STEP),
+      soon.length() - this.body.eye + (isBlocked ? HOP : STEP),
       at.length() + Math.max(0, planet.roomAbove(at) - 1),
     );
-    const missing = Math.max(planet.radiusAt(soon, highest), building) + EYE + room - soon.length();
+    const missing = Math.max(planet.radiusAt(soon, highest), building) + this.body.eye + room - soon.length();
     if (missing > 0 && high < 40) velocity.addScaledVector(up, Math.min(missing * 9, 60) * dt * (thrust ? 1.6 : 0.5));
     return thrust;
   }
@@ -359,6 +444,7 @@ export class Player {
     this.onLand(strength);
     this.lift = lift;
     if (elevation < -0.6 && this.air > 2.5) this.settle = 1.4;
+    if (this.flying) this.did.land = true;
     this.grounded = true;
     this.flying = false;
   }
@@ -385,10 +471,18 @@ export class Player {
   /** Puts the camera where the eyes are. `still` leaves out the bobbing and shaking. */
   aim(camera: THREE.PerspectiveCamera, still: boolean) {
     const right = vec().crossVectors(this.look, this.head).normalize();
-    const walk = this.grounded && !still ? Math.min(this.speed / RUN, 1) : 0;
+    const walk = this.grounded && !this.isSeated && !still ? Math.min(this.speed / RUN, 1) : 0;
     const stride = this.stride * Math.PI;
+    camera.position.copy(this.position);
+    if (this.climb) {
+      const k = smoothstep(this.climb.age / CLIMB, 0, 1);
+      const { from, via } = this.climb;
+      camera.position
+        .multiplyScalar(k * k)
+        .addScaledVector(from, (1 - k) ** 2)
+        .addScaledVector(via, 2 * k * (1 - k));
+    }
     camera.position
-      .copy(this.position)
       .addScaledVector(this.up, this.dip + clamp(this.lift, -1, 1) + Math.abs(Math.sin(stride)) * 0.055 * walk)
       .addScaledVector(right, Math.cos(stride) * 0.028 * walk);
     if (!still) {

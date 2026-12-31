@@ -1,5 +1,6 @@
 // Everything that can be built.
 import { CHARGING, COSTS, DIGGING, ELECTRIC_DIGGING, FAST_DIGGING } from "../balance";
+import { CRAFT, CRAFT_BODIES } from "../machines/craft";
 import { MIXER_INLETS } from "../machines/mixer";
 import { PROJECTOR, SOLAR_HITBOXES } from "../machines/solar";
 import { DECK, DOCK } from "../machines/station";
@@ -43,7 +44,8 @@ export interface Structure {
     | "mixer"
     | "store"
     | "station"
-    | "solar";
+    | "solar"
+    | "spaceship";
   name: string;
   cost: Some;
   /** the only kind of place it fits; `open` is any level ground, `orbit` anywhere around the sun */
@@ -373,6 +375,19 @@ export const STRUCTURES = [
         out: [0, 0, -1],
       },
     ],
+  }),
+  structure({
+    id: "spaceship",
+    name: "Spaceship",
+    place: "open",
+    where: "open, level ground",
+    scale: CRAFT,
+    front: 0,
+    wide: 2.8,
+    near: 9,
+    girth: 1.4,
+    heights: [1.4],
+    bodies: CRAFT_BODIES,
   }),
   structure({
     id: "station",

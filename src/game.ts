@@ -85,15 +85,15 @@ export class Game {
     this.guide = new Guide(scene, pane, hand);
     this.dust = new Dust(scene);
     this.stardust = new Stardust(scene);
-    this.buildings = new Buildings(scene, this.dust, models, world);
+    this.player = new Player(world);
+    this.buildings = new Buildings(scene, this.dust, models, world, this.player);
     this.builder = new Builder(scene, screen.camera, parent, world, this.buildings, hand, bag, models, tools, story);
     this.overlay = new Overlay(parent, bag, screen.camera, isStill);
     this.overlay.onPick = (resource) => inventory.put(resource);
     inventory.onSieve = () => this.buildings.pipes.reconsider();
-    this.player = new Player(world);
     this.player.onLand = (strength) => {
-      const { position, up } = this.player;
-      this.dust.ring(position.clone().addScaledVector(up, -1.6), up, strength);
+      const { position, up, tall } = this.player;
+      this.dust.ring(position.clone().addScaledVector(up, 0.1 - tall), up, strength);
       this.buildings.shake(position, strength);
     };
     const [planet] = world.planets;
@@ -199,6 +199,7 @@ export class Game {
     this.world.move(dt);
     player.ride();
     if (this.isPlaying) player.update(dt, this.inventory.isOpen ? NO_KEYS : this.keys);
+    this.craft?.update(dt);
     player.aim(camera, isStill);
     listenFrom(camera);
     this.world.guide(this.story.next, this.story.visited, camera.position, dt);
@@ -210,9 +211,11 @@ export class Game {
       ? ""
       : this.leverInReach()
         ? "<kbd>E</kbd> Pull"
-        : tank
-          ? "<kbd>E</kbd> Open"
-          : "";
+        : this.canBoard
+          ? "<kbd>E</kbd> Get in"
+          : tank
+            ? "<kbd>E</kbd> Open"
+            : "";
     builder.note = this.inventory.isOpen ? "" : this.describe(tank);
     builder.update(
       dt,
@@ -243,7 +246,7 @@ export class Game {
     this.world.drawFog(renderer, this.camera, this.time, day);
     renderer.render(this.scene, this.camera);
     lightFrom(null, this.camera);
-    this.hand.render(renderer);
+    if (!this.craft?.isIn) this.hand.render(renderer);
   }
 
   private end(dt: number) {
@@ -267,6 +270,15 @@ export class Game {
   interact() {
     const lever = this.leverInReach();
     if (lever) return lever.pull();
+    const { craft: ship } = this;
+    if (ship?.isLanded && (ship.isIn || this.canBoard)) {
+      this.builder.setTool(null);
+      if (!ship.isIn) {
+        ship.enter();
+        return play("open");
+      }
+      return play(ship.leave() ? "close" : "deny");
+    }
     const tank = this.tankInReach();
     if (!tank) return;
     this.builder.release();
@@ -274,6 +286,13 @@ export class Game {
     const { fleet, pipes } = this.buildings;
     if (tank instanceof Ship) this.inventory.openShip(tank, () => fleet.docks);
     else this.inventory.open(tank.structure.name, tank.machine as Tank, () => pipes.comingTo(tank));
+  }
+  /** the one that you fly yourself */
+  get craft() {
+    return this.buildings.craft;
+  }
+  private get canBoard() {
+    return !!this.craft?.isInReach(this.camera.position, this.player.look);
   }
   private leverInReach() {
     const to = vec();
@@ -290,10 +309,12 @@ export class Game {
       const to = model.localToWorld(vec(0, HOLD.middle, 0)).sub(this.camera.position);
       return to.length() < REACH_SHIP && to.angleTo(look) < Math.atan(CARRIER / to.length());
     };
-    const ship = this.buildings.fleet.ships.find(isAimed);
+    const isSeated = !!this.craft?.isIn;
+    const ship = isSeated ? null : this.buildings.fleet.ships.find(isAimed);
     if (ship) return ship;
-    return this.nearestAimed(REACH_SOLAR, ({ machine, structure: { heights, scale, girth } }) =>
-      isTank(machine)
+    // from your seat you only get at what is in space
+    return this.nearestAimed(REACH_SOLAR, ({ machine, structure: { heights, scale, girth, place } }) =>
+      isTank(machine) && (!isSeated || place === "orbit")
         ? {
             reach: machine instanceof SolarStation ? REACH_SOLAR : REACH,
             heights: [...heights, 1.45].map((height) => height * scale),
@@ -304,6 +325,9 @@ export class Game {
   }
   /** What a building that you look at is doing. */
   private describe(tank: Ship | Building | null) {
+    const { craft: ship } = this;
+    if (ship?.isIn && ship.isLanded) return "<b>Spaceship</b><kbd>Space</kbd> Take off, <kbd>E</kbd> Get out";
+    if (this.canBoard) return "<b>Spaceship</b><kbd>E</kbd> Get in";
     if (tank) {
       const [name, words] = tank instanceof Ship ? ["Ship", tank.words] : [tank.structure.name, tank.machine!.words!];
       return `<b>${name}</b><kbd>E</kbd> Open, ${words[0]!.toLowerCase()}${words.slice(1)}`;

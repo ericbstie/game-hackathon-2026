@@ -147,8 +147,21 @@ export class Builder {
     private readonly story: Story,
   ) {
     this.hud = new BuildHud(parent, pictures);
-    const refusal = (structure: Structure) => (this.isTaken(structure) ? taken(structure) : undefined);
-    this.circle = new Circle(this.hud.element, [...models.keys()], pictureStructures(models), refusal, bag, story);
+    const refusal = (structure: Structure) =>
+      this.isTaken(structure)
+        ? taken(structure)
+        : buildings.craft?.isIn && structure.place !== "orbit"
+          ? "Get out of the ship first"
+          : undefined;
+    this.circle = new Circle(
+      this.hud.element,
+      [...models.keys()],
+      pictureStructures(models),
+      refusal,
+      (one) => this.costOf(one),
+      bag,
+      story,
+    );
     this.pipeTool = new PipeTool(scene, buildings.pipes, (ray, near, far) => this.footing(ray, near, far));
     this.marks = new Marks(scene);
     const second = [...models.values()].find((model) => model.second)?.second;
@@ -201,6 +214,7 @@ export class Builder {
     this.setTool(this.tool === tool ? null : tool);
   }
   setTool(tool: Tool | null) {
+    if (tool === "pipe" && this.buildings.craft?.isIn) return play("deny");
     this.takeBack();
     this.circle.close();
     if (tool === this.tool) return;
@@ -225,6 +239,7 @@ export class Builder {
   private choose() {
     const { chosen } = this.circle;
     if (!chosen) return this.circle.enter();
+    if (this.buildings.craft?.isIn && chosen.place !== "orbit") return play("deny");
     this.circle.close();
     this.pick = chosen;
     this.seat = null;
@@ -295,7 +310,9 @@ export class Builder {
   }
 
   /** What you get back for what makes room for it is taken off. */
-  private costOf({ cost }: Structure) {
+  private costOf({ id, cost }: Structure) {
+    // you pay for the spaceship once, and then it comes to where you are
+    if (id === "spaceship" && this.buildings.craft) return {};
     return this.old ? minus(cost, refundOf(this.old)) : cost;
   }
   private build(structure: Structure) {
@@ -303,9 +320,12 @@ export class Builder {
       play("deny");
       return this.hud.refuse();
     }
-    const building = this.buildings.add(structure, this.seat);
-    if (structure.isWired) this.coil!.building = building;
-    if (structure.one) this.pick = null;
+    if (structure.id === "spaceship") this.buildings.park(structure, this.seat);
+    else {
+      const building = this.buildings.add(structure, this.seat);
+      if (structure.isWired) this.coil!.building = building;
+    }
+    if (structure.one || structure.id === "spaceship") this.pick = null;
     this.seat = null;
     this.hand.kick = 1;
     play("place");
@@ -615,7 +635,7 @@ export class Builder {
     const pick = this.tool === "build" && !this.circle.isOpen ? this.pick : null;
     const wanted = this.circle.isOpen ? this.circle.chosen : pick;
     const goes = removal && this.target && "building" in this.target ? this.target.building : null;
-    const cost = this.half ? undefined : pick ? this.costOf(pick) : wanted?.cost;
+    const cost = this.half ? undefined : wanted && this.costOf(wanted);
     this.change = goes ? { some: refundOf(goes), way: 1 } : cost ? { some: cost, way: -1 } : null;
     const spots = this.world.planets.flatMap((planet) => planet.spots);
     this.marks.update(

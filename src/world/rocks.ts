@@ -24,8 +24,8 @@ export interface Rock {
   enter(from: THREE.Vector3, direction: THREE.Vector3): Cut | null;
   /** Whether a point is in it, or as good as. */
   holds(point: THREE.Vector3): boolean;
-  /** Moves a ball out of it. Returns which way, if that was needed. */
-  push(point: THREE.Vector3): THREE.Vector3 | null;
+  /** Moves a ball `wide` metres around a point out of it. Returns which way, if that was needed. */
+  push(point: THREE.Vector3, wide: number): THREE.Vector3 | null;
 }
 
 export class Rocks {
@@ -68,7 +68,7 @@ export class Rocks {
     return best && { far: best.far, normal: best.normal.clone() };
   }
   /** Moves someone, whose eyes are at `eyes`, along with `velocity`. Rocks in the way stop them, and they slide along. */
-  move(eyes: THREE.Vector3, velocity: THREE.Vector3, dt: number, tall: number) {
+  move(eyes: THREE.Vector3, velocity: THREE.Vector3, dt: number, tall: number, wide = GIRTH) {
     const steps = this.all.length ? Math.ceil((velocity.length() * dt) / 0.3) || 1 : 1;
     const up = vec();
     const ball = vec();
@@ -81,10 +81,10 @@ export class Rocks {
       for (let k = 0; k < 6 && !isFree; k++) {
         isFree = true;
         up.copy(eyes).normalize();
-        for (const lower of [0, tall - STEP - GIRTH])
+        for (const lower of [0, tall - STEP - wide])
           for (const rock of this.all) {
             ball.copy(eyes).addScaledVector(up, -lower);
-            const way = rock.push(ball);
+            const way = rock.push(ball, wide);
             if (!way) continue;
             eyes.copy(ball).addScaledVector(up, lower);
             velocity.addScaledVector(way, Math.max(0, -velocity.dot(way)));

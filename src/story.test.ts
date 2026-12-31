@@ -18,10 +18,10 @@ test("starts with what the first world needs", () => {
   expect([...story.offers].sort()).toEqual(["drill", "mixer", "store"]);
 });
 
-test("offers the magma extractor after the second drill, or as soon as you stand on a planet with a volcano", () => {
+test("offers the spaceship after the second drill, and the magma extractor where there is a volcano", () => {
   const settled = setUp();
   settled.update(new Bag(), having("drill", "drill"), prism);
-  expect([...settled.fresh]).toEqual(["extractor"]);
+  expect([...settled.fresh]).toEqual(["spaceship"]);
   const explorer = setUp();
   explorer.update(new Bag(), having(), cinder);
   expect(explorer.offers.has("extractor")).toBe(true);
@@ -56,14 +56,14 @@ test("offers what Tempest needs there, then the filter with the first energy cub
 test("sends you to one place at a time, each once you can do something there", () => {
   const story = setUp();
   const bag = new Bag();
-  const mixer = { structure: { id: "mixer" }, machine: { eaten: 0 } };
-  const all: unknown[] = [mixer];
+  const all: unknown[] = [];
+  const buildings = { all, craft: null as unknown } as Buildings;
   const nextOn = (planet?: Planet) => {
-    story.update(bag, { all } as Buildings, planet);
+    story.update(bag, buildings, planet);
     return story.next;
   };
   expect(nextOn(prism)).toBeNull();
-  mixer.machine.eaten = 2;
+  buildings.craft = {} as Buildings["craft"];
   expect(nextOn(prism)).toBe(cinder);
   expect(nextOn(cinder)).toBeNull();
   bag.add({ coil: 1 }, null);

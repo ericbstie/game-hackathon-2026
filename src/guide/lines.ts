@@ -6,6 +6,7 @@ import type { Structure } from "../building/structures";
 import type { Game } from "../game";
 import { entriesOf, type Resource, shortOf, type Some, sum } from "../resources";
 import { SolarStation } from "../machines/solar";
+import { isFree } from "../pipes/network";
 import type { Ship } from "../ships/ship";
 import type { Planet, Rod, Spot } from "../world/planet";
 import { SUN_AT, SUN_RADIUS } from "../world/sun";
@@ -33,13 +34,15 @@ export interface Line {
 const all = ({ buildings }: Game, ...ids: Structure["id"][]) =>
   buildings.all.filter(({ structure }) => ids.includes(structure.id));
 const DRILLS = ["drill", "fastdrill", "electricdrill"] as const;
-/** Those of them that pipes lead from to one of these, or to anything. */
-const joined = ({ buildings }: Game, from: Building[], to?: Structure["id"]) =>
+const hubOf = ({ buildings }: Game, building: Building) => buildings.pipes.network.hubs.get(building);
+/** Those of them that pipes lead from to one of these. */
+const joined = (game: Game, from: Building[], to: Building[]) =>
   from.filter((building) =>
-    [...(buildings.pipes.network.hubs.get(building)?.goals.keys() ?? [])].some(
-      (goal) => goal.building && (!to || goal.building.structure.id === to),
-    ),
+    [...(hubOf(game, building)?.goals.keys() ?? [])].some((goal) => goal.building && to.includes(goal.building)),
   );
+/** Whether a pipe can still start at one of them. */
+const isOpen = (game: Game, from: Building[]) =>
+  from.some((building) => hubOf(game, building)?.ports.some((port) => port.role !== "in" && isFree(port)));
 const isUsed = ({ machine }: Building) => !!machine?.eaten;
 const free = ({ world, buildings }: Game, kind: Spot["kind"]) =>
   world.planets.flatMap(({ spots }) => spots.filter((spot) => spot.kind === kind && !buildings.on(spot)));
@@ -63,7 +66,10 @@ const forSun = (game: Game) =>
 
 /** Whether the first drill is joined to the first mixing chamber, or that got something in another way. */
 const isMixing = (game: Game) =>
-  joined(game, all(game, ...DRILLS), "mixer").length > 0 || all(game, "mixer").some(isUsed);
+  joined(game, all(game, ...DRILLS), all(game, "mixer")).length > 0 || all(game, "mixer").some(isUsed);
+/** The mixing chambers on Cinder that get ore. */
+const withOre = (game: Game) =>
+  near(game, "volcano", "mixer").filter((mixer) => joined(game, near(game, "volcano", ...DRILLS), [mixer]).length);
 const priceOf = (...ids: Structure["id"][]) => ids.reduce((sum, id) => sum + (COSTS[id].dense ?? 0), 0);
 /** and some for the first coils */
 const ON_CINDER = priceOf("extractor", "drill", "mixer") + 20;
@@ -88,10 +94,8 @@ const pipe = (
   {
     words: start,
     follows: true,
-    isDone: (game) => {
-      const { isLaying, from: first } = game.builder.pipeTool;
-      return (isLaying && (!first || from(game).includes(first))) || isDone(game);
-    },
+    isDone: (game) => from(game).some((building) => game.builder.pipeTool.comesFrom(building)) || isDone(game),
+    note: (game) => (isOpen(game, from(game)) ? "" : "or on the open end of its pipe"),
     about: (game) => [from(game)],
   },
   { words: end, follows: true, isDone, about: (game) => [to(game)] },
@@ -131,7 +135,7 @@ export const LINES: Line[] = [
     ["Press [2] to pipe the dense ore into it", "Click on the mixing chamber", "Now click on the chest"],
     (game) => all(game, "mixer"),
     (game) => all(game, "store"),
-    (game) => joined(game, all(game, "mixer"), "store").length > 0,
+    (game) => joined(game, all(game, "mixer"), all(game, "store")).length > 0,
   ),
   {
     words: "Press [E] at the chest and take the dense ore",
@@ -147,9 +151,9 @@ export const LINES: Line[] = [
   },
   ...pipe(
     ["Press [2] to pipe its ore to a mixing chamber", "Click on the new drill", "Now click on a mixing chamber"],
-    (game) => all(game, ...DRILLS).filter((drill) => !joined(game, [drill]).length),
+    (game) => all(game, ...DRILLS).filter((drill) => !joined(game, [drill], all(game, "mixer")).length),
     (game) => all(game, "mixer"),
-    (game) => joined(game, all(game, ...DRILLS)).length > 1 || isFound(game, "volcano"),
+    (game) => joined(game, all(game, ...DRILLS), all(game, "mixer")).length > 1 || isFound(game, "volcano"),
   ),
   {
     words: `Press [E] at a storage chest and take ${ON_CINDER} dense ore`,
@@ -196,18 +200,19 @@ export const LINES: Line[] = [
     ["Press [2] to pipe the ore into it", "Click on the drill", "Now click on the mixing chamber"],
     (game) => near(game, "volcano", ...DRILLS),
     (game) => near(game, "volcano", "mixer"),
-    (game) => joined(game, near(game, "volcano", ...DRILLS), "mixer").length > 0 || game.story.met.has("obsidian"),
+    (game) => withOre(game).length > 0 || game.story.met.has("obsidian"),
   ),
   ...pipe(
     ["Press [2] to pipe the magma into it", "Click on the magma extractor", "Now click on the mixing chamber"],
     (game) => all(game, "extractor"),
-    (game) => near(game, "volcano", "mixer"),
-    (game) => joined(game, all(game, "extractor"), "mixer").length > 0 || game.story.met.has("obsidian"),
+    withOre,
+    (game) => joined(game, all(game, "extractor"), withOre(game)).length > 0 || game.story.met.has("obsidian"),
   ),
   {
     words: "Press [E] at the mixing chamber and take the obsidian",
+    follows: true,
     isDone: (game) => has(game, "obsidian", 1) || game.story.met.has("coil"),
-    about: (game) => [near(game, "volcano", "mixer")],
+    about: (game) => [withOre(game)],
   },
   {
     words: "Press [E] at a mixing chamber and put in dense ore and obsidian",
@@ -254,7 +259,8 @@ export const LINES: Line[] = [
     ["Press [2] to pipe the charge into it", "Click on the harvester", "Now click on the mixing chamber"],
     (game) => all(game, "harvester"),
     (game) => near(game, "bolt", "mixer"),
-    (game) => joined(game, all(game, "harvester"), "mixer").length > 0 || game.story.met.has("cube"),
+    (game) =>
+      joined(game, all(game, "harvester"), near(game, "bolt", "mixer")).length > 0 || game.story.met.has("cube"),
   ),
   {
     words: "Press [E] at it and put in dense ore",

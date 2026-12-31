@@ -284,8 +284,13 @@ export class PipeTool {
     return !!this.start;
   }
   /** the machine that the pipe you are laying starts at */
-  get from() {
-    return this.start && isNode(this.start) ? this.start.building : undefined;
+  /** Whether what this machine gives runs into the pipe in hand. */
+  comesFrom(building: Building) {
+    const { start } = this;
+    if (!start) return false;
+    const goals = this.pipes.network.hubs.get(building)?.goals;
+    const nodes = isNode(start) ? [start] : [start.on!.run.a, start.on!.run.b];
+    return nodes.some((node) => (node.building === building && node.role !== "in") || goals?.has(node));
   }
   /** Returns whether it did anything. */
   click() {

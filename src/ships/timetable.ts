@@ -102,6 +102,7 @@ export class Timetable {
     if (stops.some(({ waits }) => waits.length > 1))
       return "One of the waits is enough, unless there is an “and” between them";
     if (stops.length > 1) return "After the last stop it starts again";
+    if (this.ports().length < 2) return "";
     return stops.length
       ? "Choose another stop to send it back and forth"
       : "Choose two stops, and it goes back and forth";

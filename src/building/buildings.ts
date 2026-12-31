@@ -87,7 +87,11 @@ export class Buildings {
 
     const building: Building = { structure, place, spot, model, solids: [], builtAt: this.time };
     if (place instanceof Orbit) this.launch(building, place);
-    else this.harden(building, structure.bodies ?? [{ x: 0, z: 0, ...solid }]);
+    else {
+      const bodies = structure.bodies ?? [{ x: 0, z: 0, ...solid }];
+      this.harden(building, bodies);
+      if (structure.foot) this.harden(building, bodies, structure.foot);
+    }
     building.machine = this.makeMachine(building);
     this.all.push(building);
     if (old) this.pipes.pass(old, building, sourceOf(building));
@@ -126,12 +130,13 @@ export class Buildings {
     this.world.orbits.add(orbit);
     this.world.obstacles.add(building.hull);
   }
-  /** Gives a building something to bump into. */
-  private harden({ structure: { scale }, place: { planet, up }, model, solids }: Building, bodies: Body[]) {
+  /** Gives a building something to bump into, or its base, which goes `deep` metres into the ground. */
+  private harden({ structure: { scale }, place: { planet, up }, model, solids }: Building, bodies: Body[], deep = 0) {
     if (!planet) return;
     for (const { x, z, r, top } of bodies) {
       const at = vec(x, 0, z).multiplyScalar(scale).applyQuaternion(model.quaternion).add(model.position);
-      const solid = { at: at.sub(planet.centre), up, scale, top, r };
+      at.sub(planet.centre).addScaledVector(up, -deep);
+      const solid = deep ? { at, up, scale, top: deep / scale, r: [r[0]!] } : { at, up, scale, top, r };
       planet.solids.push(solid);
       solids.push(solid);
     }

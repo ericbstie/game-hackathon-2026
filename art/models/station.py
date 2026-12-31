@@ -3,10 +3,12 @@ game slides an arm out of the dock and lays the pipes that lead into it."""
 
 from kit import *
 
-model = Model((-2.1, -0.4, -1.75), (2.1, 3.3, 1.75), pixels=3072, ships=2048, levels=(9000, 4200, 1300))
+model = Model((-2.1, -1.15, -1.75), (2.1, 3.3, 1.75), pixels=3072, ships=2048, levels=(9000, 4200, 1300))
 
 # the deck: its middle along x, from there to a side and to a cut corner, where its shoulder starts, and its top
 DECK, WALL, CORNER, KNEE, TOP = 0.33, 1.38, 1.46, 0.09, 0.25
+LOW = -1.06
+"""How far it goes into the ground, so that it can stand on a slope."""
 # the dock: its middle, half its size along x and z, where the slant starts, and its top
 AT_X, AT_Z, DEEP, WIDE, SLOPE, PEAK = -1.36, -0.25, 0.42, 0.33, 1.36, 2.02
 BLADE = 0.50
@@ -36,7 +38,7 @@ def deck(p):
 def step(p):
     """Low enough to walk up onto the deck."""
     return smooth_max(
-        smooth_max(octagon(p, 0.10), -octagon(p, -0.10), 0.02), np.maximum(p[:, Y], -0.35 - p[:, Y]), 0.03
+        smooth_max(octagon(p, 0.10), -octagon(p, -0.10), 0.02), np.maximum(p[:, Y], LOW - p[:, Y]), 0.03
     )
 
 
@@ -48,7 +50,7 @@ def tower(p):
     core = smooth_max(core, y - PEAK, 0.05)
     out = octagonal(x, z, DEEP + 0.13, WIDE + 0.15, 0.13)
     skirt = smooth_max(smooth_max(out, slanted(out, y - 0.36), 0.04), y - 0.58, 0.04)
-    return smooth_max(np.minimum(core, skirt), -0.34 - y, 0.04)
+    return smooth_max(np.minimum(core, skirt), LOW - y, 0.04)
 
 
 def octagonal(x, z, deep, wide, corner):
@@ -138,7 +140,7 @@ model.part("lamps", balls(lamps, 0.05), "crystal", 480, 0.009)
 cups = union(*[ring((x, TOP, z), 0.055, 0.020) for x, _, z in lamps])
 model.part("cups", cups, "brass", 700, 0.008, along="around y")
 
-fin = foot(CORNER + 0.05, 0.085, KNEE + 0.02, TOP - 0.03, CORNER - 0.18, -0.36, CORNER + 0.20)
+fin = foot(CORNER + 0.05, 0.085, KNEE + 0.02, TOP - 0.03, CORNER - 0.18, LOW - 0.02, CORNER + 0.20)
 feet = union(*[facing_out(fin, a) for a in np.radians((45, 135, 225, 315))])
 model.part("feet", wobble(lambda p: feet(p - vec(DECK, 0, 0)), 0.005, 5, 2), "porcelain", 1100, 0.011, calm=True)
 

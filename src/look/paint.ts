@@ -269,10 +269,13 @@ export function addStudioLight(scene: THREE.Scene) {
 export function takePictures<K extends string>(
   objects: Record<K, THREE.Object3D>,
   size: number,
-  view: { turn: number; high: number; near: number },
+  /** nothing lower than `low` shows */
+  view: { turn: number; high: number; near: number; low?: number },
 ) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(size, size);
+  const { low = -Infinity } = view;
+  if (view.low !== undefined) renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -low)];
   const pictures = {} as Record<K, string>;
   for (const key in objects) {
     const object = objects[key];
@@ -283,6 +286,7 @@ export function takePictures<K extends string>(
       if (o.userData.extra === "ink") o.visible = false;
     });
     const box = new THREE.Box3().setFromObject(object);
+    box.min.y = Math.max(box.min.y, low);
     const centre = box.getCenter(new THREE.Vector3());
     const far = (box.getSize(new THREE.Vector3()).length() / 2 / Math.sin(Math.PI / 12)) * view.near;
     const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 60);

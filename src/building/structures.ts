@@ -278,6 +278,7 @@ export const STRUCTURES = [
     scale: 5.5,
     front: 0,
     wide: 3.3,
+    foot: 2,
     girth: 0.6,
     heights: [0.3, 1, 1.8, 2.6],
     ports: quarters.map((a) => ({
@@ -381,7 +382,7 @@ export const STRUCTURES = [
     scale: 4,
     front: 0,
     wide: 7.6,
-    foot: 1.4,
+    foot: 3,
     near: 17,
     fresh: 7,
     heights: [0.2, 0.8, 1.4],

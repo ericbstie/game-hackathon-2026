@@ -62,11 +62,20 @@ function calmStrokes(model: THREE.Object3D) {
 }
 
 export function pictureStructures(models: Map<Structure, StructureModel>) {
-  const objects = Object.fromEntries([...models].map(([{ id }, { model }]) => [id, model.clone()])) as Record<
-    Id,
-    THREE.Object3D
-  >;
-  return takePictures(objects, 192, { turn: -0.6, high: 0.35, near: 0.9 });
+  const all = [...models];
+  const take = (some: typeof all, low?: number) =>
+    takePictures(Object.fromEntries(some.map(([{ id }, { model }]) => [id, model.clone()])), 192, {
+      turn: -0.6,
+      high: 0.35,
+      near: 0.9,
+      low,
+    });
+  // without the bases that go into the ground
+  const isDeep = ([{ foot }]: (typeof all)[number]) => foot !== undefined;
+  return {
+    ...take(all.filter(isDeep), -0.12),
+    ...take(all.filter((one) => !isDeep(one))),
+  } as Record<Id, string>;
 }
 
 /** The tool itself, and a piece of pipe with a bend in it. */

@@ -3,7 +3,7 @@ top. The game draws the glass, what is in it and those pipes."""
 
 from kit import *
 
-model = Model((-1.4, -0.62, -1.4), (1.4, 3.0, 1.4), ships=1536)
+model = Model((-1.4, -0.95, -1.4), (1.4, 3.0, 1.4), ships=1536)
 
 # the glass: its bottom and top, how wide it is there, and how much wider in the middle
 BOTTOM, TOP, GLASS, BULGE = 0.88, 2.20, 0.74, 0.13
@@ -22,7 +22,7 @@ def body(p):
 
 
 def sole(p):
-    return smooth_max(np.abs(out(p) - 0.915) - 0.055, np.abs(p[:, Y]) - 0.085, 0.03)
+    return smooth_max(np.abs(out(p) - 0.915) - 0.055, np.maximum(p[:, Y] - 0.085, -0.86 - p[:, Y]), 0.03)
 
 
 def rod(angle):
@@ -42,7 +42,7 @@ model.part("cap", cylinder((0, DOME + 0.50, 0), 0.15, 0.055, 0.03), "brass", 560
 model.part("rods", wobble(tubes([rod(a) for a in np.radians((45, 140, 220, 315))], 2), 0.003, 6), "brass", 1240, 0.0075)
 collar = ring((0, 2.515, 0.655), 0.185, 0.040, Z, 1.1)
 model.part("collars", union(*[facing_out(collar, a) for a in INLETS]), "brass", 1610)
-fin = foot(0.95, 0.085, 0.56, 0.72, 0.72, -0.56, 1.20)
+fin = foot(0.95, 0.085, 0.56, 0.72, 0.72, -0.88, 1.20)
 feet = union(*[facing_out(fin, a) for a in np.radians((45, 135, 225, 315))])
 model.part("feet", wobble(feet, 0.005, 5, 2), "porcelain", 1860, 0.010, calm=True)
 # a red valve on the pipe that leads out

@@ -2,10 +2,12 @@
 
 from kit import *
 
-model = Model((-1.2, -0.2, -1.2), (1.2, 3.9, 1.2), pixels=3072, ships=2048, levels=(9000, 5200, 1600))
+model = Model((-1.2, -0.64, -1.2), (1.2, 3.9, 1.2), pixels=3072, ships=2048, levels=(9000, 5200, 1600))
 
 # the base: from its middle to a side and to a cut corner, where the shoulder starts, and its top
 WALL, CORNER, KNEE, DECK = 0.57, 0.66, 0.50, 0.84
+DEEP = 0.56
+"""How far it goes into the ground, so that it can stand on a slope."""
 """Of each blade: its place along z, half its length (which reaches the edge of the base), its top."""
 BLADES = [(z * 0.27, 0.555 if abs(z) < 1 else 0.465, 3.64 if abs(z) < 1 else 3.20) for z in (-1.5, -0.5, 0.5, 1.5)]
 PORTS = [i * np.pi / 2 for i in range(4)]
@@ -83,7 +85,7 @@ def neck(p):
 
 
 def sole(p):
-    return smooth_max(np.abs(octagon(p, -0.04)) - 0.05, np.abs(p[:, Y]) - 0.075, 0.03)
+    return smooth_max(np.abs(octagon(p, -0.04)) - 0.05, np.maximum(p[:, Y] - 0.075, -DEEP - p[:, Y]), 0.03)
 
 
 for i, one in enumerate(BLADES):
@@ -95,7 +97,7 @@ model.part("seams", seams, "brass", 5580, 0.0075)
 model.part("necks", wobble(at_ports(neck), 0.004, 6, 3), "porcelain", 2230, calm=True)
 model.part("rims", wobble(at_ports(ring((0, PORT, FACE), 0.134, 0.031, Z, 0.9)), 0.003, 6, 1), "brass", 3220, 0.006)
 model.part("throats", at_ports(cylinder((0, PORT, WALL - 0.12), 0.116, 0.02, 0.005, Z)), "dark", 370)
-fin = foot(CORNER + 0.02, 0.065, KNEE, 0.60, CORNER - 0.14, -0.12, CORNER + 0.19)
+fin = foot(CORNER + 0.02, 0.065, KNEE, 0.60, CORNER - 0.14, -DEEP - 0.02, CORNER + 0.19)
 feet = union(*[facing_out(fin, a + np.pi / 4) for a in PORTS])
 model.part("feet", wobble(feet, 0.005, 5, 2), "porcelain", 1860, 0.009, calm=True)
 

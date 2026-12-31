@@ -28,6 +28,8 @@ const TURNS = 1.5;
 /** how far from the dock it waits for its turn, and how much further for every ship before it */
 const WAITS = 105;
 const BEHIND = 18;
+/** so far from the dock it is out of the way of the next one */
+const CLEAR = 70;
 /** so far from the dock it moves along with the station */
 const WITH = { all: 140, none: 300 };
 
@@ -57,7 +59,7 @@ interface Flight {
   gone: number;
   speed: number;
   /** the station that it left, and where that was then, and where the one it goes to will be */
-  from?: { dock: Dock; frame: Frame };
+  from?: { dock: Dock; frame: Frame; isClear?: boolean };
   end: Frame;
 }
 const copyOf = ({ position, turn }: Frame): Frame => ({ position: position.clone(), turn: turn.clone() });
@@ -214,14 +216,14 @@ export class Ship implements Tank, Load {
 
   private leave(dock: Dock, goal: Ship["goal"]) {
     dock.berth.harden(false);
-    dock.forget(this);
     this.dock = null;
     this.fly(goal, goal.isAside ? dock.way(1).slice(0, 2) : dock.way(1), dock);
     playAt("launch", this.model.position, 1.4);
   }
   /** Somewhere else than where it was going. */
-  private turnTo(goal: Ship["goal"], { to, speed, gone, route }: Flight) {
+  private turnTo(goal: Ship["goal"], { to, from, speed, gone, route }: Flight) {
     to.forget(this);
+    from?.dock.forget(this);
     const { position, quaternion } = this.model;
     const way = vec(0, 0, 1).applyQuaternion(quaternion);
     const isUp = gone > 60 && route.length - gone > 60;
@@ -277,6 +279,10 @@ export class Ship implements Tank, Load {
       return point.lerp(along(point, end, to.berth.frame), 1 - smoothstep(length - metres, WITH.all, WITH.none));
     };
     const { gone } = flight;
+    if (from && !from.isClear && (gone > CLEAR || left < 1)) {
+      from.isClear = true;
+      from.dock.forget(this);
+    }
     const position = at(gone);
     // which way is up changes along the way from that of the one station to that of the other
     const up = vec(0, 1, 0).applyQuaternion((from?.dock ?? to).berth.frame.turn);
@@ -328,6 +334,7 @@ export class Ship implements Tank, Load {
   }
   remove() {
     this.flight?.to.forget(this);
+    this.flight?.from?.dock.forget(this);
     this.dock?.forget(this);
     this.model.removeFromParent();
   }

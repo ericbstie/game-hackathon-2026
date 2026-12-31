@@ -112,7 +112,7 @@ export class Dock implements Port {
     else if (!this.lumps.length) this.reach = Math.max(0, this.reach - dt / REACH);
     arm.slide(this.reach);
     if (this.reach === 1 && !wasHolding) {
-      playAt("join", arm.live.mesh.getWorldPosition(vec()));
+      playAt("dock", arm.live.mesh.getWorldPosition(vec()));
       this.ship?.shake(0.5);
     }
 
@@ -120,6 +120,7 @@ export class Dock implements Port {
     if (this.isHolding && this.since > APART) {
       const out = this.ship!.unload((resource) => accepts(resource, this.lumpsInside));
       if (out) {
+        playAt("unload", this.ship!.model.position, 0.7);
         this.since = 0;
         this.lumps.push({ resource: out, s: arm.length, isLoading: false });
       }

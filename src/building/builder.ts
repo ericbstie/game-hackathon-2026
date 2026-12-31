@@ -8,6 +8,7 @@ import { clamp, flatten, ease, TAU, vec, Y } from "../math";
 import type { Change } from "../overlay";
 import { priceOf } from "../pictures";
 import type { Run } from "../pipes/network";
+import { exits } from "../pipes/route";
 import { PipeTool, TURN } from "../pipes/tool";
 import { entriesOf, minus, nameOf, noCounts, shortOf, type Some } from "../resources";
 import { play } from "../sound";
@@ -39,6 +40,10 @@ const LEVEL = { open: 1.25, slab: 0.6 };
 const STEEPEST = 0.5;
 /** how far a machine reaches into the ground, in metres */
 const FOOT = 0.4;
+/** how far to the side of a lightning bolt the way out of a harvester points at least, as an angle */
+const ASIDE = Math.PI / 2;
+/** the room that a pipe needs to come out of a machine and bend, in metres */
+const BEND = 4;
 /** how far from your feet it stands at least, as a part of how far off you can put it down */
 const AT_FEET = 0.75;
 /** why something can't stand somewhere, when it could a little further on */
@@ -453,7 +458,15 @@ export class Builder {
     if (!isLevel || up.angleTo(straight) > STEEPEST) return { place, problem: STEEP };
     if (this.isUnderRock(structure, place, planet)) return { place, problem: LOW };
     const isClose = planet.solids.some((solid) => solid.at.distanceTo(local) < wide + solid.r[0]! * solid.scale + 0.6);
-    return { place, problem: isClose ? CLOSE : undefined };
+    const isBlocking = exits(planet, this.buildings.pipes.network).some(
+      ({ at: mouth, out }) =>
+        mouth
+          .clone()
+          .addScaledVector(out, BEND / 2)
+          .distanceTo(place.position) <
+        wide + BEND,
+    );
+    return { place, problem: isClose || isBlocking ? CLOSE : undefined };
   }
   /** Whether rock is in the way of it above the ground. */
   private isUnderRock(structure: Structure, { position, turn }: Place, planet: Planet) {
@@ -486,15 +499,26 @@ export class Builder {
       problem: this.isTaken(structure) ? taken(structure) : isClose ? "Too close, move back" : undefined,
     };
   }
-  /** Its front towards you, in steps, plus however far you turned it. */
-  private seatOn(place: Place, { scale, lift, front, place: kind }: Structure, spot?: Spot): Seat {
+  /** Its front towards you, in steps, plus however far you turned it. A lightning bolt is never right in front of it. */
+  private seatOn(place: Place, { scale, lift, front, place: kind, isWired }: Structure, spot?: Spot): Seat {
     if (kind === "orbit") return { place, position: place.position.clone(), turn: place.turn.clone() };
     if (this.old) {
       const { position, quaternion } = this.old.model;
       return { place, spot, position: position.clone(), turn: quaternion.clone(), old: this.old };
     }
-    const to = vec().subVectors(this.camera.position, place.position).applyQuaternion(place.turn.clone().invert());
-    const steps = Math.round((Math.atan2(to.x, to.z) - front) / TURN) + this.turns;
+    const angleTo = (point: THREE.Vector3) => {
+      const to = vec().subVectors(point, place.position).applyQuaternion(place.turn.clone().invert());
+      return Math.atan2(to.x, to.z);
+    };
+    let faces = angleTo(this.camera.position);
+    if (isWired) {
+      const bolts = this.world.planets.flatMap(({ spots }) => spots).filter((other) => other.kind === "bolt");
+      const far = (bolt: Spot) => bolt.position.distanceTo(place.position);
+      const bolt = angleTo(bolts.reduce((best, other) => (far(other) < far(best) ? other : best)).position);
+      const beside = Math.atan2(Math.sin(faces - bolt), Math.cos(faces - bolt));
+      if (Math.abs(beside) < ASIDE) faces = bolt + (beside < 0 ? -ASIDE : ASIDE);
+    }
+    const steps = Math.round((faces - front) / TURN) + this.turns;
     return {
       place,
       spot,

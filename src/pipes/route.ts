@@ -96,13 +96,18 @@ export function findWay(from: Joint & { out: THREE.Vector3 }, to: Joint, planet:
   return first ?? { line: lineThrough([from.at.clone(), to.at.clone()], () => upA), problem: "tight" };
 }
 
-/** Whether it runs right in front of the only way out of a machine that has no pipe yet. */
-function blocksExit({ frames }: Line, from: Joint, to: Joint, planet: Planet, { nodes }: Network) {
+/** The only ways out of machines that have no pipe yet. */
+export function exits(planet: Planet, { nodes }: Network) {
   const outs = [...nodes].filter((node) => node.role === "out" && node.planet === planet);
+  return outs.filter(
+    (node) => !node.links.length && !outs.some((other) => other !== node && other.building === node.building),
+  );
+}
+/** Whether it runs right in front of one of those. */
+function blocksExit({ frames }: Line, from: Joint, to: Joint, planet: Planet, network: Network) {
   const near = vec();
-  return outs.some((node) => {
-    if (node.links.length || node === from || node === to) return false;
-    if (outs.some((other) => other !== node && other.building === node.building)) return false;
+  return exits(planet, network).some((node) => {
+    if (node === from || node === to) return false;
     return frames.some(({ at }) => {
       const ahead = clamp(near.subVectors(at, node.at).dot(node.out), 0, AHEAD);
       return near.copy(node.at).addScaledVector(node.out, ahead).distanceTo(at) < 2.1 * RADIUS;

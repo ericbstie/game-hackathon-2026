@@ -72,7 +72,7 @@ function onFace(x: number, up: number, out: number) {
   return spot;
 }
 const DIAL = 0.066;
-const STICK: XYZ = [-0.25, 1.0, 0.68];
+const STICK: XYZ = [-0.25, 1.068, 0.68];
 
 /** What the needles are for. The far end of a dial is at `most`, and the first half of it is for what is slow or low. */
 const SPEED = { x: 0.165, most: 125 };
@@ -107,6 +107,7 @@ export async function loadCraft() {
   const grip = new THREE.Group().add(stick!);
   grip.name = "stick";
   grip.position.set(...STICK);
+  grip.scale.setScalar(0.88);
   glove!.name = "glove";
   glove!.scale.setScalar(0.235);
   glove!.position.set(0.004, 0.232, 0.05);
@@ -284,7 +285,7 @@ export class Craft {
   }
 }
 
-/** The corners of the window where it is `row` of PANES, clockwise from the front. */
+/** The corners of the window where it is a row of PANES, counterclockwise from the front. */
 const cornersOf = ([z, wide, up, down, cut]: (typeof PANES)[number]) =>
   (
     [
@@ -312,9 +313,9 @@ function makeGlass() {
   };
   for (let i = 0; i < 8; i++) {
     const k = (i + 1) % 8;
-    triangle(i, hoop[i]!, front[i]!, front[k]!);
-    triangle(i, hoop[i]!, front[k]!, hoop[k]!);
-    if (i > 1) triangle(8, front[0]!, front[i]!, front[i - 1]!);
+    triangle(i, hoop[i]!, front[k]!, front[i]!);
+    triangle(i, hoop[i]!, hoop[k]!, front[k]!);
+    if (i > 1) triangle(8, front[0]!, front[i - 1]!, front[i]!);
   }
   const geometry = new THREE.BufferGeometry()
     .setAttribute("position", new THREE.Float32BufferAttribute(at, 3))
@@ -332,8 +333,8 @@ function makeGlass() {
         // strokes that slant over every pane, and slide a little as you move
         float x=at.x*.9+at.y*.75+at.z*.55+which*.37+dot(e,vec3(.3,.2,.1)), rough=n3(vec3(at.x*21.,at.y*21.,at.z*9.+which))*.05;
         float t=fract(x*1.15)+rough, stroke=smoothstep(.10,.13,t)*smoothstep(.27,.24,t)+.7*smoothstep(.32,.34,t)*smoothstep(.39,.37,t);
-        if(facing<0.){ gl_FragColor=vec4(fogged(vec3(.80,.95,1.),vec3(0.),.4,seenAt),.030*stroke+.04*turn*turn); }
-        else { vec3 c=mix(vec3(.055,.13,.17),vec3(.60,.88,.90),clamp(.75*stroke+.55*turn*turn,0.,1.)); gl_FragColor=vec4(fogged(c,vec3(0.),.4,seenAt),.40+.35*stroke+.25*turn); }
+        if(facing<0.){ float aside=which<7.5?1.:.25; gl_FragColor=vec4(fogged(vec3(.80,.95,1.),vec3(0.),.4,seenAt),aside*(.050*stroke+.030*turn)); }
+        else { vec3 c=mix(vec3(.055,.13,.17),vec3(.60,.88,.90),clamp(.75*stroke+.55*turn*turn,0.,1.)); gl_FragColor=vec4(fogged(c,vec3(0.),.4,seenAt),.16+.34*stroke+.30*turn); }
         #include <colorspace_fragment>
       }`,
   });
@@ -365,6 +366,7 @@ function makeLight() {
   light.name = "light";
   light.position.set(...HATCH);
   light.renderOrder = 4;
+  light.visible = false;
   return light;
 }
 
@@ -372,7 +374,7 @@ function makeDials() {
   const red = new THREE.MeshBasicMaterial({ color: "#c4302e" });
   const brass = new THREE.MeshToonMaterial({ color: "#bd8c38" });
   const needle = (name: string, x: number) => {
-    const spot = onFace(x, 0.004, 0.015);
+    const spot = onFace(x, 0.004, 0.0185);
     const hand = new THREE.Mesh(new THREE.ConeGeometry(0.0055, DIAL * 0.95, 4).translate(0, DIAL * 0.32, 0), red);
     hand.scale.z = 0.35;
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.006, 8).rotateX(TAU / 4), brass);
@@ -381,7 +383,7 @@ function makeDials() {
     turning.rotation.z = 2.27;
     return spot.add(turning);
   };
-  const cross = onFace(0.415, 0.004, 0.016);
+  const cross = onFace(0.415, 0.004, 0.018);
   const puck = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0105, 0.005, 10).rotateX(TAU / 4), red);
   puck.name = "puck";
   cross.add(puck);

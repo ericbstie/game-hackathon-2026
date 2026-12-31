@@ -1,10 +1,11 @@
 // What travels through the pipes, in whole lumps. In a mixing chamber some of them become something new.
 import * as THREE from "three";
-import { CUBING, MIXING } from "./balance";
+import { COILING, CUBING, MIXING } from "./balance";
 
 /** In the order they settle, from the bottom up. */
 export const CSS = {
   obsidian: "#17111f",
+  coil: "#5d2f86",
   cube: "#4fe07a",
   dense: "#3d95ff",
   magma: "#ff8436",
@@ -14,7 +15,7 @@ export const CSS = {
 };
 export type Resource = keyof typeof CSS;
 /** The light that comes from them: for what glows, and for whatever has to stand out from something dark. */
-export const SHINE: Record<Resource, string> = { ...CSS, obsidian: "#efbfe0" };
+export const SHINE: Record<Resource, string> = { ...CSS, obsidian: "#efbfe0", coil: "#b483ff" };
 export const RESOURCES = Object.keys(CSS) as Resource[];
 const coloursOf = (css: Record<Resource, string>) =>
   Object.fromEntries(RESOURCES.map((resource) => [resource, new THREE.Color(css[resource])])) as Record<
@@ -31,6 +32,7 @@ const NAMES: Partial<Record<Resource, string>> = {
   dense: "Dense ore",
   charge: "Lightning charge",
   cube: "Energy cube",
+  coil: "Obsidian coil",
 };
 export const nameOf = (resource: Resource) => NAMES[resource] ?? resource[0]!.toUpperCase() + resource.slice(1);
 
@@ -59,6 +61,7 @@ export interface Recipe {
 /** The first ones go first. */
 export const RECIPES: Recipe[] = [
   { from: { dense: 4, charge: 2 }, makes: "cube", every: CUBING },
+  { from: { dense: 4, obsidian: 1 }, makes: "coil", every: COILING },
   { from: { ore: 1, magma: 1 }, makes: "obsidian", every: MIXING },
   { from: { ore: 2 }, makes: "dense", every: MIXING },
 ];

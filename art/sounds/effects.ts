@@ -343,17 +343,46 @@ const EFFECTS = {
         [air(0.2, 700, 1500, 0.05, 0.05), 0.02, 0.3],
       ),
   },
-  /** a harvester presses a charge out of the lightning */
+  // the harvester
+  /** a bead of lightning is drawn out of the bolt */
   zap: {
-    loud: -22,
-    takes: 5,
+    loud: -30,
+    takes: 6,
     make: () =>
       mix(
-        [arc(0.3, 0.06), 0, 1],
-        [arc(0.16, 0.03), random(0.07, 0.13), 0.6],
+        [arc(0.12, random(0.012, 0.025)), 0, 1],
+        [arc(0.09, 0.014), random(0.03, 0.06), 0.6],
+        [sparks(0.2, 120, 0.06), 0.01, 0.3],
+      ),
+  },
+  /** its press comes down and stops dead */
+  press: {
+    loud: -21,
+    takes: 4,
+    make: () =>
+      mix(
+        [thud(62, 0.05), 0, 1],
+        [strike("machine", 118, 900, 16), 0, 0.8],
+        [shape(filter(noise(0.4), "high", 3000), hit(0.03, 0.09)), 0.07, 0.07],
+      ),
+  },
+  /** the finished charge shoots out, and the press goes up again */
+  discharge: {
+    loud: -20,
+    takes: 4,
+    make: () =>
+      mix(
+        [arc(0.35, 0.07), 0, 1],
+        [thud(74, 0.05), 0, 0.7],
         [sparks(0.5, 260, 0.13), 0.02, 0.4],
-        [strike("machine", 120, 800, 12), 0.2, 0.7],
-        [thud(70, 0.05), 0.2, 0.5],
+        [
+          shape(
+            filter(noise(0.6), "band", (t) => 500 + 1500 * t, 0.8),
+            swell(0.5),
+          ),
+          0.18,
+          0.2,
+        ],
       ),
   },
   // the end

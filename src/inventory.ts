@@ -1,7 +1,9 @@
-// What you see when you open a mixing chamber or a storage tank: its layers, how much there is of everything, and the filters
-// of its entries. A click on a layer takes it with you, and a click on something in your bag puts it in.
+// What you see when you open a mixing chamber, a storage tank or a universe filter: its layers, how much there is of
+// everything, and what may come in and go out. A click on a layer takes it with you, and a click on something in your bag puts it in.
 import type { Bag } from "./bag";
+import { Filter } from "./machines/filter";
 import type { Tank } from "./machines/machine";
+import { Mixer } from "./machines/mixer";
 import { Store } from "./machines/store";
 import type { Change } from "./overlay";
 import { pictureOf } from "./pictures";
@@ -95,8 +97,13 @@ export class Inventory {
   private layerOf(resource: Resource) {
     return this.element.querySelector<HTMLElement>(`[data-layer=${resource}]`);
   }
-  /** How much of something in your bag a click would put in. */
+  /** The recipes that you have met everything for. */
+  private get recipes() {
+    return RECIPES.filter(({ from }) => entriesOf(from).every(([resource]) => this.resources.includes(resource)));
+  }
+  /** How much of something in your bag a click would put in. A mixer only gets what it can mix, or one click would fill it up. */
   fits(resource: Resource) {
+    if (this.tank instanceof Mixer && !this.recipes.some(({ from }) => from[resource])) return 0;
     return this.tank ? Math.min(this.bag.counts[resource], this.tank.roomFor(resource, this.coming())) : 0;
   }
   put(resource: Resource) {
@@ -115,27 +122,32 @@ export class Inventory {
   private build(name: string, tank: Tank) {
     // the top layer first, as they lie on each other
     const kinds = [...this.resources].reverse();
-    const isStore = tank instanceof Store;
     const layers = kinds.map(
       (resource) =>
         `<button type="button" data-layer="${resource}" style="--stuff:${CSS[resource]}">${pictureOf(resource)}<span>${nameOf(resource)}</span><b></b></button>`,
     );
     // with two there is nothing to choose
-    const [into, out] = (kinds.length > 2 ? WAYS : []).map(
+    const [into, out] = (kinds.length > 2 && tank.sieves ? WAYS : []).map(
       ({ way, title }) =>
-        `<div class="sieve ${way}" role="group" aria-label="${title}"><h2>${title}</h2><button type="button" data-way="${way}">Anything</button>${kinds.map((resource) => `<button type="button" data-way="${way}" data-pass="${resource}" style="--stuff:${SHINE[resource]}">${pictureOf(resource)}${nameOf(resource)}</button>`).join("")}</div>`,
+        `<div class="sieve ${way}" role="group" aria-label="${title}"><h2>${title}</h2><button type="button" data-way="${way}">Anything</button>${kinds.map((resource) => `<button type="button" data-way="${way}" data-pass="${resource}" style="--stuff:${SHINE[resource]}">${pictureOf(resource)}<span>${nameOf(resource)}</span></button>`).join("")}</div>`,
     );
-    const amountOf = (count: number) => (count > 1 ? `<small>${count}</small>` : "");
-    const recipes = RECIPES.map(({ from, makes }) => ({ parts: entriesOf(from), makes }))
-      .filter(({ parts }) => !isStore && parts.every(([resource]) => this.resources.includes(resource)))
-      .map(({ parts, makes }) => {
-        const said = parts.map(([resource, count]) => `${count} ${nameOf(resource).toLowerCase()}`).join(" and ");
-        const shown = parts.map(([resource, count]) => pictureOf(resource) + amountOf(count)).join("<span>+</span>");
-        return `<div class="recipe" data-makes="${makes}" role="img" aria-label="${said} make ${nameOf(makes)}" style="--stuff:${SHINE[makes]}">${shown}<s><u></u></s>${pictureOf(makes)}</div>`;
-      });
     return `<header><b>${name}</b><span></span></header>
-      <section>${into ?? ""}<div class="tank"><i></i><i></i><div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div></div>${out ?? ""}</section>
-      <footer>${isStore ? "<small>Click a layer to take it with you</small>" : `<div>${recipes.join("")}</div>`}<button type="button" data-close><kbd>Esc</kbd> Close</button></footer>`;
+      <section>${into ?? ""}<div class="tank"><i></i>${tank instanceof Filter ? "" : "<i></i>"}<div class="layers"><p>Nothing in here yet</p>${layers.join("")}</div></div>${out ?? ""}</section>
+      <footer>${this.buildFoot(tank)}<button type="button" data-close><kbd>Esc</kbd> Close</button></footer>`;
+  }
+  /** What goes on in it: a bar for each thing it can make, or for what it burns. */
+  private buildFoot(tank: Tank) {
+    if (tank instanceof Store) return "<small>Click a layer to take it with you</small>";
+    const bar = (resource: Resource) => `<s style="--stuff:${SHINE[resource]}"><u></u></s>`;
+    if (tank instanceof Filter)
+      return `<div class="recipes"><div data-burns><span>${pictureOf("cube")}</span>${bar("cube")}<em></em></div></div>`;
+    const rows = this.recipes.map(({ from, makes }) => {
+      const parts = entriesOf(from);
+      const said = parts.map(([resource, count]) => `${count} ${nameOf(resource).toLowerCase()}`).join(" and ");
+      const shown = parts.map(([resource, count]) => `${count > 1 ? `<b>${count}</b>` : ""}${pictureOf(resource)}`);
+      return `<div data-makes="${makes}" role="img" aria-label="${said} make ${nameOf(makes)}"><span>${shown.join("<i>+</i>")}</span>${bar(makes)}${pictureOf(makes)}</div>`;
+    });
+    return `<div class="recipes">${rows.join("")}</div>`;
   }
 
   private press(button: HTMLElement) {
@@ -144,7 +156,7 @@ export class Inventory {
     if (!tank) return;
     if (close !== undefined) return this.close();
     if (way) {
-      const sieve = tank.sieves[way as "in" | "out"];
+      const sieve = tank.sieves![way as "in" | "out"];
       if (!pass) sieve.clear();
       else if (!sieve.delete(pass as Resource)) sieve.add(pass as Resource);
       // everything chosen is the same as nothing chosen
@@ -163,7 +175,7 @@ export class Inventory {
   private showSieves({ sieves }: Tank) {
     for (const button of this.element.querySelectorAll<HTMLElement>("[data-way]")) {
       const { way, pass } = button.dataset;
-      const sieve = sieves[way as "in" | "out"];
+      const sieve = sieves![way as "in" | "out"];
       button.ariaPressed = String(pass ? sieve.has(pass as Resource) : !sieve.size);
     }
   }
@@ -172,9 +184,12 @@ export class Inventory {
     const { tank, element } = this;
     if (!tank) return;
     if (this.all.some((resource) => this.met.has(resource) && !this.resources.includes(resource))) this.draw(tank);
-    for (const recipe of element.querySelectorAll<HTMLElement>(".recipe")) {
-      const isMaking = tank.making?.makes === recipe.dataset.makes;
-      recipe.style.setProperty("--done", String(isMaking ? tank.progress : 0));
+    for (const row of element.querySelectorAll<HTMLElement>("[data-makes]"))
+      row.style.setProperty("--done", String(tank.making?.makes === row.dataset.makes ? tank.progress : 0));
+    if (tank instanceof Filter) {
+      const row = element.querySelector<HTMLElement>("[data-burns]")!;
+      row.style.setProperty("--done", String(tank.counts.cube && 1 - tank.burned));
+      row.querySelector("em")!.textContent = tank.words;
     }
     const { counts, space } = tank;
     const now = JSON.stringify(counts);

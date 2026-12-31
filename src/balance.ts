@@ -8,31 +8,36 @@ export const START: Some = { dense: 150 };
 export const COSTS: Record<Structure["id"], Some> = {
   drill: { dense: 20 },
   fastdrill: { dense: 45, obsidian: 25 },
+  electricdrill: { dense: 40, coil: 5, cube: 5 },
   mixer: { dense: 45 },
   teleporter: { dense: 20 },
   store: { dense: 20 },
   extractor: { dense: 40 },
-  harvester: { dense: 40, obsidian: 25 },
+  harvester: { dense: 20, coil: 5 },
   turbine: { dense: 40 },
-  filter: { dense: 200, obsidian: 150 },
-  // half obsidian or more, because that piles up while you save dense ore for the filter
-  station: { dense: 75, obsidian: 75 },
-  solar: { dense: 75, obsidian: 125 },
+  // from here on mostly coils, so that large things don't take thousands of dense ore
+  station: { dense: 35, coil: 10 },
+  filter: { dense: 80, coil: 30 },
+  solar: { dense: 40, coil: 30, cube: 12 },
 };
 
 /** seconds between two lumps from anything that digs or pumps */
 export const DIGGING = 2.4;
 export const FAST_DIGGING = DIGGING / 2;
+export const ELECTRIC_DIGGING = DIGGING / 4;
 /** the same for a harvester */
 export const CHARGING = 9.6;
 /** seconds to mix one: a mixing chamber keeps up with two drills */
 export const MIXING = 2.4;
+/** the same for an obsidian coil: a mixing chamber keeps up with two that make dense ore */
+export const COILING = 4.8;
 /** the same for an energy cube: a mixing chamber keeps up with the two harvesters of one bolt */
 export const CUBING = 9.6;
 /** how long an energy cube keeps a universe filter running, a little longer than one bolt takes to make the next */
 export const FILTERING = 12;
 /** how many lumps a mixing chamber holds. It counts those on their way in, so with less than this a long pipe runs half empty. */
 export const MIXER_ROOM = 48;
-/** the hexagons of the Dyson sphere that one lump is good for, and how many are added each second */
-export const HEXAGONS = 6;
+/** what one hexagon of the Dyson sphere is made of */
+export const HEXAGON: Some = { coil: 1, dense: 2 };
+/** how many of them are added each second, when there is enough */
 export const PACE = 3;

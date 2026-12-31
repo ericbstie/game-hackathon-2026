@@ -43,7 +43,7 @@ tools = { "pypi:uv" = "0.14.0" }
 run = "uv run marble.py"
 
 [tasks.art-glass]
-description = "Model what is made of glass: the ore deposit, ore and dense ore"
+description = "Model what is made of glass: the ore deposit, and what is carried"
 depends = ["install"]
 dir = "art"
 tools = { "pypi:uv" = "0.14.0" }

@@ -5,7 +5,7 @@ import type { Dust } from "../effects";
 import { Engine } from "../machines/engine";
 import { Filter } from "../machines/filter";
 import { COIL_SCALE, Harvester, makeWire } from "../machines/harvester";
-import { isTank, type Machine, type Source } from "../machines/machine";
+import type { Machine, Source } from "../machines/machine";
 import { Mixer } from "../machines/mixer";
 import { SolarStation } from "../machines/solar";
 import { Station } from "../machines/station";
@@ -30,7 +30,7 @@ const CHIMNEY = vec(-0.19, 2.1, -0.19);
 const CHIMNEY_SMOKE = 3.6;
 
 /** What you bump into on the coil of a harvester, in metres. */
-const COIL = { r: [1.6], top: 2.4 };
+const COIL = { r: [0.7], top: 1.5 };
 
 /** Where a building is put: its place, and the way it faces there. */
 export interface Seat {
@@ -64,7 +64,7 @@ export class Buildings {
         const { machine, structure, place } = building;
         machine!.take(resource, input);
         if (structure.id !== "mixer") this.effects.heave(building);
-        playAt("gulp", place.position, isTank(machine) ? 0.4 : 1);
+        playAt("gulp", place.position, machine!.sieves ? 0.4 : 1);
       },
       (building) => this.effects.heave(building),
     );
@@ -119,7 +119,7 @@ export class Buildings {
     this.scene.add(coil, wire);
     building.rod = rod;
     building.parts = [coil, wire];
-    building.machine = new Harvester(model, coil, wire, rod);
+    building.machine = new Harvester(model, coil, wire, rod, this.dust);
     const at = seated.position.clone().sub(place.planet!.centre);
     const solid = { at: at.addScaledVector(rod.way, -COIL.top / 2), up: rod.way, scale: 1, ...COIL };
     place.planet!.solids.push(solid);
@@ -147,6 +147,7 @@ export class Buildings {
     switch (structure.id) {
       case "drill":
       case "fastdrill":
+      case "electricdrill":
         return new Engine(model, this.dust, structure.id);
       case "filter":
         return new Filter(model, this.dust);
@@ -207,12 +208,11 @@ export class Buildings {
 }
 
 function sourceOf(building: Building): Source | undefined {
-  if (isTank(building.machine)) return building.machine;
+  if (building.machine instanceof Mixer || building.machine instanceof Store) return building.machine;
   const { gives, every, isWired } = building.structure;
   const draw = () => {
     const { machine } = building;
     if (machine instanceof Engine || machine instanceof Harvester) machine.stroke();
-    if (machine instanceof Harvester) playAt("zap", building.place.position);
   };
   return gives && { offers: () => (isWired && !building.rod ? [] : [gives]), every, draw };
 }

@@ -42,6 +42,7 @@
 }
 .inventory [data-close] {
   margin-left: auto;
+  align-self: start;
   white-space: nowrap;
 }
 .inventory button {
@@ -88,9 +89,10 @@
   align-items: center;
   gap: 6px;
   padding: 0 4px;
-  height: 46px;
-  white-space: nowrap;
-  font: 900 18px/1 var(--title);
+  min-height: 0;
+  height: clamp(40px, 6.4vh, 46px);
+  text-align: left;
+  font: 900 18px/0.95 var(--title);
   letter-spacing: 0.02em;
 }
 .inventory .sieve button:first-of-type {
@@ -260,33 +262,56 @@
 .inventory img {
   display: block;
 }
-.inventory .recipe {
+/* what it can make, with how far it is, or what it burns: the bars stand below each other */
+.inventory .recipes {
+  display: grid;
+  grid-template-columns: auto 120px auto;
+  gap: 4px 12px;
+}
+.inventory .recipes > div {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+}
+.inventory .recipes span {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: end;
+  gap: 5px;
 }
-.inventory .recipe img {
-  width: 48px;
-  height: 48px;
+.inventory .recipes b {
+  font: 900 27px/1 var(--title);
+  font-variant-numeric: tabular-nums;
 }
-.inventory .recipe s {
+.inventory .recipes i,
+.inventory .recipes em {
+  font-style: normal;
+}
+.inventory .recipes i {
+  margin: 0 3px;
+}
+.inventory .recipes img {
+  width: clamp(40px, 5.8vh, 48px);
+  height: clamp(40px, 5.8vh, 48px);
+}
+.inventory .recipes s {
   position: relative;
-  width: 120px;
   height: 30px;
 }
-.inventory .recipe :is(s, u)::before {
+.inventory .recipes :is(s, u)::before {
   content: "";
   position: absolute;
   inset: 0;
   background: var(--wash);
   mask: var(--dab3) center / 100% 100%;
 }
-.inventory .recipe u {
+.inventory .recipes u {
   position: absolute;
   inset: 0;
   clip-path: inset(0 calc(100% - var(--done, 0) * 100%) 0 0);
 }
-.inventory .recipe u::before {
+.inventory .recipes u::before {
   background: color-mix(in srgb, var(--stuff) 75%, white);
 }
 @media (max-width: 760px) {

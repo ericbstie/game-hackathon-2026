@@ -203,7 +203,7 @@ export const STRUCTURES = [
     every: ELECTRIC_DIGGING,
     over: ["drill", "fastdrill"],
     beside: "bolt",
-    moving: { model: "crown", at: [0, 0, 0], spin: 0.5 },
+    moving: { model: "rotor", at: [0, 0, 0], spin: 0.5 },
   }),
   structure({
     id: "turbine",

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { loadCube } from "../assets";
 import { clamp, ease, vec } from "../math";
 import { clearness, isHidden } from "../look/fog";
+import { Ending, SKYLIGHT } from "./ending";
 import { Fog, type Glow } from "./fog";
 import { Planet } from "./planet";
 import type { Obstacle } from "./hitbox";
@@ -29,6 +30,7 @@ export class World {
   /** what is solid in open space */
   readonly obstacles = new Set<Obstacle>();
 
+  readonly ending = new Ending();
   private readonly tiles: Tiles;
   /** what glows through the fog: every planet, and last the sun */
   private readonly glows: Glow[];
@@ -89,9 +91,28 @@ export class World {
     return orbit.position.distanceTo(ray.origin) < REACH ? orbit : null;
   }
 
+  /** How light it is somewhere, from 1 to 0. */
+  dayAt(point: THREE.Vector3) {
+    return Math.max(this.sphere.sunAt(point), this.ending.dawn);
+  }
+  /** Where the light comes from. */
+  get lightAt() {
+    return this.ending.dawn && this.sphere.isOn ? vec().copy(SKYLIGHT.way).multiplyScalar(1e5) : SUN_AT;
+  }
+  /** `filters` are the places of those that have run. */
+  end(dt: number, filters: THREE.Vector3[]) {
+    const { ending, fog, sun, sphere, planets } = this;
+    ending.update(dt, sphere.isShut);
+    if (ending.isClear) fog.thick = 0;
+    fog.gloom = ending.gloom;
+    const from = filters.length ? filters : planets.map(({ centre }) => centre);
+    fog.holes = from.slice(0, 4).map((at, i) => ({ at, wide: ending.tear(i) }));
+    sun.shineFrom(ending.dawn > 0 && sphere.isOn);
+  }
   /** Paints the fog; call it before drawing the rest. */
   drawFog(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, time: number, day: number) {
     this.fog.day = day;
+    this.fog.sunny = this.sphere.sunAt(camera.position);
     this.fog.draw(renderer, camera, time, SUN_AT, this.glows);
   }
   /** How far it is to the nearest thing in space that you can bump into. */

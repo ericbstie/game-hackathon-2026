@@ -4,6 +4,7 @@ import { loadTexture } from "../assets";
 import { FOG, fog, isHidden } from "../look/fog";
 import { FIRE, NOISE } from "../look/paint";
 import { smoothstep, vec } from "../math";
+import { SKYLIGHT } from "./ending";
 
 /** the way to the sun from the planet where you start, which lies in the middle of everything */
 export const SUN = vec(-0.45, 0.62, 0.65).normalize();
@@ -16,6 +17,8 @@ const HALO = 2.1;
 
 export class Sun {
   private readonly light = new THREE.DirectionalLight("#ffe6c2", 2.6);
+  private readonly around = new THREE.AmbientLight("#9c86c4", 1.7);
+  private isSky = false;
   private readonly group = new THREE.Group();
   private readonly time = { value: 0 };
   private readonly halo;
@@ -30,7 +33,7 @@ export class Sun {
     this.halo = this.makeHalo();
     this.group.position.copy(SUN_AT);
     this.group.add(this.makeBall(strokes), this.halo);
-    scene.add(light, light.target, new THREE.AmbientLight("#9c86c4", 1.7), this.group);
+    scene.add(light, light.target, this.around, this.group);
   }
   static async load(scene: THREE.Scene) {
     const strokes = await loadTexture("planets/strokes.jpg");
@@ -94,6 +97,13 @@ export class Sun {
     return mesh;
   }
 
+  /** Lets the sky light everything instead of the sun, or the other way around. */
+  shineFrom(isSky: boolean) {
+    if (isSky === this.isSky) return;
+    this.isSky = isSky;
+    this.light.color.set(isSky ? SKYLIGHT.colour : "#ffe6c2");
+    this.around.color.set(isSky ? SKYLIGHT.around : "#9c86c4");
+  }
   /** `glow` is how much of its light gets to `eye`, from 1 to 0. */
   update(time: number, eye: THREE.Vector3, glow = 1) {
     this.time.value = time;
@@ -109,7 +119,8 @@ export class Sun {
     );
     // the light and its shadows stay around whoever is looking
     this.light.target.position.copy(eye);
-    this.light.position.copy(eye).addScaledVector(way, 190 / far);
+    if (this.isSky) this.light.position.copy(eye).addScaledVector(SKYLIGHT.way, 190);
+    else this.light.position.copy(eye).addScaledVector(way, 190 / far);
     // from close by you see less than half of a ball, and its edge moves outwards
     this.halo.material.uniforms.edge!.value = 1 / Math.sqrt(1 - Math.min(0.98, SUN_RADIUS / far) ** 2);
     this.halo.lookAt(eye);

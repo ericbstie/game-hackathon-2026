@@ -131,7 +131,7 @@ void main(){
   float fade=smoothstep(1.,.6,far); shade=shade/${COLOURS.toFixed(1)}*fade;
   gl_FragColor=vec4(light*fade,1.); 
   #include <colorspace_fragment>
-  gl_FragColor=vec4(gl_FragColor.rgb*.75,clamp(shade*.42+.5*max(light.r,max(light.g,light.b))*fade,0.,1.))*day*(thick>0.?through(seenAt,fogHere())*mix(1.,.45,thick):1.);
+  gl_FragColor=vec4(gl_FragColor.rgb*.75,clamp(shade*.42+.5*max(light.r,max(light.g,light.b))*fade,0.,1.))*day*(thick>0.?through(seenAt,fogHere())*mix(1.,.45,thick*gloom):1.);
 }`;
 
 /** Follows the sun back from the ground through the glass. Red: how much light comes together there, green: whether there

@@ -94,6 +94,9 @@ export class Filter implements Tank {
   /** how much of one of its cubes has burned, from 0 to 1 */
   burned = 0;
   private level = 0;
+  /** how much harder than usual it runs, from 0 to 1 */
+  drive = 0;
+  private surge = 0;
   /** the colours of what came in, running up the blades: 0 at the bottom, 1 near the tips */
   private pulses: { up: number; colour: THREE.Color }[] = [];
   private breath = 0;
@@ -148,7 +151,15 @@ export class Filter implements Tank {
       this.counts.cube--;
     }
     this.level += (Math.min(1, ((this.counts.cube - this.burned) / ROOM) * 1.06) - this.level) * ease(3, dt);
-    for (const pulse of this.pulses) pulse.up += dt / 1.25;
+    this.level = Math.max(this.level, this.drive);
+    // light races up the blades, and air roars out of them
+    this.surge += dt * this.drive * 5;
+    if (this.surge > 1) {
+      this.surge = 0;
+      this.pulses.push({ up: 0, colour: WHITE });
+      this.breathe(1 + 2.4 * this.drive, GLOW, 4 + 32 * this.drive);
+    }
+    for (const pulse of this.pulses) pulse.up += (dt / 1.25) * (1 + this.drive);
     if (this.pulses[0] && this.pulses[0].up > 1.25) this.breathe(1, this.pulses.shift()!.colour);
     this.breath += dt * this.level;
     if (this.breath > 0.9) {
@@ -188,13 +199,13 @@ export class Filter implements Tank {
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
   }
   /** Clean air leaves the tips. */
-  private breathe(size: number, colour?: THREE.Color) {
+  private breathe(size: number, colour?: THREE.Color, speed = 2.6) {
     const tint = colour ? colour.clone().lerp(WHITE, 0.45) : "#eafffb";
     for (const { z, half, top } of BLADES) {
       const at = this.model.localToWorld(vec(half - 0.13, top - 0.1, z));
       const velocity = vec(0.25 + Math.random() * 0.3, 1, (Math.random() - 0.5) * 0.5)
         .applyQuaternion(this.model.quaternion)
-        .multiplyScalar(2.6 + Math.random());
+        .multiplyScalar(speed + Math.random());
       this.dust.puff(at, velocity, 1.5 * size, 2.2, tint);
     }
   }

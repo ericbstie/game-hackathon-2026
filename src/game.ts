@@ -29,7 +29,6 @@ import { entriesOf, RECIPES, type Resource, RESOURCES } from "./resources";
 import type { Screen } from "./screen";
 import { listenFrom, play, setAir } from "./sound";
 import { Story } from "./story";
-import { SUN_AT } from "./world/sun";
 import { World } from "./world/world";
 
 /** how close by a tank opens, and how far off a building says what it is doing, in metres */
@@ -38,6 +37,8 @@ const REACH = 8.5;
 const REACH_SOLAR = 18;
 /** how far beside the grip of a lever you can look, in metres */
 const LEVER = 1.2;
+/** how high above the ground the blades of a universe filter end */
+const TIPS = 19;
 /** how high above a planet you still stand on it */
 const GROUNDED = 3;
 /** while a mixer or a storage tank is open */
@@ -165,6 +166,7 @@ export class Game {
     this.world.guide(this.story.next, this.story.visited, camera.position, dt);
     this.world.update(this.time, camera.position);
     this.world.sphere.update(dt, camera.position);
+    this.end(dt);
     const tank = this.tankInReach();
     builder.key = this.inventory.isOpen
       ? ""
@@ -199,17 +201,28 @@ export class Game {
   }
   draw() {
     const { renderer } = this.screen;
-    const { sphere, planets } = this.world;
+    const { planets } = this.world;
     updateInk(this.time, this.camera, innerHeight);
-    lightFrom(SUN_AT, this.camera);
-    const day = letIn((point) => sphere.sunAt(point), planets, this.camera);
-    this.scene.backgroundIntensity = lerp(NIGHT_SKY, 1, day);
+    lightFrom(this.world.lightAt, this.camera);
+    const day = letIn((point) => this.world.dayAt(point), planets, this.camera);
+    this.scene.backgroundIntensity = lerp(NIGHT_SKY, 1, day) * (1 + 0.45 * this.world.ending.swell);
     this.world.drawFog(renderer, this.camera, this.time, day);
     renderer.render(this.scene, this.camera);
     lightFrom(null, this.camera);
     this.hand.render(renderer);
   }
 
+  private end(dt: number) {
+    const { world, buildings } = this;
+    const filters = buildings.all.flatMap(({ machine, place }) =>
+      machine instanceof Filter && machine.eaten ? [{ machine, place }] : [],
+    );
+    world.end(
+      dt,
+      filters.map(({ place }) => place.position.clone().addScaledVector(place.up, TIPS)),
+    );
+    for (const { machine } of filters) machine.drive = world.ending.drive;
+  }
   private meet() {
     const { story, bag, buildings, player, world } = this;
     story.update(bag, buildings, player.high < GROUNDED ? world.nearest(player.position) : undefined);

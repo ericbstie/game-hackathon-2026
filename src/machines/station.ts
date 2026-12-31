@@ -102,6 +102,7 @@ export class Station implements Machine, Source {
       out: [vec(0, 28, 0), vec(0, 52, 14)].map((way) => way.add(at)),
       aside: vec(20, 21, 4).add(at),
       arm: new Arm(model, ARM, SCALE),
+      takes: () => true,
       accepts: (_, coming) => this.brought.length + coming.length < QUEUE,
       take: (resource) => this.brought.push(resource),
       harden: (isThere) => harden(isThere ? HULL : []),

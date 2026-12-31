@@ -26,7 +26,9 @@ export interface Berth {
   out: THREE.Vector3[];
   aside: THREE.Vector3;
   arm: Arm;
-  /** Whether something can come out of the ship, when this is already on its way. */
+  /** Whether it takes something out of a ship at all. What it never takes stays on board. */
+  takes(resource: Resource): boolean;
+  /** Whether something can come out of the ship now, when this is already on its way. */
   accepts(resource: Resource, coming: Resource[]): boolean;
   /** Something came out of the ship. */
   take(resource: Resource): void;

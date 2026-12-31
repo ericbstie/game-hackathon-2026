@@ -34,6 +34,8 @@ class Pair:
         self.high, self.wide, self.streams = high, wide, streams
         away = (wide * 1.05 + apart - 4.75) / 2  # halfway between the foot and the deposit
         self.mixer = along(middle, way, apart / 2 - away)
+        """More room around the deposit, for pipes and another mixing chamber."""
+        self.yards = [along(self.deposit, way + turn, 11.5) for turn in (2.0, 3.6)]
 
 
 """The first one is the landmark. Of each lava stream: which way it leaves the crater, and how far it runs."""
@@ -65,6 +67,7 @@ FILTER = along(FIELD, 0.4, 16)
 LEVEL = (
     [(pair.deposit, 2.5, 4.75) for pair in PAIRS]
     + [(pair.mixer, 3.6, 6.0) for pair in PAIRS]
+    + [(yard, 4.6, 7.5) for pair in PAIRS for yard in pair.yards]
     + [(FIELD, 8.2, 13.0), (FILTER, 4.4, 7.0)]
 )
 """Where each old crater is, and how wide."""

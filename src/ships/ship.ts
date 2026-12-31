@@ -7,7 +7,7 @@ import { CARRIER, Carrier, HOVER } from "../machines/carrier";
 import { Hold } from "../machines/hold";
 import { FULL, TAKES, type Tank } from "../machines/machine";
 import { clamp, ease, flatten, smoothstep, vec } from "../math";
-import { entriesOf, noCounts, type Resource } from "../resources";
+import { entriesOf, noCounts, type Resource, RESOURCES, sum } from "../resources";
 import { hum, playAt } from "../sound";
 import type { Frame } from "../world/hitbox";
 import type { Dock } from "./dock";
@@ -84,7 +84,7 @@ export class Ship implements Tank, Load {
   private readonly hold: Hold;
   private readonly look: Carrier;
   /** what it brought to where it is, that isn't out yet, and how much that was */
-  private brought = noCounts();
+  private readonly brought = noCounts();
   private broughtAll = 0;
   private time = Math.random() * 9;
 
@@ -122,7 +122,7 @@ export class Ship implements Tank, Load {
     return this.hold.count / SHIP_ROOM;
   }
   get out() {
-    const left = entriesOf(this.brought).reduce((all, [, count]) => all + count, 0);
+    const left = sum(this.brought);
     return left ? 1 - left / this.broughtAll : 1;
   }
   get port() {
@@ -320,8 +320,8 @@ export class Ship implements Tank, Load {
     this.idle = 0;
     const at = dock.queue.indexOf(this);
     if (at >= 0) dock.queue.splice(at, 1);
-    this.brought = { ...this.counts };
-    this.broughtAll = this.hold.count;
+    for (const resource of RESOURCES) this.brought[resource] = dock.berth.takes(resource) ? this.counts[resource] : 0;
+    this.broughtAll = sum(this.brought);
     dock.berth.harden(true);
     this.shake(0.8);
     playAt("land", this.model.position, 1.5);

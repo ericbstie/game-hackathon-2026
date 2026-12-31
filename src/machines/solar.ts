@@ -218,6 +218,7 @@ export class SolarStation implements Tank {
       out: OUT.map(at),
       aside: at(OUT[1]!),
       arm: new Arm(model, ARM, SCALE),
+      takes: (resource) => !!HEXAGON[resource],
       accepts: (resource) => this.wants(resource) === TAKES,
       take: (resource) => this.take(resource),
       harden: (isThere) => this.park(isThere ? PARKED_HITBOXES : []),

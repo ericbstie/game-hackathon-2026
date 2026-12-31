@@ -12,7 +12,7 @@ export async function loadPictures() {
   pictures = takePictures(objects, 168, { turn: 0.5, high: 0.3, near: 0.86 });
 }
 /** until they have models of their own */
-const STAND_INS: Partial<Record<Resource, string>> = { charge: "magma", cube: "steam" };
+const STAND_INS: Partial<Record<Resource, string>> = { charge: "magma", cube: "steam", coil: "obsidian" };
 const modelOf = async (resource: Resource) =>
   resource === "ore" || resource === "dense"
     ? loadLump(resource)
